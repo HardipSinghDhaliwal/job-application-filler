@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.7.0
+## Version: 1.8.0
 
 ## File Map
 
@@ -142,6 +142,10 @@ tracker.js      — Tracker logic
   - **Before/after ATS score** (plain mode only): generation fires a third parallel ANALYZE_JOB with the BASE resume; after the tailored resume arrives, a second ANALYZE_JOB scores it (profile.resume overridden with tailored text, pdfBase64 nulled so the old PDF isn't read). Score row shows "🎯 ATS Match before → after" with delta color-coding (+<5 flags "⚠️ low gain"). Persisted as `lastTailorScores` {before, after, missing, company, jobTitle}. ANALYZE_JOB JSON now also returns `company` and `job_title`
   - **Fix-the-gaps loop**: still-missing keywords render as red chips + "🔧 Work these into my resume" button → GENERATE_TAILORED_RESUME with `fixKeywords` + `currentDraft` params triggers a REVISION PASS prompt (work keywords in ONLY where truthful, keep structure) → auto re-scores and updates chips
   - **Resume history**: `saveTailoredHistory()` runs on successful ⬆️ Upload to Page and tailored email send. Saves to `tailoredHistory` (max 50): {id, company, jobTitle, date, scoreBefore/After, resumeText, coverLetter}. Company/title come from the ATS analysis. Tracker rows show a 📄 button (company-name match, case-insensitive substring both ways) → `resumeModal` with the exact resume/CL sent, score, copy + .txt download
+- **v1.8.0 — Certifications & Licenses:**
+  - Settings card "📜 Certifications & Licenses": multi-file PDF upload (click or drag-drop, 5MB/file, same-name replaces), list with per-file Remove. Stored as `certifications` [{name, base64}]; `certNames` (comma-separated, no .pdf) auto-maintained and fed into `profileText` ("Certifications & Licenses" line) so form-fill AI knows what the candidate holds. Both keys included in backup export/import. Added `unlimitedStorage` permission
+  - Popup "📜 Certs" section: lists saved certs with checkboxes → "⬆️ Upload Selected to Page" injects them via `injectCertFiles` (all frames): targets file inputs matching cert/license/credential/qualif/transcript/diploma, falls back to generic non-resume inputs; uses one `multiple` input for all files or distributes across inputs
+  - Email attachments: "📜 Certifications" checkbox attaches all saved certs; `handleSendEmail` gained `extraAttachments` [{name, base64, mime}] param (works for SEND_FOLLOWUP too if ever passed)
 - Content rules: no fabricated facts, job keywords mirrored, most relevant experience first, quantified achievements, ~1 page
 - Editable preview auto-saves per format (`lastTailoredResume` for plain, `lastTailoredLatex` for LaTeX)
 - Email integration: checkbox "✨ Use tailored resume instead" in the Email attachments block (with ready/none hint). Send flow reads the PLAIN text from storage (not the preview DOM — it may show LaTeX), converts to PDF, attaches as `resume_tailored.pdf`; warns if no plain version generated yet
@@ -191,6 +195,8 @@ Builds a `multipart/mixed` MIME email. Attaches resume PDF if `pdfBase64` is set
 | `lastTailorCL` | string | Cover letter generated in the Tailor section |
 | `lastTailorScores` | object | `{before, after, missing[], company, jobTitle}` from ATS scoring |
 | `tailoredHistory` | Array | Saved resume versions per application (max 50) |
+| `certifications` | Array | Certification PDFs `[{name, base64}]` |
+| `certNames` | string | Comma-separated cert names — fed to AI profile |
 | `fullName`, `email`, `phone`, `resume`, etc. | string | All profile fields |
 
 ---
@@ -232,23 +238,4 @@ Implementation notes:
 
 ```json
 "permissions": ["activeTab", "scripting", "storage", "identity", "tabs"],
-"host_permissions": [
-  "https://api.anthropic.com/*",
-  "https://api.groq.com/*",
-  "https://generativelanguage.googleapis.com/*",
-  "https://gmail.googleapis.com/*",
-  "https://www.googleapis.com/*"
-]
-```
-
----
-
-## Notes for the Next Agent
-
-- Always edit files directly in the workspace folder — the extension loads from there
-- After any edit, remind the user to reload the extension (`chrome://extensions` → toggle off/on)
-- The service worker (background.js) is aggressively cached by Chrome. If changes aren't taking effect, tell the user to disable the extension, close Chrome completely, reopen, and re-enable
-- Do NOT add `newer_than:Xd` to the Gmail sync query — it was removed intentionally so all history is fetched
-- The `handleSendEmail` function handles both `SEND_EMAIL` and `SEND_FOLLOWUP` — both support `coverLetterText` and `pdfBase64` independently
-- Stat cards in tracker.html have `onclick="filterByStatus('...')"` — this calls `window.filterByStatus` defined in tracker.js
-- The cover letter generation in the email section must use the same full profile key list as `genCoverBtn` — do not use a shortened key list or it will produce worse output
+"host_perm

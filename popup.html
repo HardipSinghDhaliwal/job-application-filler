@@ -296,6 +296,10 @@
     .tailor-section { margin-top: 12px; display: none; }
     .tailor-section.open { display: block; }
 
+    /* ── Certifications ── */
+    .certs-section { margin-top: 12px; display: none; }
+    .certs-section.open { display: block; }
+
     #tailorResumeBtn {
       width: 100%;
       padding: 9px;
@@ -445,6 +449,7 @@
     </div>
     <div class="actions" style="margin-top:8px">
       <button class="btn-sm" id="tailorToggleBtn">✨ Tailor Resume</button>
+      <button class="btn-sm" id="certsToggleBtn">📜 Certs</button>
       <button id="easyApplyBtn">⚡ Easy Apply</button>
     </div>
 
@@ -571,6 +576,13 @@
             <span>✨ Use tailored resume instead</span>
             <span id="tailoredHint" style="margin-left:auto;font-size:10px;color:#888;font-style:italic;"></span>
           </label>
+
+          <!-- Certifications -->
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;background:#fafafa;border:1px solid #e5e5e5;border-radius:7px;padding:7px 10px;">
+            <input type="checkbox" id="popupAttachCerts" />
+            <span>📜 Certifications</span>
+            <span id="popupCertsLabel" style="margin-left:auto;font-size:10px;color:#888;font-style:italic;"></span>
+          </label>
         </div>
 
         <button id="sendEmailBtn">🚀 Send Email</button>
@@ -653,36 +665,18 @@
       </div>
     </div>
 
+    <!-- Certifications Section -->
+    <div class="certs-section" id="certsSection">
+      <hr class="divider" style="margin:12px 0" />
+      <div class="cover-label">Certifications &amp; Licenses</div>
+      <p style="font-size:10px;color:#888;margin:2px 0 6px;">Select which to upload into this application's certification/license fields.</p>
+      <div id="popupCertList" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
+      <button id="certsUploadBtn" style="width:100%;padding:9px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">⬆️ Upload Selected to Page</button>
+    </div>
+
     <!-- Cover Letter Section -->
     <div class="cover-section" id="coverSection">
       <hr class="divider" style="margin: 12px 0" />
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
         <div class="cover-label" style="margin-bottom:0">Job Title & Description</div>
-        <button id="grabJobBtn" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
-      </div>
-      <textarea id="jobDescInput" rows="4" placeholder="Paste job description here, or click 'Grab from Page' to extract it automatically..."></textarea>
-      <!-- A/B Style Picker -->
-      <div class="ab-row" style="margin-top:6px">
-        <button class="ab-btn active" id="styleABtn" title="Lead with achievements, numbers, and technical skills">📊 A: Achievement</button>
-        <button class="ab-btn" id="styleBBtn" title="Lead with story, connection, and personality">💬 B: Story</button>
-      </div>
-      <button id="genCoverBtn">✍️ Generate Cover Letter</button>
-
-      <div id="coverLetterResult">
-        <textarea id="coverLetterText" rows="8" readonly></textarea>
-        <div class="cover-actions">
-          <button class="btn-sm" id="copyCoverBtn">📋 Copy</button>
-          <button class="btn-sm" id="fillCoverBtn">⚡ Fill Text</button>
-        </div>
-        <div class="cover-actions" style="margin-top:5px">
-          <button class="btn-sm" id="uploadCoverTxt">⬆️ .txt</button>
-          <button class="btn-sm" id="uploadCoverDoc">⬆️ .doc</button>
-          <button class="btn-sm" id="uploadCoverPdf">⬆️ .pdf</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script src="popup.js"></script>
-</body>
-</html>
+        <button id="grabJobBtn" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-

@@ -139,6 +139,84 @@ document.getElementById('clearPdf').addEventListener('click', () => {
   });
 });
 
+// ── Certifications ────────────────────────────────────────────────────────────
+const certUploadArea = document.getElementById('certUploadArea');
+const certFileInput  = document.getElementById('certFile');
+let certifications = [];
+
+function renderCertList() {
+  const list = document.getElementById('certList');
+  if (!certifications.length) {
+    list.innerHTML = '<p style="font-size:12px;color:#aaa;margin:0;">No certifications uploaded yet.</p>';
+    return;
+  }
+  list.innerHTML = '';
+  certifications.forEach((cert, i) => {
+    const row = document.createElement('div');
+    row.className = 'pdf-stored';
+    row.style.display = 'flex';
+    row.innerHTML = `
+      <span class="pdf-stored-icon">📜</span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cert.name}</span>
+      <span style="font-size:11px;color:#888;margin-right:8px;">${Math.round(cert.base64.length * 0.75 / 1024)} KB</span>
+      <button class="btn-danger-sm" data-idx="${i}">Remove</button>`;
+    row.querySelector('button').addEventListener('click', () => removeCert(i));
+    list.appendChild(row);
+  });
+}
+
+function saveCerts() {
+  // certNames feeds the AI profile so it knows which certifications exist
+  const certNames = certifications.map(c => c.name.replace(/\.pdf$/i, '')).join(', ');
+  chrome.storage.local.set({ certifications, certNames }, renderCertList);
+}
+
+function removeCert(i) {
+  certifications.splice(i, 1);
+  saveCerts();
+}
+
+function processCertFiles(files) {
+  const pdfs = Array.from(files).filter(f => f.type === 'application/pdf');
+  if (!pdfs.length) return;
+  let pending = pdfs.length;
+  pdfs.forEach(file => {
+    if (file.size > 5 * 1024 * 1024) {
+      alert(`"${file.name}" is too large (max 5MB per file).`);
+      if (--pending === 0) saveCerts();
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64 = e.target.result.split(',')[1];
+      // Replace if a cert with the same filename already exists
+      const existing = certifications.findIndex(c => c.name === file.name);
+      if (existing !== -1) certifications[existing] = { name: file.name, base64 };
+      else certifications.push({ name: file.name, base64 });
+      if (--pending === 0) saveCerts();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+certUploadArea.addEventListener('click', () => certFileInput.click());
+certUploadArea.addEventListener('dragover', (e) => { e.preventDefault(); certUploadArea.classList.add('drag-over'); });
+certUploadArea.addEventListener('dragleave', () => certUploadArea.classList.remove('drag-over'));
+certUploadArea.addEventListener('drop', (e) => {
+  e.preventDefault();
+  certUploadArea.classList.remove('drag-over');
+  processCertFiles(e.dataTransfer.files);
+});
+certFileInput.addEventListener('change', () => {
+  processCertFiles(certFileInput.files);
+  certFileInput.value = '';
+});
+
+chrome.storage.local.get('certifications', (d) => {
+  certifications = d.certifications || [];
+  renderCertList();
+});
+
 // ── References ────────────────────────────────────────────────────────────────
 const REF_FIELDS = ['name', 'title', 'company', 'phone', 'email', 'relationship'];
 const REF_LABELS = {
@@ -308,7 +386,7 @@ window.copyRedirectUri = () => {
 };
 
 // ── Export / Import ───────────────────────────────────────────────────────────
-const ALL_KEYS = [...FIELDS, 'pdfBase64', 'pdfName', 'aiProvider', 'references'];
+const ALL_KEYS = [...FIELDS, 'pdfBase64', 'pdfName', 'aiProvider', 'references', 'certifications', 'certNames'];
 
 document.getElementById('exportBtn').addEventListener('click', () => {
   chrome.storage.local.get(ALL_KEYS, (data) => {
@@ -316,93 +394,4 @@ document.getElementById('exportBtn').addEventListener('click', () => {
     Object.keys(data).forEach(k => { if (data[k] === undefined) delete data[k]; });
 
     const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    const date = new Date().toISOString().slice(0, 10);
-    a.href     = url;
-    a.download = `job-filler-backup-${date}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-
-    const s = document.getElementById('backupStatus');
-    s.textContent = '✅ Exported! Save that file somewhere safe.';
-    s.style.color = '#16a34a';
-  });
-});
-
-document.getElementById('importBtn').addEventListener('click', () => {
-  document.getElementById('importFile').click();
-});
-
-document.getElementById('importFile').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    const s = document.getElementById('backupStatus');
-    let data;
-    try {
-      data = JSON.parse(ev.target.result);
-    } catch (_) {
-      s.textContent = '❌ Invalid file — must be a .json backup file.';
-      s.style.color = '#b91c1c'; return;
-    }
-
-    chrome.storage.local.set(data, () => {
-      // Reload page to reflect imported values
-      s.textContent = '✅ Data imported! Reloading settings...';
-      s.style.color = '#16a34a';
-      setTimeout(() => location.reload(), 1200);
-    });
-  };
-  reader.readAsText(file);
-  e.target.value = ''; // reset so same file can be re-imported
-});
-
-// ── Save ──────────────────────────────────────────────────────────────────────
-document.getElementById('saveBtn').addEventListener('click', () => {
-  const data = {};
-  FIELDS.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) data[id] = el.value.trim();
-  });
-
-  const provider = document.getElementById('tabGroq').classList.contains('active') ? 'groq'
-    : document.getElementById('tabGemini').classList.contains('active') ? 'gemini' : 'claude';
-  data.aiProvider = provider;
-
-  const status = document.getElementById('status');
-
-  if (provider === 'groq' && !data.groqKey?.startsWith('gsk_')) {
-    status.textContent = '❌ Invalid Groq API key — must start with gsk_';
-    status.className = 'error'; return;
-  }
-  if (provider === 'claude' && !data.apiKey.startsWith('sk-ant-')) {
-    status.textContent = '❌ Invalid Claude API key — must start with sk-ant-';
-    status.className = 'error'; return;
-  }
-
-  if (provider === 'gemini' && data.geminiKey.length < 10) {
-    status.textContent = '❌ Please enter your Gemini API key.';
-    status.className = 'error'; return;
-  }
-
-  // Require either PDF or resume text
-  // Save references separately
-  data.references = getRefs();
-
-  chrome.storage.local.get('pdfBase64', (stored) => {
-    if (!data.resume && !stored.pdfBase64) {
-      status.textContent = '❌ Please upload a resume PDF or paste your resume text.';
-      status.className = 'error'; return;
-    }
-
-    chrome.storage.local.set(data, () => {
-      status.textContent = '✅ Saved!';
-      status.className = 'success';
-      setTimeout(() => { status.textContent = ''; }, 3000);
-    });
-  });
-});
+    const blob = new Blob([json], { type: 'application
