@@ -83,9 +83,11 @@ document.getElementById('analyzeToggleBtn').addEventListener('click', () => {
   document.getElementById('coverSection').classList.remove('open');
   document.getElementById('emailSection').classList.remove('open');
   document.getElementById('tailorSection').classList.remove('open');
+  document.getElementById('certsSection').classList.remove('open');
   document.getElementById('coverToggleBtn').textContent  = '📝 Cover Letter';
   document.getElementById('emailToggleBtn').textContent  = '📧 Email';
   document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
+  document.getElementById('certsToggleBtn').textContent  = '📜 Certs';
 });
 
 document.getElementById('grabJobBtnAnalyze').addEventListener('click', (e) => {
@@ -307,8 +309,10 @@ document.getElementById('coverToggleBtn').addEventListener('click', () => {
   // Close other sections
   document.getElementById('emailSection').classList.remove('open');
   document.getElementById('tailorSection').classList.remove('open');
+  document.getElementById('certsSection').classList.remove('open');
   document.getElementById('emailToggleBtn').textContent  = '📧 Email';
   document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
+  document.getElementById('certsToggleBtn').textContent  = '📜 Certs';
   document.getElementById('coverToggleBtn').textContent =
     section.classList.contains('open') ? '✖ Close' : '📝 Cover Letter';
 });
@@ -473,6 +477,127 @@ function refreshTailorFormatUI() {
   });
 }
 
+// ── Certifications ────────────────────────────────────────────────────────────
+let popupCerts = [];
+
+function renderPopupCerts() {
+  const list = document.getElementById('popupCertList');
+  const btn  = document.getElementById('certsUploadBtn');
+  const lbl  = document.getElementById('popupCertsLabel');
+  if (lbl) lbl.textContent = popupCerts.length ? `(${popupCerts.length} saved)` : '(none saved)';
+  if (!popupCerts.length) {
+    list.innerHTML = '<p style="font-size:11px;color:#888;margin:0;">No certifications saved — add them in ⚙️ Settings.</p>';
+    btn.disabled = true;
+    return;
+  }
+  btn.disabled = false;
+  list.innerHTML = '';
+  popupCerts.forEach((c, i) => {
+    const label = document.createElement('label');
+    label.style.cssText = 'display:flex;align-items:center;gap:7px;font-size:11px;cursor:pointer;background:#fafafa;border:1px solid #e5e5e5;border-radius:7px;padding:6px 9px;';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = true; cb.dataset.idx = i;
+    const span = document.createElement('span');
+    span.textContent = '📜 ' + c.name;
+    span.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    label.appendChild(cb);
+    label.appendChild(span);
+    list.appendChild(label);
+  });
+}
+
+chrome.storage.local.get('certifications', (d) => {
+  popupCerts = d.certifications || [];
+  renderPopupCerts();
+});
+
+document.getElementById('certsToggleBtn').addEventListener('click', () => {
+  const section = document.getElementById('certsSection');
+  section.classList.toggle('open');
+  document.getElementById('certsToggleBtn').textContent =
+    section.classList.contains('open') ? '✖ Close' : '📜 Certs';
+  // Close other sections
+  ['coverSection', 'emailSection', 'analyzeSection', 'tailorSection'].forEach(id =>
+    document.getElementById(id).classList.remove('open'));
+  document.getElementById('coverToggleBtn').textContent   = '📝 Cover Letter';
+  document.getElementById('emailToggleBtn').textContent   = '📧 Email';
+  document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
+  document.getElementById('tailorToggleBtn').textContent  = '✨ Tailor Resume';
+});
+
+// Injected into each frame: place cert PDFs into certification/license file inputs
+function injectCertFiles(certArr) {
+  const toFile = (c) => {
+    const byteStr = atob(c.base64);
+    const bytes = new Uint8Array(byteStr.length);
+    for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+    return new File([new Blob([bytes], { type: 'application/pdf' })], c.name, { type: 'application/pdf' });
+  };
+  const all = Array.from(document.querySelectorAll('input[type="file"]'));
+  if (!all.length) return 0;
+  const certKw   = ['cert', 'license', 'licence', 'credential', 'qualif', 'transcript', 'diploma'];
+  const genericKw = ['additional', 'other', 'attach', 'document', 'upload', 'file'];
+  const resumeKw = ['resume', 'cv', 'curriculum', 'cover'];
+  const hint = el => (el.name + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
+  let targets = all.filter(el => certKw.some(k => hint(el).includes(k)));
+  if (!targets.length) targets = all.filter(el => genericKw.some(k => hint(el).includes(k)) && !resumeKw.some(k => hint(el).includes(k)));
+  if (!targets.length) return 0;
+  const files = certArr.map(toFile);
+  let placed = 0;
+  if (targets[0].multiple) {
+    try {
+      const dt = new DataTransfer();
+      files.forEach(f => dt.items.add(f));
+      targets[0].files = dt.files;
+      targets[0].dispatchEvent(new Event('change', { bubbles: true }));
+      targets[0].style.outline = '2px solid #16a34a';
+      placed = files.length;
+    } catch (_) {}
+  } else {
+    files.forEach((f, i) => {
+      const t = targets[i];
+      if (!t) return;
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(f);
+        t.files = dt.files;
+        t.dispatchEvent(new Event('change', { bubbles: true }));
+        t.style.outline = '2px solid #16a34a';
+        placed++;
+      } catch (_) {}
+    });
+  }
+  return placed;
+}
+
+document.getElementById('certsUploadBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('certsUploadBtn');
+  const checked = Array.from(document.querySelectorAll('#popupCertList input:checked'))
+    .map(cb => popupCerts[parseInt(cb.dataset.idx)]).filter(Boolean);
+  if (!checked.length) return;
+
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Uploading...';
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let placed = 0;
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      func: injectCertFiles,
+      args: [checked.map(c => ({ name: c.name, base64: c.base64 }))]
+    });
+    placed = results.reduce((sum, r) => sum + (r.result || 0), 0);
+  } catch (_) {}
+
+  btn.textContent = placed > 0
+    ? `✅ ${placed} uploaded!`
+    : '⚠️ No certification field found';
+  btn.disabled = false;
+  setTimeout(() => { btn.textContent = orig; }, 2500);
+});
+
 // ── Resume history: save the exact version used for each application ─────────
 async function saveTailoredHistory() {
   const s = await chrome.storage.local.get(['lastTailorScores', 'lastTailoredResume', 'lastTailorCL', 'tailoredHistory']);
@@ -602,9 +727,11 @@ document.getElementById('tailorToggleBtn').addEventListener('click', () => {
   document.getElementById('coverSection').classList.remove('open');
   document.getElementById('emailSection').classList.remove('open');
   document.getElementById('analyzeSection').classList.remove('open');
+  document.getElementById('certsSection').classList.remove('open');
   document.getElementById('coverToggleBtn').textContent   = '📝 Cover Letter';
   document.getElementById('emailToggleBtn').textContent   = '📧 Email';
   document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
+  document.getElementById('certsToggleBtn').textContent   = '📜 Certs';
 });
 
 document.getElementById('grabJobBtnTailor').addEventListener('click', (e) => {
@@ -906,8 +1033,10 @@ document.getElementById('emailToggleBtn').addEventListener('click', () => {
   // Close other sections
   document.getElementById('coverSection').classList.remove('open');
   document.getElementById('tailorSection').classList.remove('open');
+  document.getElementById('certsSection').classList.remove('open');
   document.getElementById('coverToggleBtn').textContent  = '📝 Cover Letter';
   document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
+  document.getElementById('certsToggleBtn').textContent  = '📜 Certs';
   document.getElementById('emailToggleBtn').textContent =
     section.classList.contains('open') ? '✖ Close' : '📧 Email Application';
 });
@@ -1048,6 +1177,9 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
       pdfName:         sendPdfName,
       coverLetterText: coverLetterText,
       coverLetterName: coverLetterText ? await candidateFileName('Cover_Letter.txt') : null,
+      extraAttachments: document.getElementById('popupAttachCerts').checked && popupCerts.length
+        ? popupCerts.map(c => ({ name: c.name, base64: c.base64, mime: 'application/pdf' }))
+        : null,
       senderName:      data.fullName || '',
       fromEmail:       document.getElementById('fromEmailSelect')?.value || null
     });
@@ -1141,7 +1273,7 @@ document.getElementById('easyApplyBtn').addEventListener('click', async () => {
         'zipCode','country','location','jobTitle','yearsExp','salary','workAuth',
         'legalFirstName','middleName','legalLastName','dateOfBirth',
         'isOver18','hasTransportation','willingBackgroundCheck','willingDrugTest',
-        'resume','pdfBase64','references'
+        'resume','pdfBase64','references','certNames'
       ];
       const data = await chrome.storage.local.get(PROFILE_KEYS);
       const fills = await chrome.runtime.sendMessage({
@@ -1496,6 +1628,7 @@ fillBtn.addEventListener('click', async () => {
     'fullName','email','phone','linkedin',
     'streetAddress','city','state','zipCode','country','location','county',
     'jobTitle','yearsExp','salary','workAuth','portfolio','resume','instructions',
+    'certNames',
     // Legal name & ID
     'legalFirstName','middleName','legalLastName','suffix',
     'dateOfBirth','ssn',
@@ -1854,144 +1987,4 @@ function collectFormFields() {
   return fields;
 }
 
-// ── Injected into each frame: apply fills ────────────────────────────────────
-function applyFills(fillMap) {
-  let count = 0;
-
-  // Helper: get option label text for a radio/checkbox
-  function getOptLabel(el) {
-    if (el.id) {
-      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      if (lbl) return lbl.innerText.trim();
-    }
-    const pl = el.closest('label');
-    if (pl) { const c = pl.cloneNode(true); c.querySelectorAll('input').forEach(n => n.remove()); return c.innerText.trim(); }
-    return el.value || '';
-  }
-
-  // ── Text / textarea / select fills ──
-  const inputs = document.querySelectorAll(
-    'input:not([type="hidden"]):not([type="submit"]):not([type="button"])' +
-    ':not([type="file"]):not([type="image"]):not([type="reset"])' +
-    ':not([type="checkbox"]):not([type="radio"]), textarea, select'
-  );
-  inputs.forEach((el, idx) => {
-    const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') return;
-    const value = fillMap[String(idx)];
-    if (!value || value === '__SKIP__') return;
-    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-    if (setter) setter.call(el, value); else el.value = value;
-    el.dispatchEvent(new Event('input',  { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.dispatchEvent(new Event('blur',   { bubbles: true }));
-    el.style.backgroundColor = '#f0fdf4';
-    el.dataset.aiFilled = '1';
-    count++;
-  });
-
-  // ── Radio button fills (key format: "r:groupName") ──
-  Object.entries(fillMap).forEach(([key, value]) => {
-    if (!key.startsWith('r:') || !value || value === '__SKIP__') return;
-    const groupName = key.slice(2);
-    const radios = document.querySelectorAll(`input[type="radio"][name="${CSS.escape(groupName)}"]`);
-    let matched = false;
-    radios.forEach(radio => {
-      if (matched) return;
-      const style = window.getComputedStyle(radio);
-      if (style.display === 'none' || style.visibility === 'hidden') return;
-      const optLabel = getOptLabel(radio);
-      // Match by label text or value (case-insensitive)
-      if (optLabel.toLowerCase().trim() === value.toLowerCase().trim() ||
-          radio.value.toLowerCase().trim() === value.toLowerCase().trim()) {
-        radio.checked = true;
-        radio.click();
-        radio.dispatchEvent(new Event('change', { bubbles: true }));
-        radio.dispatchEvent(new Event('input',  { bubbles: true }));
-        radio.style.outline = '2px solid #16a34a';
-        radio.dataset.aiFilled = '1';
-        matched = true;
-        count++;
-      }
-    });
-    // Fallback: substring match — only use if exactly ONE option contains the AI value
-    // (avoids wrong pick when both "Yes - 1-3 years" and "Yes – 3+ years" start with "Yes")
-    if (!matched) {
-      const valueLow = value.toLowerCase().trim();
-      const candidates = Array.from(radios).filter(radio => {
-        const style = window.getComputedStyle(radio);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        const optLabel = getOptLabel(radio).toLowerCase();
-        return optLabel.includes(valueLow) || valueLow.includes(optLabel);
-      });
-      if (candidates.length === 1) {
-        const radio = candidates[0];
-        radio.checked = true;
-        radio.click();
-        radio.dispatchEvent(new Event('change', { bubbles: true }));
-        radio.style.outline = '2px solid #16a34a';
-        radio.dataset.aiFilled = '1';
-        matched = true;
-        count++;
-      }
-    }
-  });
-
-  // ── Checkbox fills (key format: "cb:nameOrId") ──
-  Object.entries(fillMap).forEach(([key, value]) => {
-    if (!key.startsWith('cb:') || !value || value === '__SKIP__') return;
-    const cbId = key.slice(3);
-    const cb = document.querySelector(`input[type="checkbox"][name="${CSS.escape(cbId)}"], input[type="checkbox"][id="${CSS.escape(cbId)}"]`);
-    if (!cb) return;
-    const shouldCheck = /^(true|yes|checked|1)$/i.test(value.trim());
-    if (cb.checked !== shouldCheck) {
-      cb.checked = shouldCheck;
-      cb.click();
-      cb.dispatchEvent(new Event('change', { bubbles: true }));
-      cb.style.outline = '2px solid #16a34a';
-      cb.dataset.aiFilled = '1';
-      count++;
-    }
-  });
-
-  return count;
-}
-
-// ── Injected into each frame: set PDF on file inputs ──────────────────────────
-function injectPdfIntoFileInput(pdfBase64, pdfName) {
-  // Convert base64 → Uint8Array → Blob → File
-  const byteString = atob(pdfBase64);
-  const bytes = new Uint8Array(byteString.length);
-  for (let i = 0; i < byteString.length; i++) {
-    bytes[i] = byteString.charCodeAt(i);
-  }
-  const blob = new Blob([bytes], { type: 'application/pdf' });
-  const file = new File([blob], pdfName || 'resume.pdf', { type: 'application/pdf' });
-
-  // Find resume-related file inputs first, then fall back to any file input
-  const allFileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
-  const resumeKeywords = ['resume', 'cv', 'curriculum', 'document', 'upload', 'attach', 'file'];
-
-  const target =
-    allFileInputs.find(el => {
-      const hint = (el.name + el.id + (el.getAttribute('aria-label') || '') + (el.getAttribute('accept') || '')).toLowerCase();
-      return resumeKeywords.some(k => hint.includes(k));
-    }) ||
-    allFileInputs.find(el => (el.getAttribute('accept') || '').includes('pdf')) ||
-    allFileInputs[0];
-
-  if (!target) return false;
-
-  try {
-    const dt = new DataTransfer();
-    dt.items.add(file);
-    target.files = dt.files;
-    target.dispatchEvent(new Event('change', { bubbles: true }));
-    target.dispatchEvent(new Event('input',  { bubbles: true }));
-    target.style.outline = '2px solid #16a34a';
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
+// ── Injected into each frame: apply fills ─────────────�

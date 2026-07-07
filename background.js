@@ -128,6 +128,7 @@ function profileText(profile) {
 - Years of Experience: ${profile.yearsExp || ''}
 - Desired Salary: ${profile.salary || ''}
 - Work Authorization: ${profile.workAuth || ''}
+- Certifications & Licenses: ${profile.certNames || 'None listed'}
 - Date Available to Start: ${profile.availableStartDate || 'Immediately'}
 - Referral Source: ${profile.referralSource || ''}
 - Referral Name: ${profile.referralName || ''}
@@ -743,7 +744,7 @@ async function detectGmailAccount(clientId) {
 }
 
 // ── SEND EMAIL via Gmail API ──────────────────────────────────────────────────
-async function handleSendEmail({ to, subject, body, pdfBase64, pdfName, coverLetterText, coverLetterName, fromEmail }) {
+async function handleSendEmail({ to, subject, body, pdfBase64, pdfName, coverLetterText, coverLetterName, extraAttachments, fromEmail }) {
   // Use login_hint if a specific "from" account is selected
   const scope = 'https://www.googleapis.com/auth/gmail.send';
   let token;
@@ -796,29 +797,25 @@ async function handleSendEmail({ to, subject, body, pdfBase64, pdfName, coverLet
     ].join('\r\n');
   }
 
+  // Attach any extra files (e.g. certifications)
+  if (Array.isArray(extraAttachments)) {
+    for (const att of extraAttachments) {
+      if (!att?.base64) continue;
+      mime += '\r\n' + [
+        `--${boundary}`,
+        `Content-Type: ${att.mime || 'application/pdf'}`,
+        'Content-Transfer-Encoding: base64',
+        `Content-Disposition: attachment; filename="${att.name || 'attachment.pdf'}"`,
+        '',
+        att.base64,
+      ].join('\r\n');
+    }
+  }
+
   mime += `\r\n--${boundary}--`;
 
   // Base64url encode
   const encodedMime = btoa(unescape(encodeURIComponent(mime)))
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ raw: encodedMime })
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) {
-      await new Promise(r => chrome.identity.removeCachedAuthToken({ token }, r));
-      throw new Error('Auth expired — please try sending again.');
-    }
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message || `Gmail API error ${res.status}`);
-  }
-
-  return { success: true };
-}
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages
