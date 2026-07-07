@@ -1,0 +1,1997 @@
+const fillBtn     = document.getElementById('fillBtn');
+const statusEl    = document.getElementById('status');
+const progressBar = document.getElementById('progressBar');
+const progressFill= document.getElementById('progressFill');
+const countBadge  = document.getElementById('countBadge');
+
+// ── Persist fields across popup opens ────────────────────────────────────────
+chrome.storage.local.get(['savedRecipient', 'savedJobDesc', 'savedCoverDesc'], (d) => {
+  if (d.savedRecipient) document.getElementById('recipientEmail').value = d.savedRecipient;
+  if (d.savedJobDesc)   document.getElementById('emailJobDesc').value   = d.savedJobDesc;
+  if (d.savedCoverDesc) document.getElementById('jobDescInput').value   = d.savedCoverDesc;
+});
+
+document.getElementById('recipientEmail').addEventListener('input', (e) => {
+  chrome.storage.local.set({ savedRecipient: e.target.value });
+});
+document.getElementById('emailJobDesc').addEventListener('input', (e) => {
+  chrome.storage.local.set({ savedJobDesc: e.target.value });
+});
+document.getElementById('jobDescInput').addEventListener('input', (e) => {
+  chrome.storage.local.set({ savedCoverDesc: e.target.value });
+});
+
+// ── AI Provider pill (shown in header) ────────────────────────────────────────
+function updateProviderPill(provider) {
+  const pill  = document.getElementById('providerPill');
+  const icon  = document.getElementById('providerIcon');
+  const label = document.getElementById('providerLabel');
+  const map = { groq: ['⚡','Groq'], gemini: ['🟦','Gemini'], claude: ['🟣','Claude'] };
+  const [ic, lb] = map[provider] || map.groq;
+  icon.textContent  = ic;
+  label.textContent = lb;
+  pill.title = 'Click to cycle: Groq → Gemini → Claude';
+}
+
+chrome.storage.local.get('aiProvider', (d) => {
+  updateProviderPill(d.aiProvider || 'groq');
+});
+
+document.getElementById('providerPill').addEventListener('click', async () => {
+  const d = await chrome.storage.local.get('aiProvider');
+  const cycle = { groq: 'gemini', gemini: 'claude', claude: 'groq' };
+  const next = cycle[d.aiProvider || 'groq'] || 'groq';
+  await chrome.storage.local.set({ aiProvider: next });
+  updateProviderPill(next);
+  const names = { groq: 'Groq (free, fast)', gemini: 'Gemini (free)', claude: 'Claude' };
+  setStatus(`Switched to ${names[next]}`, 'info');
+});
+
+function setStatus(msg, type) {
+  statusEl.textContent = msg;
+  statusEl.className = type;
+}
+
+function setProgress(pct) {
+  progressBar.classList.add('active');
+  progressFill.style.width = pct + '%';
+}
+
+function resetBtn() {
+  fillBtn.disabled = false;
+  fillBtn.innerHTML = '✨ Fill This Application';
+  progressBar.classList.remove('active');
+}
+
+// Open settings
+document.getElementById('settingsBtn').addEventListener('click', () => {
+  chrome.runtime.openOptionsPage();
+});
+
+// Open tracker
+document.getElementById('trackerBtn').addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('tracker.html') });
+});
+
+// ── Job Fit Analysis ──────────────────────────────────────────────────────────
+document.getElementById('analyzeToggleBtn').addEventListener('click', () => {
+  const section = document.getElementById('analyzeSection');
+  section.classList.toggle('open');
+  document.getElementById('analyzeToggleBtn').textContent =
+    section.classList.contains('open') ? '✖ Close' : '🎯 Job Fit';
+  // Close other sections
+  document.getElementById('coverSection').classList.remove('open');
+  document.getElementById('emailSection').classList.remove('open');
+  document.getElementById('tailorSection').classList.remove('open');
+  document.getElementById('coverToggleBtn').textContent  = '📝 Cover Letter';
+  document.getElementById('emailToggleBtn').textContent  = '📧 Email';
+  document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
+});
+
+document.getElementById('grabJobBtnAnalyze').addEventListener('click', (e) => {
+  grabJobFromPage('analyzeJobInput', e.currentTarget);
+});
+
+document.getElementById('runAnalyzeBtn').addEventListener('click', async () => {
+  const jobDesc = document.getElementById('analyzeJobInput').value.trim();
+  if (!jobDesc) { setStatus('Paste a job description first.', 'info'); return; }
+
+  const btn = document.getElementById('runAnalyzeBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Analyzing...';
+
+  const PROFILE_KEYS = [
+    'apiKey','geminiKey','groqKey','aiProvider',
+    'fullName','email','resume','jobTitle','yearsExp','location','city','state',
+    'pdfBase64'
+  ];
+  const data = await chrome.storage.local.get(PROFILE_KEYS);
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({ type: 'ANALYZE_JOB', profile: data, jobDescription: jobDesc });
+  } catch (e) {
+    setStatus('❌ Analysis failed: ' + e.message, 'error');
+    btn.disabled = false; btn.textContent = '🎯 Analyze Fit'; return;
+  }
+
+  btn.disabled = false; btn.textContent = '🎯 Analyze Fit';
+
+  if (result.error) { setStatus('❌ ' + result.error, 'error'); return; }
+
+  const d = result.data;
+  document.getElementById('analyzeResult').style.display = 'block';
+
+  // Score circle colour
+  const score = d.score || 0;
+  const color = score >= 75 ? 'linear-gradient(135deg,#10b981,#059669)' :
+                score >= 50 ? 'linear-gradient(135deg,#f59e0b,#d97706)' :
+                              'linear-gradient(135deg,#ef4444,#b91c1c)';
+  document.querySelector('.score-circle').style.background = color;
+  document.getElementById('analyzeScore').textContent = score;
+  document.getElementById('analyzeLevel').textContent = d.match_level || '';
+  document.getElementById('analyzeSummary').textContent = d.summary || '';
+
+  // Salary
+  if (d.salary_mid) {
+    const fmt = n => '$' + Math.round(n / 1000) + 'k';
+    document.getElementById('analyzeSalaryRange').textContent =
+      `${fmt(d.salary_low)} – ${fmt(d.salary_mid)} – ${fmt(d.salary_high)}`;
+    document.getElementById('analyzeSalaryNote').textContent = d.salary_note || '';
+    document.getElementById('analyzeSalaryBox').style.display = 'block';
+  }
+
+  // Keyword chips
+  const mkChip = (text, type) => {
+    const s = document.createElement('span');
+    s.className = `chip chip-${type}`;
+    s.textContent = text;
+    return s;
+  };
+
+  if (d.matched_keywords?.length) {
+    const mc = document.getElementById('analyzeMatchedChips');
+    mc.innerHTML = '';
+    d.matched_keywords.forEach(kw => mc.appendChild(mkChip(kw, 'green')));
+    document.getElementById('analyzeMatchedGroup').style.display = 'block';
+  }
+  if (d.missing_keywords?.length) {
+    const mg = document.getElementById('analyzeMissingChips');
+    mg.innerHTML = '';
+    d.missing_keywords.forEach(kw => mg.appendChild(mkChip(kw, 'red')));
+    document.getElementById('analyzeMissingGroup').style.display = 'block';
+  }
+});
+
+// ── A/B Cover Letter Style ────────────────────────────────────────────────────
+let coverLetterStyle = 'A';
+
+document.getElementById('styleABtn').addEventListener('click', () => {
+  coverLetterStyle = 'A';
+  document.getElementById('styleABtn').classList.add('active');
+  document.getElementById('styleBBtn').classList.remove('active');
+});
+document.getElementById('styleBBtn').addEventListener('click', () => {
+  coverLetterStyle = 'B';
+  document.getElementById('styleBBtn').classList.add('active');
+  document.getElementById('styleABtn').classList.remove('active');
+});
+
+// ── Load connected Gmail accounts into From: selector ─────────────────────────
+function loadGmailAccounts() {
+  chrome.storage.local.get('gmailAccounts', (d) => {
+    const accounts = d.gmailAccounts || [];
+    const sel = document.getElementById('fromEmailSelect');
+    sel.innerHTML = '<option value="">Default (will prompt sign-in)</option>';
+    accounts.forEach(acc => {
+      const opt = document.createElement('option');
+      opt.value = acc.email;
+      opt.textContent = acc.email + (acc.isDefault ? ' ★' : '');
+      if (acc.isDefault) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  });
+}
+loadGmailAccounts();
+
+// ── Cover Letter Toggle ───────────────────────────────────────────────────────
+// ── Grab job listing from current page ───────────────────────────────────────
+async function grabJobFromPage(targetTextareaId, btnEl) {
+  const originalText = btnEl.textContent;
+  btnEl.textContent = '⏳';
+  btnEl.disabled = true;
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+  let result;
+  try {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: false },
+      func: () => {
+        // ── Selectors tried in priority order ──────────────────────────────
+        const descSelectors = [
+          // Generic job boards & ATSs
+          '[class*="job-description"]', '[id*="job-description"]',
+          '[class*="jobDescription"]',  '[id*="jobDescription"]',
+          '[class*="job_description"]', '[id*="job_description"]',
+          '.jobDescriptionText',        '#jobDescriptionText',
+          '[class*="description-body"]','[class*="descriptionBody"]',
+          '.job-details__main',         '.job-details',
+          '.job-content',               '#job-details',
+          // LinkedIn
+          '.jobs-description__content', '.jobs-description-content__text',
+          '.jobs-box__html-content',
+          // Indeed
+          '#jobDescriptionText', '.jobsearch-jobDescriptionText',
+          // Greenhouse
+          '#content', '.content',
+          // Lever
+          '.section-wrapper',
+          // Workday
+          '[data-automation-id="jobPostingDescription"]',
+          // iCIMS
+          '.iCIMS_JobContent',
+          // Glassdoor
+          '.jobDescriptionContent', '[class*="JobDescription"]',
+          // Fallback
+          'article', 'main', '.main', '#main'
+        ];
+
+        // Job title selectors
+        const titleSelectors = [
+          'h1', '.job-title', '[class*="job-title"]', '[class*="jobTitle"]',
+          '[data-automation-id="jobPostingHeader"]',
+          '.jobs-unified-top-card__job-title', '.jobsearch-JobInfoHeader-title',
+          '.iCIMS_Header h1', '.posting-headline h2'
+        ];
+
+        let title = '';
+        for (const sel of titleSelectors) {
+          const el = document.querySelector(sel);
+          if (el) { title = el.innerText.trim(); break; }
+        }
+
+        let description = '';
+        for (const sel of descSelectors) {
+          const el = document.querySelector(sel);
+          if (el) {
+            const text = el.innerText.replace(/\s+/g, ' ').trim();
+            if (text.length > 100) { description = text.slice(0, 4000); break; }
+          }
+        }
+
+        // Last resort: grab body text up to 3000 chars
+        if (!description) {
+          description = document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 3000);
+        }
+
+        return { title, description };
+      }
+    });
+    result = res.result;
+  } catch (e) {
+    btnEl.textContent = '❌ Failed';
+    btnEl.disabled = false;
+    setTimeout(() => { btnEl.textContent = originalText; }, 2000);
+    return;
+  }
+
+  const combined = [result.title, result.description].filter(Boolean).join('\n\n').trim();
+  if (combined.length < 50) {
+    btnEl.textContent = '⚠️ Nothing found';
+    btnEl.disabled = false;
+    setTimeout(() => { btnEl.textContent = originalText; }, 2000);
+    return;
+  }
+
+  document.getElementById(targetTextareaId).value = combined;
+  const saveKey = targetTextareaId === 'emailJobDesc'  ? 'savedJobDesc'
+                : targetTextareaId === 'tailorJobDesc' ? 'savedTailorDesc'
+                : 'savedCoverDesc';
+  chrome.storage.local.set({ [saveKey]: combined });
+  btnEl.textContent = '✅ Grabbed!';
+  btnEl.disabled = false;
+  setTimeout(() => { btnEl.textContent = originalText; }, 2000);
+}
+
+document.getElementById('grabJobBtn').addEventListener('click', (e) => {
+  grabJobFromPage('jobDescInput', e.currentTarget);
+});
+document.getElementById('grabJobBtnEmail').addEventListener('click', (e) => {
+  grabJobFromPage('emailJobDesc', e.currentTarget);
+});
+
+document.getElementById('coverToggleBtn').addEventListener('click', () => {
+  const section = document.getElementById('coverSection');
+  section.classList.toggle('open');
+  // Close other sections
+  document.getElementById('emailSection').classList.remove('open');
+  document.getElementById('tailorSection').classList.remove('open');
+  document.getElementById('emailToggleBtn').textContent  = '📧 Email';
+  document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
+  document.getElementById('coverToggleBtn').textContent =
+    section.classList.contains('open') ? '✖ Close' : '📝 Cover Letter';
+});
+
+// ── Generate Cover Letter ─────────────────────────────────────────────────────
+document.getElementById('genCoverBtn').addEventListener('click', async () => {
+  const PROFILE_KEYS = [
+    'apiKey','geminiKey','groqKey','aiProvider',
+    'fullName','email','phone','location','jobTitle',
+    'resume','instructions','pdfBase64','references'
+  ];
+
+  const data = await chrome.storage.local.get(PROFILE_KEYS);
+  const provider = data.aiProvider || 'gemini';
+
+  if (provider === 'gemini' && !data.geminiKey) {
+    setStatus('❌ No Gemini API key. Click ⚙️ Settings.', 'error'); return;
+  }
+  if (provider === 'claude' && !data.apiKey) {
+    setStatus('❌ No Claude API key. Click ⚙️ Settings.', 'error'); return;
+  }
+  if (!data.resume && !data.pdfBase64) {
+    setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
+  }
+
+  const genBtn = document.getElementById('genCoverBtn');
+  genBtn.disabled = true;
+  genBtn.innerHTML = '<div class="spinner" style="border-color:rgba(109,40,217,.3);border-top-color:#6d28d9;display:inline-block;width:12px;height:12px;border-width:2px;border-radius:50%;animation:spin .7s linear infinite;margin-right:6px"></div> Generating...';
+
+  const jobDesc = document.getElementById('jobDescInput').value.trim();
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({
+      type: 'GENERATE_COVER_LETTER',
+      profile: data,
+      jobDescription: jobDesc,
+      style: coverLetterStyle
+    });
+  } catch (e) {
+    setStatus('❌ Error: ' + e.message, 'error');
+    genBtn.disabled = false;
+    genBtn.textContent = '✍️ Generate Cover Letter';
+    return;
+  }
+
+  genBtn.disabled = false;
+  genBtn.textContent = '✍️ Generate Cover Letter';
+
+  if (result.error) {
+    setStatus('❌ ' + result.error, 'error'); return;
+  }
+
+  document.getElementById('coverLetterText').value = result.text;
+  document.getElementById('coverLetterResult').style.display = 'block';
+  // Store style variant for A/B tracking
+  chrome.storage.local.set({ lastCoverLetterStyle: result.style || coverLetterStyle });
+});
+
+// ── Email Application ─────────────────────────────────────────────────────────
+let generatedEmail = null; // { subject, body }
+
+// ── Popup attachment controls ─────────────────────────────────────────────────
+
+// Show resume filename on load
+chrome.storage.local.get(['pdfName'], (d) => {
+  const lbl = document.getElementById('popupResumeLabel');
+  if (lbl) lbl.textContent = d.pdfName ? d.pdfName : '(none saved)';
+});
+
+// Toggle cover letter panel
+document.getElementById('popupAttachCL').addEventListener('change', (e) => {
+  document.getElementById('popupCLPanel').style.display = e.target.checked ? 'block' : 'none';
+});
+
+// Generate cover letter preview — same logic as the Cover Letter button
+document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
+  const statusEl  = document.getElementById('popupCLStatus');
+  const previewEl = document.getElementById('popupCLPreview');
+  const genBtn    = document.getElementById('popupCLGenBtn');
+  const clStyle   = document.getElementById('popupCLStyle').value;
+  const jobDesc   = document.getElementById('emailJobDesc').value.trim();
+
+  // Same full profile keys as the Cover Letter button
+  const FULL_PROFILE_KEYS = [
+    'apiKey','geminiKey','groqKey','aiProvider',
+    'fullName','email','phone','location','jobTitle',
+    'resume','instructions','pdfBase64','references'
+  ];
+  const data = await chrome.storage.local.get(FULL_PROFILE_KEYS);
+  const provider = data.aiProvider || 'gemini';
+
+  // Same validation as the Cover Letter button
+  if (provider === 'gemini' && !data.geminiKey) {
+    statusEl.textContent = '❌ No Gemini API key — check Settings';
+    statusEl.style.color = '#b91c1c'; return;
+  }
+  if (provider === 'claude' && !data.apiKey) {
+    statusEl.textContent = '❌ No Claude API key — check Settings';
+    statusEl.style.color = '#b91c1c'; return;
+  }
+  if (!data.resume && !data.pdfBase64) {
+    statusEl.textContent = '❌ No resume found — upload one in Settings';
+    statusEl.style.color = '#b91c1c'; return;
+  }
+
+  genBtn.disabled = true;
+  statusEl.textContent = '⏳ Generating...';
+  statusEl.style.color = '#888';
+  previewEl.value = '';
+  previewEl.placeholder = 'Generating your cover letter...';
+
+  try {
+    const result = await chrome.runtime.sendMessage({
+      type:           'GENERATE_COVER_LETTER',
+      profile:        data,
+      jobDescription: jobDesc,
+      style:          clStyle
+    });
+    if (result.error) throw new Error(result.error);
+    previewEl.value = result.text || '';
+    previewEl.placeholder = '';
+    // Same A/B tracking as the Cover Letter button
+    chrome.storage.local.set({ lastCoverLetterStyle: result.style || clStyle });
+    statusEl.textContent = '✅ Ready — edit if needed';
+    statusEl.style.color = '#16a34a';
+  } catch (err) {
+    statusEl.textContent = '❌ Failed — check your API key in Settings';
+    statusEl.style.color = '#b91c1c';
+    previewEl.placeholder = 'Generation failed. Try again.';
+  }
+  genBtn.disabled = false;
+});
+
+// ── Tailor Resume ─────────────────────────────────────────────────────────────
+let tailorFormat = 'text'; // 'text' (ATS plain) or 'latex' (Overleaf)
+
+function tailorStorageKey() {
+  return tailorFormat === 'latex' ? 'lastTailoredLatex' : 'lastTailoredResume';
+}
+
+function refreshTailorFormatUI() {
+  const isLatex = tailorFormat === 'latex';
+  document.getElementById('tailorFmtTextBtn').classList.toggle('active', !isLatex);
+  document.getElementById('tailorFmtLatexBtn').classList.toggle('active', isLatex);
+  document.getElementById('tailorTxtBtn').style.display      = isLatex ? 'none' : '';
+  document.getElementById('tailorPdfBtn').style.display      = isLatex ? 'none' : '';
+  document.getElementById('tailorUploadBtn').style.display   = isLatex ? 'none' : '';
+  document.getElementById('tailorTexBtn').style.display      = isLatex ? '' : 'none';
+  document.getElementById('tailorOverleafBtn').style.display = isLatex ? '' : 'none';
+  document.getElementById('tailorPanelTitle').textContent    = isLatex
+    ? 'Tailored Resume — LaTeX source (editable)'
+    : 'Tailored Resume (editable)';
+  // Score UI only applies to plain-text mode
+  renderTailorScores(isLatex ? null : tailorScores);
+  document.getElementById('tailorPreview').placeholder = isLatex
+    ? 'Your tailored LaTeX resume will appear here — paste it into Overleaf and compile...'
+    : 'Your ATS-tailored resume will appear here...';
+  // Show stored content for the active format
+  chrome.storage.local.get(tailorStorageKey(), (d) => {
+    document.getElementById('tailorPreview').value = d[tailorStorageKey()] || '';
+  });
+}
+
+// ── Resume history: save the exact version used for each application ─────────
+async function saveTailoredHistory() {
+  const s = await chrome.storage.local.get(['lastTailorScores', 'lastTailoredResume', 'lastTailorCL', 'tailoredHistory']);
+  const resumeText = (s.lastTailoredResume || '').trim();
+  if (!resumeText) return;
+  const info = s.lastTailorScores || {};
+  const entry = {
+    id:          Date.now().toString(36),
+    company:     info.company  || '',
+    jobTitle:    info.jobTitle || '',
+    date:        new Date().toISOString().slice(0, 10),
+    scoreBefore: info.before ?? null,
+    scoreAfter:  info.after  ?? null,
+    resumeText,
+    coverLetter: (s.lastTailorCL || '').trim()
+  };
+  let hist = s.tailoredHistory || [];
+  // Drop identical same-day saves for the same company
+  hist = hist.filter(h => !(h.company === entry.company && h.date === entry.date && h.resumeText === entry.resumeText));
+  hist.unshift(entry);
+  if (hist.length > 50) hist = hist.slice(0, 50);
+  await chrome.storage.local.set({ tailoredHistory: hist });
+}
+
+// Professional filename based on the candidate's name (never "tailored")
+async function candidateFileName(suffix) {
+  const d = await chrome.storage.local.get('fullName');
+  const base = (d.fullName || '').trim().replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, '_');
+  return (base ? base + '_' : '') + suffix;
+}
+
+// ── ATS scoring (before/after) ────────────────────────────────────────────────
+let tailorScores = null; // { before, after, missing[], company, jobTitle }
+
+async function analyzeResumeFit(data, jobDesc, resumeText) {
+  const profile = { ...data };
+  if (resumeText) { profile.resume = resumeText; profile.pdfBase64 = null; }
+  try {
+    const r = await chrome.runtime.sendMessage({ type: 'ANALYZE_JOB', profile, jobDescription: jobDesc });
+    return (r && !r.error && r.data) ? r.data : null;
+  } catch (_) { return null; }
+}
+
+function renderTailorScores(s) {
+  const row  = document.getElementById('tailorScoreRow');
+  const gaps = document.getElementById('tailorGapsBox');
+  if (!s || s.after == null) { row.style.display = 'none'; gaps.style.display = 'none'; return; }
+
+  row.style.display = 'flex';
+  document.getElementById('scoreBefore').textContent = s.before != null ? s.before : '—';
+  const afterEl = document.getElementById('scoreAfter');
+  afterEl.textContent = s.after;
+  afterEl.style.color = s.after >= 75 ? '#16a34a' : s.after >= 50 ? '#b45309' : '#b91c1c';
+
+  const deltaEl = document.getElementById('scoreDelta');
+  if (s.before != null) {
+    const d = s.after - s.before;
+    deltaEl.textContent = (d >= 0 ? '+' : '') + d + (d < 5 ? ' ⚠️ low gain' : '');
+    deltaEl.style.color = d >= 10 ? '#16a34a' : d >= 5 ? '#b45309' : '#b91c1c';
+  } else deltaEl.textContent = '';
+
+  const chips = document.getElementById('tailorGapChips');
+  chips.innerHTML = '';
+  if (s.missing && s.missing.length) {
+    s.missing.forEach(kw => {
+      const c = document.createElement('span');
+      c.className = 'chip chip-red';
+      c.textContent = kw;
+      chips.appendChild(c);
+    });
+    gaps.style.display = 'block';
+  } else gaps.style.display = 'none';
+}
+
+// Restore state across popup opens
+chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'savedTailorDesc', 'lastTailorCL', 'lastTailorScores'], (d) => {
+  if (d.savedTailorDesc) document.getElementById('tailorJobDesc').value = d.savedTailorDesc;
+  tailorFormat = d.lastTailoredFormat === 'latex' ? 'latex' : 'text';
+  refreshTailorFormatUI();
+  const content = tailorFormat === 'latex' ? d.lastTailoredLatex : d.lastTailoredResume;
+  if (content) document.getElementById('tailorPanel').style.display = 'block';
+  if (d.lastTailorCL) {
+    document.getElementById('tailorCLPreview').value = d.lastTailorCL;
+    document.getElementById('tailorCLPanel').style.display = 'block';
+  }
+  if (d.lastTailorScores) {
+    tailorScores = d.lastTailorScores;
+    if (tailorFormat === 'text') renderTailorScores(tailorScores);
+  }
+  updateTailoredHint(d.lastTailoredResume);
+});
+
+function updateTailoredHint(text) {
+  const hint = document.getElementById('tailoredHint');
+  if (hint) hint.textContent = (text || '').trim() ? '(ready ✓)' : '(none yet — use ✨ Tailor Resume)';
+}
+
+document.getElementById('tailorJobDesc').addEventListener('input', (e) => {
+  chrome.storage.local.set({ savedTailorDesc: e.target.value });
+});
+document.getElementById('tailorPreview').addEventListener('input', (e) => {
+  chrome.storage.local.set({ [tailorStorageKey()]: e.target.value });
+  if (tailorFormat === 'text') updateTailoredHint(e.target.value);
+});
+document.getElementById('tailorCLPreview').addEventListener('input', (e) => {
+  chrome.storage.local.set({ lastTailorCL: e.target.value });
+});
+
+document.getElementById('tailorFmtTextBtn').addEventListener('click', () => {
+  tailorFormat = 'text';
+  chrome.storage.local.set({ lastTailoredFormat: 'text' });
+  refreshTailorFormatUI();
+});
+document.getElementById('tailorFmtLatexBtn').addEventListener('click', () => {
+  tailorFormat = 'latex';
+  chrome.storage.local.set({ lastTailoredFormat: 'latex' });
+  refreshTailorFormatUI();
+});
+
+// Section toggle
+document.getElementById('tailorToggleBtn').addEventListener('click', () => {
+  const section = document.getElementById('tailorSection');
+  section.classList.toggle('open');
+  document.getElementById('tailorToggleBtn').textContent =
+    section.classList.contains('open') ? '✖ Close' : '✨ Tailor Resume';
+  // Close other sections
+  document.getElementById('coverSection').classList.remove('open');
+  document.getElementById('emailSection').classList.remove('open');
+  document.getElementById('analyzeSection').classList.remove('open');
+  document.getElementById('coverToggleBtn').textContent   = '📝 Cover Letter';
+  document.getElementById('emailToggleBtn').textContent   = '📧 Email';
+  document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
+});
+
+document.getElementById('grabJobBtnTailor').addEventListener('click', (e) => {
+  grabJobFromPage('tailorJobDesc', e.currentTarget);
+});
+
+document.getElementById('tailorResumeBtn').addEventListener('click', async () => {
+  const btn      = document.getElementById('tailorResumeBtn');
+  const panel    = document.getElementById('tailorPanel');
+  const statusEl = document.getElementById('tailorStatus');
+  const preview  = document.getElementById('tailorPreview');
+  const jobDesc  = document.getElementById('tailorJobDesc').value.trim();
+
+  if (!jobDesc) {
+    setStatus('❌ Paste a job description first (or click 📋 Grab from Page).', 'error');
+    return;
+  }
+
+  // Same full profile keys as cover letter generation
+  const PROFILE_KEYS = [
+    'apiKey','geminiKey','groqKey','aiProvider',
+    'fullName','email','phone','location','linkedin','jobTitle',
+    'resume','instructions','pdfBase64','references'
+  ];
+  const data = await chrome.storage.local.get(PROFILE_KEYS);
+  const provider = data.aiProvider || 'gemini';
+
+  if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini API key. Click ⚙️ Settings.', 'error'); return; }
+  if (provider === 'claude' && !data.apiKey)    { setStatus('❌ No Claude API key. Click ⚙️ Settings.', 'error'); return; }
+  if (provider === 'groq'   && !data.groqKey)   { setStatus('❌ No Groq API key. Click ⚙️ Settings.', 'error'); return; }
+  if (!data.resume && !data.pdfBase64) {
+    setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
+  }
+
+  const includeCL = document.getElementById('tailorIncludeCL').checked;
+  const clStyle   = document.getElementById('tailorCLStyle').value;
+  const clPanel   = document.getElementById('tailorCLPanel');
+  const clStatus  = document.getElementById('tailorCLStatus');
+  const clPreview = document.getElementById('tailorCLPreview');
+
+  btn.disabled = true;
+  btn.textContent = includeCL ? '⏳ Writing resume + cover letter...' : '⏳ Tailoring resume...';
+  panel.style.display = 'block';
+  statusEl.textContent = '⏳ Working...';
+  statusEl.style.color = '#888';
+  if (includeCL) {
+    clPanel.style.display = 'block';
+    clStatus.textContent = '⏳ Working...';
+    clStatus.style.color = '#888';
+  }
+
+  // Fire the AI calls in parallel: resume + cover letter + baseline ATS score
+  const resumeReq = chrome.runtime.sendMessage({
+    type: 'GENERATE_TAILORED_RESUME',
+    profile: data,
+    jobDescription: jobDesc,
+    format: tailorFormat
+  }).catch(e => ({ error: e.message }));
+
+  const clReq = includeCL
+    ? chrome.runtime.sendMessage({
+        type: 'GENERATE_COVER_LETTER',
+        profile: data,
+        jobDescription: jobDesc,
+        style: clStyle
+      }).catch(e => ({ error: e.message }))
+    : Promise.resolve(null);
+
+  const baseScoreReq = tailorFormat === 'text'
+    ? analyzeResumeFit(data, jobDesc, null)
+    : Promise.resolve(null);
+
+  const [result, clResult, baseData] = await Promise.all([resumeReq, clReq, baseScoreReq]);
+
+  if (clResult) {
+    if (clResult.error) {
+      clStatus.textContent = '❌ ' + clResult.error;
+      clStatus.style.color = '#b91c1c';
+    } else {
+      clPreview.value = clResult.text;
+      chrome.storage.local.set({ lastTailorCL: clResult.text, lastCoverLetterStyle: clResult.style || clStyle });
+      clStatus.textContent = '✅ Ready — edit if needed';
+      clStatus.style.color = '#16a34a';
+    }
+  }
+
+  if (result.error) {
+    btn.disabled = false;
+    btn.textContent = '✨ Tailor Resume + Cover Letter';
+    statusEl.textContent = '❌ ' + result.error;
+    statusEl.style.color = '#b91c1c';
+    return;
+  }
+
+  preview.value = result.text;
+  chrome.storage.local.set({ [tailorStorageKey()]: result.text });
+  if (tailorFormat === 'text') updateTailoredHint(result.text);
+
+  // Score the tailored resume (before → after)
+  if (tailorFormat === 'text') {
+    btn.textContent = '⏳ Scoring ATS match...';
+    statusEl.textContent = '⏳ Scoring ATS match...';
+    const afterData = await analyzeResumeFit(data, jobDesc, result.text);
+    tailorScores = {
+      before:   baseData?.score ?? null,
+      after:    afterData?.score ?? null,
+      missing:  afterData?.missing_keywords || [],
+      company:  afterData?.company  || baseData?.company  || '',
+      jobTitle: afterData?.job_title || baseData?.job_title || ''
+    };
+    chrome.storage.local.set({ lastTailorScores: tailorScores });
+    renderTailorScores(tailorScores);
+  } else {
+    renderTailorScores(null);
+  }
+
+  btn.disabled = false;
+  btn.textContent = '✨ Tailor Resume + Cover Letter';
+  statusEl.textContent = tailorFormat === 'latex'
+    ? '✅ Ready — paste into Overleaf'
+    : '✅ Ready — edit if needed';
+  statusEl.style.color = '#16a34a';
+});
+
+// ── Fix-the-gaps loop: work still-missing keywords into the draft ────────────
+document.getElementById('fixGapsBtn').addEventListener('click', async () => {
+  const btn      = document.getElementById('fixGapsBtn');
+  const statusEl = document.getElementById('tailorStatus');
+  const preview  = document.getElementById('tailorPreview');
+  const jobDesc  = document.getElementById('tailorJobDesc').value.trim();
+  const missing  = tailorScores?.missing || [];
+  const draft    = preview.value.trim();
+
+  if (!missing.length || !draft || !jobDesc) return;
+
+  const PROFILE_KEYS = [
+    'apiKey','geminiKey','groqKey','aiProvider',
+    'fullName','email','phone','location','linkedin','jobTitle',
+    'resume','instructions','pdfBase64','references'
+  ];
+  const data = await chrome.storage.local.get(PROFILE_KEYS);
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Reworking resume...';
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({
+      type: 'GENERATE_TAILORED_RESUME',
+      profile: data,
+      jobDescription: jobDesc,
+      format: 'text',
+      fixKeywords: missing,
+      currentDraft: draft
+    });
+  } catch (e) {
+    result = { error: e.message };
+  }
+
+  if (result.error) {
+    btn.disabled = false;
+    btn.textContent = '🔧 Work these into my resume';
+    statusEl.textContent = '❌ ' + result.error;
+    statusEl.style.color = '#b91c1c';
+    return;
+  }
+
+  preview.value = result.text;
+  chrome.storage.local.set({ lastTailoredResume: result.text });
+  updateTailoredHint(result.text);
+
+  // Re-score after the revision
+  btn.textContent = '⏳ Re-scoring...';
+  const afterData = await analyzeResumeFit(data, jobDesc, result.text);
+  tailorScores = {
+    ...(tailorScores || {}),
+    after:   afterData?.score ?? tailorScores?.after ?? null,
+    missing: afterData?.missing_keywords || []
+  };
+  chrome.storage.local.set({ lastTailorScores: tailorScores });
+  renderTailorScores(tailorScores);
+
+  btn.disabled = false;
+  btn.textContent = '🔧 Work these into my resume';
+  statusEl.textContent = '✅ Reworked — check the score';
+  statusEl.style.color = '#16a34a';
+});
+
+// Download helper (works in extension popup pages)
+function downloadFile(content, filename, mimeType) {
+  const bytes = Uint8Array.from(unescape(encodeURIComponent(content)), c => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+document.getElementById('tailorCopyBtn').addEventListener('click', () => {
+  const text = document.getElementById('tailorPreview').value;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('tailorCopyBtn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+  });
+});
+
+document.getElementById('tailorTxtBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorPreview').value.trim();
+  if (!text) return;
+  downloadFile(text, await candidateFileName('Resume.txt'), 'text/plain');
+});
+
+document.getElementById('tailorPdfBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorPreview').value.trim();
+  if (!text) return;
+  downloadFile(resumeToPdf(text), await candidateFileName('Resume.pdf'), 'application/pdf');
+});
+
+document.getElementById('tailorTexBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorPreview').value.trim();
+  if (!text) return;
+  downloadFile(text, await candidateFileName('Resume.tex'), 'application/x-tex');
+});
+
+// ── Cover letter panel actions ───────────────────────────────────────────────
+document.getElementById('tailorCLCopyBtn').addEventListener('click', () => {
+  const text = document.getElementById('tailorCLPreview').value;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('tailorCLCopyBtn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+  });
+});
+
+document.getElementById('tailorCLPdfBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorCLPreview').value.trim();
+  if (!text) return;
+  downloadFile(coverToPdf(text), await candidateFileName('Cover_Letter.pdf'), 'application/pdf');
+});
+
+// Inject the cover letter as a PDF into the page's cover letter upload field
+document.getElementById('tailorCLUploadBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorCLPreview').value.trim();
+  if (!text) return;
+  await injectCoverFile(
+    coverToPdf(text),
+    await candidateFileName('Cover_Letter.pdf'),
+    'application/pdf',
+    document.getElementById('tailorCLUploadBtn')
+  );
+});
+
+// Copy LaTeX to clipboard and open Overleaf in a new tab
+document.getElementById('tailorOverleafBtn').addEventListener('click', () => {
+  const text = document.getElementById('tailorPreview').value.trim();
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    chrome.tabs.create({ url: 'https://www.overleaf.com/project' });
+  });
+});
+
+// Inject the tailored resume as a PDF into the page's resume upload field
+document.getElementById('tailorUploadBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorPreview').value.trim();
+  const btn  = document.getElementById('tailorUploadBtn');
+  if (!text) return;
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳';
+
+  const pdfB64 = btoa(unescape(encodeURIComponent(resumeToPdf(text))));
+  const pdfName = await candidateFileName('Resume.pdf');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let ok = false;
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      func: injectPdfIntoFileInput,
+      args: [pdfB64, pdfName]
+    });
+    ok = results.some(r => r.result === true);
+  } catch (_) {}
+
+  btn.textContent = ok ? '✅ Uploaded!' : '⚠️ No file input found';
+  btn.disabled = false;
+  setTimeout(() => { btn.textContent = orig; }, 2500);
+  if (ok) saveTailoredHistory();
+});
+
+document.getElementById('emailToggleBtn').addEventListener('click', () => {
+  const section = document.getElementById('emailSection');
+  section.classList.toggle('open');
+  // Close other sections
+  document.getElementById('coverSection').classList.remove('open');
+  document.getElementById('tailorSection').classList.remove('open');
+  document.getElementById('coverToggleBtn').textContent  = '📝 Cover Letter';
+  document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
+  document.getElementById('emailToggleBtn').textContent =
+    section.classList.contains('open') ? '✖ Close' : '📧 Email Application';
+});
+
+document.getElementById('genEmailBtn').addEventListener('click', async () => {
+  const recipient = document.getElementById('recipientEmail').value.trim();
+  if (!recipient) {
+    document.getElementById('emailStatus').textContent = '❌ Enter a recipient email first.';
+    document.getElementById('emailStatus').style.color = '#b91c1c';
+    return;
+  }
+
+  const PROFILE_KEYS = [
+    'apiKey','geminiKey','groqKey','aiProvider',
+    'fullName','email','phone','location','jobTitle',
+    'resume','instructions','pdfBase64','references'
+  ];
+  const data = await chrome.storage.local.get(PROFILE_KEYS);
+  const provider = data.aiProvider || 'gemini';
+
+  if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini key. Click ⚙️ Settings.', 'error'); return; }
+  if (provider === 'claude' && !data.apiKey)    { setStatus('❌ No Claude key. Click ⚙️ Settings.', 'error'); return; }
+
+  const genBtn = document.getElementById('genEmailBtn');
+  genBtn.disabled = true;
+  genBtn.textContent = '⏳ Writing email...';
+
+  const jobDesc = document.getElementById('emailJobDesc').value.trim();
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({
+      type: 'GENERATE_EMAIL',
+      profile: data,
+      jobDescription: jobDesc,
+      recipientEmail: recipient
+    });
+  } catch (e) {
+    document.getElementById('emailStatus').textContent = '❌ ' + e.message;
+    document.getElementById('emailStatus').style.color = '#b91c1c';
+    genBtn.disabled = false;
+    genBtn.textContent = '✉️ Write Email';
+    return;
+  }
+
+  genBtn.disabled = false;
+  genBtn.textContent = '✉️ Write Email';
+
+  if (result.error) {
+    document.getElementById('emailStatus').textContent = '❌ ' + result.error;
+    document.getElementById('emailStatus').style.color = '#b91c1c';
+    return;
+  }
+
+  generatedEmail = result;
+  document.getElementById('emailSubjectPreview').textContent = '📨 ' + result.subject;
+  document.getElementById('emailBodyPreview').textContent = result.body;
+  document.getElementById('emailPreviewBox').style.display = 'block';
+  document.getElementById('emailStatus').textContent = '';
+});
+
+document.getElementById('editEmailBtn').addEventListener('click', () => {
+  if (!generatedEmail) return;
+  const newBody = prompt('Edit email body:', generatedEmail.body);
+  if (newBody !== null) {
+    generatedEmail.body = newBody;
+    document.getElementById('emailBodyPreview').textContent = newBody;
+  }
+});
+
+document.getElementById('copyEmailBtn').addEventListener('click', () => {
+  if (!generatedEmail) return;
+  const text = `Subject: ${generatedEmail.subject}\n\n${generatedEmail.body}`;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyEmailBtn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+  });
+});
+
+document.getElementById('sendEmailBtn').addEventListener('click', async () => {
+  if (!generatedEmail) return;
+
+  const recipient = document.getElementById('recipientEmail').value.trim();
+  const sendBtn   = document.getElementById('sendEmailBtn');
+  const statusEl  = document.getElementById('emailStatus');
+
+  sendBtn.disabled = true;
+  sendBtn.textContent = '⏳ Sending...';
+  statusEl.textContent = '';
+  statusEl.style.color = '#555';
+
+  const data = await chrome.storage.local.get(['pdfBase64', 'pdfName', 'fullName']);
+
+  const attachResume = document.getElementById('popupAttachResume').checked;
+  const attachCL     = document.getElementById('popupAttachCL').checked;
+  const coverLetterText = attachCL
+    ? (document.getElementById('popupCLPreview').value.trim() || null)
+    : null;
+
+  if (attachCL && !coverLetterText) {
+    statusEl.textContent = '⚠️ Click Generate first to create your cover letter.';
+    statusEl.style.color = '#92400e';
+    sendBtn.disabled = false;
+    sendBtn.textContent = '🚀 Send Email';
+    return;
+  }
+
+  // Tailored resume override — replaces the saved PDF when selected
+  // (read from storage: the preview textarea may currently show the LaTeX version)
+  const useTailored  = document.getElementById('useTailoredResume').checked;
+  const tStore       = await chrome.storage.local.get('lastTailoredResume');
+  const tailoredText = (tStore.lastTailoredResume || '').trim();
+
+  if (useTailored && !tailoredText) {
+    statusEl.textContent = '⚠️ Generate a Plain (ATS) tailored resume first — click ✨ Tailor Resume.';
+    statusEl.style.color = '#92400e';
+    sendBtn.disabled = false;
+    sendBtn.textContent = '🚀 Send Email';
+    return;
+  }
+
+  let sendPdfBase64 = attachResume ? (data.pdfBase64 || null) : null;
+  let sendPdfName   = attachResume ? (data.pdfName || 'resume.pdf') : null;
+  if (useTailored && tailoredText) {
+    sendPdfBase64 = btoa(unescape(encodeURIComponent(resumeToPdf(tailoredText))));
+    sendPdfName   = await candidateFileName('Resume.pdf');
+  }
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({
+      type:            'SEND_EMAIL',
+      to:              recipient,
+      subject:         generatedEmail.subject,
+      body:            generatedEmail.body,
+      pdfBase64:       sendPdfBase64,
+      pdfName:         sendPdfName,
+      coverLetterText: coverLetterText,
+      coverLetterName: coverLetterText ? await candidateFileName('Cover_Letter.txt') : null,
+      senderName:      data.fullName || '',
+      fromEmail:       document.getElementById('fromEmailSelect')?.value || null
+    });
+  } catch (e) {
+    statusEl.textContent = '❌ ' + e.message;
+    statusEl.style.color = '#b91c1c';
+    sendBtn.disabled = false;
+    sendBtn.textContent = '🚀 Send Email';
+    return;
+  }
+
+  sendBtn.disabled = false;
+  sendBtn.textContent = '🚀 Send Email';
+
+  if (result.error) {
+    statusEl.textContent = '❌ ' + result.error;
+    statusEl.style.color = '#b91c1c';
+  } else {
+    statusEl.textContent = '✅ Email sent successfully!';
+    statusEl.style.color = '#16a34a';
+    sendBtn.textContent = '✅ Sent!';
+    setTimeout(() => { sendBtn.textContent = '🚀 Send Email'; }, 4000);
+    if (useTailored && tailoredText) saveTailoredHistory();
+  }
+});
+
+// Copy cover letter
+document.getElementById('copyCoverBtn').addEventListener('click', () => {
+  const text = document.getElementById('coverLetterText').value;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyCoverBtn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+  });
+});
+
+// ── Easy Apply ────────────────────────────────────────────────────────────────
+// Show Easy Apply button when content script detects it on the page
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.type === 'EASY_APPLY_DETECTED') {
+    const btn = document.getElementById('easyApplyBtn');
+    btn.style.display = 'block';
+    btn.textContent = msg.platform === 'linkedin'
+      ? '⚡ LinkedIn Easy Apply'
+      : '⚡ Indeed Easy Apply';
+  }
+});
+
+// Also check on popup open (in case content script already sent the event)
+chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+  if (!tab) return;
+  chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: () => {
+      const LINKEDIN = ['button[aria-label*="Easy Apply"]','.jobs-apply-button--top-card','.jobs-s-apply button'];
+      const INDEED   = ['#indeedApplyButton','[data-testid="indeedApplyButton"]','.indeed-apply-button'];
+      for (const s of LINKEDIN) if (document.querySelector(s)) return 'linkedin';
+      for (const s of INDEED)   if (document.querySelector(s)) return 'indeed';
+      return null;
+    }
+  }).then(([res]) => {
+    if (res?.result) {
+      const btn = document.getElementById('easyApplyBtn');
+      btn.style.display = 'block';
+      btn.textContent = res.result === 'linkedin' ? '⚡ LinkedIn Easy Apply' : '⚡ Indeed Easy Apply';
+    }
+  }).catch(() => {});
+});
+
+document.getElementById('easyApplyBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('easyApplyBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Starting...';
+  setStatus('⚡ Auto-filling Easy Apply form...', 'loading');
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+  // Handle fill-step messages from content script
+  const fillStepHandler = async (msg, _sender, sendResponse) => {
+    if (msg.type !== 'EASY_APPLY_FILL_STEP') return;
+    // Run fill on the current visible frame
+    try {
+      const [fieldsRes] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id }, func: collectFormFields
+      });
+      if (!fieldsRes.result?.length) { sendResponse({ filled: 0 }); return true; }
+
+      const PROFILE_KEYS = [
+        'apiKey','geminiKey','groqKey','aiProvider',
+        'fullName','email','phone','linkedin','streetAddress','city','state',
+        'zipCode','country','location','jobTitle','yearsExp','salary','workAuth',
+        'legalFirstName','middleName','legalLastName','dateOfBirth',
+        'isOver18','hasTransportation','willingBackgroundCheck','willingDrugTest',
+        'resume','pdfBase64','references'
+      ];
+      const data = await chrome.storage.local.get(PROFILE_KEYS);
+      const fills = await chrome.runtime.sendMessage({
+        type: 'FILL_FORM', profile: data, fields: fieldsRes.result
+      });
+      if (fills.data) {
+        const fillMap = {};
+        fieldsRes.result.forEach(f => {
+          const v = fills.data[String(f.idx)];
+          if (v && v !== '__SKIP__') fillMap[String(f.idx)] = v;
+        });
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id }, func: applyFills, args: [fillMap]
+        });
+      }
+      sendResponse({ filled: Object.keys(fills.data || {}).length });
+    } catch (e) { sendResponse({ error: e.message }); }
+    return true;
+  };
+  chrome.runtime.onMessage.addListener(fillStepHandler);
+
+  let result;
+  try {
+    result = await chrome.tabs.sendMessage(tab.id, { type: 'START_EASY_APPLY' });
+  } catch (e) {
+    setStatus('❌ Easy Apply failed: ' + e.message, 'error');
+    btn.disabled = false; btn.textContent = '⚡ Easy Apply';
+    chrome.runtime.onMessage.removeListener(fillStepHandler);
+    return;
+  }
+
+  chrome.runtime.onMessage.removeListener(fillStepHandler);
+  btn.disabled = false; btn.textContent = '⚡ Easy Apply';
+
+  if (result?.error) { setStatus('❌ ' + result.error, 'error'); return; }
+
+  if (result?.status === 'ready_to_submit') {
+    // Show confirm bar — do NOT auto-submit
+    setStatus('✅ All fields filled! Review the application, then confirm.', 'success');
+    document.getElementById('easyApplyConfirm').style.display = 'block';
+  }
+});
+
+document.getElementById('eaCancelBtn').addEventListener('click', () => {
+  document.getElementById('easyApplyConfirm').style.display = 'none';
+  setStatus('Easy Apply cancelled.', 'info');
+});
+
+document.getElementById('eaSubmitBtn').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const confirmBar = document.getElementById('easyApplyConfirm');
+  confirmBar.style.display = 'none';
+
+  let result;
+  try {
+    result = await chrome.tabs.sendMessage(tab.id, { type: 'EASY_APPLY_SUBMIT' });
+  } catch (e) {
+    setStatus('❌ Submit failed: ' + e.message, 'error'); return;
+  }
+
+  if (result?.error) { setStatus('❌ ' + result.error, 'error'); return; }
+
+  setStatus('🎉 Application submitted! Don\'t forget to log it.', 'success');
+  // Show log bar
+  const logBar = document.getElementById('logBar');
+  logBar.style.display = 'flex';
+  chrome.tabs.query({ active: true, currentWindow: true }, ([t]) => {
+    logBar.dataset.tabTitle = t?.title || '';
+    logBar.dataset.tabUrl   = t?.url   || '';
+  });
+});
+
+// ── Cover letter file format generators ──────────────────────────────────────
+function coverToRtf(text) {
+  const esc = text
+    .replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\}/g, '\\}')
+    .replace(/[^\x00-\x7F]/g, c => `\\u${c.charCodeAt(0)}?`)
+    .split('\n').join('\\par\n');
+  return `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\froman\\fcharset0 Times New Roman;}}{\\colortbl;}\\f0\\fs24\\sa160\\sl288\\slmult1\n${esc}\\par}`;
+}
+
+function coverToPdf(text) {
+  const W = 612, H = 792, M = 72, fs = 11, lh = fs * 1.45;
+  const maxCh = Math.floor((W - 2 * M) / (fs * 0.54));
+  const lines = [];
+  for (const para of text.split('\n')) {
+    if (!para.trim()) { lines.push(''); continue; }
+    const words = para.split(' '); let cur = '';
+    for (const w of words) {
+      if ((cur ? cur + ' ' + w : w).length <= maxCh) { cur = cur ? cur + ' ' + w : w; }
+      else { if (cur) lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+  }
+  const lpp = Math.floor((H - 2 * M) / lh);
+  const pages = [];
+  for (let i = 0; i < lines.length; i += lpp) pages.push(lines.slice(i, i + lpp));
+  if (!pages.length) pages.push([]);
+  let n = 1;
+  const catId = n++, pgId = n++, fId = n++;
+  const pIds = pages.map(() => n++), sIds = pages.map(() => n++);
+  let pdf = '%PDF-1.4\n'; const off = {};
+  const obj = (id, b) => { off[id] = pdf.length; pdf += `${id} 0 obj\n${b}\nendobj\n`; };
+  obj(catId, `<< /Type /Catalog /Pages ${pgId} 0 R >>`);
+  obj(pgId,  `<< /Type /Pages /Kids [${pIds.map(i=>`${i} 0 R`).join(' ')}] /Count ${pages.length} >>`);
+  obj(fId,   `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`);
+  pages.forEach((pl, pi) => {
+    let s = `BT\n/F1 ${fs} Tf\n${lh} TL\n${M} ${H-M-fs} Td\n`;
+    for (const ln of pl) { const e = ln.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); s += `(${e}) Tj T*\n`; }
+    s += 'ET\n';
+    obj(sIds[pi], `<< /Length ${s.length} >>\nstream\n${s}endstream`);
+    obj(pIds[pi], `<< /Type /Page /Parent ${pgId} 0 R /MediaBox [0 0 ${W} ${H}] /Contents ${sIds[pi]} 0 R /Resources << /Font << /F1 ${fId} 0 R >> >> >>`);
+  });
+  const xref = pdf.length, tot = n - 1;
+  pdf += `xref\n0 ${tot+1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= tot; i++) pdf += (off[i]||0).toString().padStart(10,'0') + ' 00000 n \n';
+  pdf += `trailer\n<< /Size ${tot+1} /Root ${catId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return pdf;
+}
+
+// ── Formatted resume PDF generator ────────────────────────────────────────────
+// Produces a professionally formatted PDF from the plain-text tailored resume:
+// centered bold name, contact line, ruled section headers, hanging-indent bullets.
+// Uses only PDF base-14 fonts (Helvetica / Helvetica-Bold) — no libraries needed.
+function resumeToPdf(text) {
+  const W = 612, H = 792, ML = 54, MR = 54, MT = 56, MB = 56;
+  const contentW = W - ML - MR;
+
+  const clean = text
+    .replace(/\r/g, '')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[–—]/g, '-')
+    .replace(/[•●·]/g, '-')
+    .replace(/ /g, ' ')
+    .replace(/[^\x0A\x20-\x7E]/g, '');
+
+  const chW  = (fs, bold) => fs * (bold ? 0.545 : 0.5);
+  const est  = (s, fs, bold) => s.length * chW(fs, bold);
+  const wrap = (s, fs, bold, width) => {
+    const maxCh = Math.max(8, Math.floor(width / chW(fs, bold)));
+    const out = [];
+    let cur = '';
+    for (const w of s.split(/\s+/)) {
+      if (!w) continue;
+      if ((cur ? cur + ' ' + w : w).length <= maxCh) cur = cur ? cur + ' ' + w : w;
+      else { if (cur) out.push(cur); cur = w; }
+    }
+    if (cur) out.push(cur);
+    return out.length ? out : [''];
+  };
+
+  // ── Parse plain text into typed rows ──
+  const isSection = t => t.length >= 3 && t.length <= 30 && /^[A-Z][A-Z &\/]+$/.test(t);
+  const hasDate   = t => /(19|20)\d{2}|present|current/i.test(t);
+
+  const rows = []; // { text, fs, bold, x, center, bullet, rule, gapBefore, gapAfter }
+  let nameDone = false, contactDone = false, lastType = 'start';
+
+  for (const raw of clean.split('\n')) {
+    const t = raw.trim();
+    if (!t) { lastType = 'gap'; continue; }
+
+    if (!nameDone) {
+      for (const ln of wrap(t, 19, true, contentW))
+        rows.push({ text: ln, fs: 19, bold: true, center: true, gapAfter: 3 });
+      nameDone = true; lastType = 'name'; continue;
+    }
+    if (!contactDone && (t.includes('|') || t.includes('@'))) {
+      for (const ln of wrap(t, 9, false, contentW))
+        rows.push({ text: ln, fs: 9, bold: false, center: true, gapAfter: 2 });
+      rows.push({ rule: true, gapBefore: 4, gapAfter: 8 });
+      contactDone = true; lastType = 'contact'; continue;
+    }
+    contactDone = true;
+
+    if (isSection(t)) {
+      rows.push({ text: t, fs: 11.5, bold: true, gapBefore: 9, gapAfter: 1.5 });
+      rows.push({ rule: true, gapAfter: 5 });
+      lastType = 'section'; continue;
+    }
+    if (/^[-*]\s+/.test(t)) {
+      const body = t.replace(/^[-*]\s+/, '');
+      wrap(body, 10, false, contentW - 13).forEach((ln, i) =>
+        rows.push({ text: ln, fs: 10, bold: false, x: 13, bullet: i === 0, gapAfter: 2 }));
+      lastType = 'bullet'; continue;
+    }
+    // Role/degree line right after a section header or blank line → bold subheading
+    if ((lastType === 'section' || lastType === 'gap') && (hasDate(t) || t.includes('|'))) {
+      wrap(t, 10, true, contentW).forEach(ln =>
+        rows.push({ text: ln, fs: 10, bold: true, gapBefore: 4, gapAfter: 2 }));
+      lastType = 'subhead'; continue;
+    }
+    wrap(t, 10, false, contentW).forEach(ln =>
+      rows.push({ text: ln, fs: 10, bold: false, gapAfter: 2 }));
+    lastType = 'body';
+  }
+
+  // ── Paginate and emit content streams ──
+  const esc = s => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const pageStreams = [];
+  let ops = '', y = H - MT;
+  const newPage = () => { pageStreams.push(ops); ops = ''; y = H - MT; };
+
+  for (const r of rows) {
+    if (r.gapBefore) y -= r.gapBefore;
+    if (r.rule) {
+      if (y < MB + 4) newPage();
+      ops += `0.65 0.65 0.65 RG 0.7 w ${ML} ${y.toFixed(1)} m ${W - MR} ${y.toFixed(1)} l S\n`;
+      y -= (r.gapAfter || 0);
+      continue;
+    }
+    const rowH = r.fs * 1.18;
+    if (y - rowH < MB) newPage();
+    y -= rowH;
+    const font = r.bold ? 'F2' : 'F1';
+    let x = ML + (r.x || 0);
+    if (r.center) x = Math.max(ML, ML + (contentW - est(r.text, r.fs, r.bold)) / 2);
+    if (r.bullet) ops += `BT /F1 ${r.fs} Tf ${ML + 3} ${y.toFixed(1)} Td (\\225) Tj ET\n`;
+    if (r.text) ops += `BT /${font} ${r.fs} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${esc(r.text)}) Tj ET\n`;
+    y -= (r.gapAfter || 0);
+  }
+  pageStreams.push(ops);
+
+  // ── Assemble the PDF ──
+  let n = 1;
+  const catId = n++, pgId = n++, f1Id = n++, f2Id = n++;
+  const pIds = pageStreams.map(() => n++), sIds = pageStreams.map(() => n++);
+  let pdf = '%PDF-1.4\n'; const off = {};
+  const obj = (id, b) => { off[id] = pdf.length; pdf += `${id} 0 obj\n${b}\nendobj\n`; };
+  obj(catId, `<< /Type /Catalog /Pages ${pgId} 0 R >>`);
+  obj(pgId,  `<< /Type /Pages /Kids [${pIds.map(i => `${i} 0 R`).join(' ')}] /Count ${pageStreams.length} >>`);
+  obj(f1Id,  `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`);
+  obj(f2Id,  `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`);
+  pageStreams.forEach((s, i) => {
+    obj(sIds[i], `<< /Length ${s.length} >>\nstream\n${s}endstream`);
+    obj(pIds[i], `<< /Type /Page /Parent ${pgId} 0 R /MediaBox [0 0 ${W} ${H}] /Contents ${sIds[i]} 0 R /Resources << /Font << /F1 ${f1Id} 0 R /F2 ${f2Id} 0 R >> >> >>`);
+  });
+  const xref = pdf.length, tot = n - 1;
+  pdf += `xref\n0 ${tot + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= tot; i++) pdf += (off[i] || 0).toString().padStart(10, '0') + ' 00000 n \n';
+  pdf += `trailer\n<< /Size ${tot + 1} /Root ${catId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return pdf;
+}
+
+// ── Shared file-inject helper ─────────────────────────────────────────────────
+async function injectCoverFile(content, filename, mimeType, btnEl) {
+  const orig = btnEl.textContent; btnEl.disabled = true;
+  const b64 = btoa(unescape(encodeURIComponent(content)));
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const results = await chrome.scripting.executeScript({
+    target: { tabId: tab.id, allFrames: true },
+    func: (b64, filename, mimeType) => {
+      const byteStr = atob(b64), bytes = new Uint8Array(byteStr.length);
+      for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+      const file = new File([new Blob([bytes], { type: mimeType })], filename, { type: mimeType });
+      const kw = ['cover','letter','motivation','statement','message'];
+      const all = Array.from(document.querySelectorAll('input[type="file"]'));
+      const target = all.find(el => { const h=(el.name+el.id+(el.getAttribute('aria-label')||'')).toLowerCase(); return kw.some(k=>h.includes(k)); }) ||
+        all.find(el => { const h=(el.name+el.id+(el.getAttribute('aria-label')||'')).toLowerCase(); return !['resume','cv','curriculum'].some(k=>h.includes(k)); }) ||
+        all[1] || all[0];
+      if (!target) return false;
+      try { const dt=new DataTransfer(); dt.items.add(file); target.files=dt.files; target.dispatchEvent(new Event('change',{bubbles:true})); target.style.outline='2px solid #16a34a'; return true; }
+      catch (_) { return false; }
+    }, args: [b64, filename, mimeType]
+  }).catch(() => [{ result: false }]);
+  const ok = results.some(r => r.result === true);
+  btnEl.textContent = ok ? '✅ Done!' : '⚠️ No file input';
+  btnEl.disabled = false;
+  setTimeout(() => { btnEl.textContent = orig; }, 2500);
+}
+
+document.getElementById('uploadCoverTxt').addEventListener('click', async () => {
+  const t = document.getElementById('coverLetterText').value; if (!t) return;
+  await injectCoverFile(t, 'cover_letter.txt', 'text/plain', document.getElementById('uploadCoverTxt'));
+});
+document.getElementById('uploadCoverDoc').addEventListener('click', async () => {
+  const t = document.getElementById('coverLetterText').value; if (!t) return;
+  await injectCoverFile(coverToRtf(t), 'cover_letter.doc', 'application/msword', document.getElementById('uploadCoverDoc'));
+});
+document.getElementById('uploadCoverPdf').addEventListener('click', async () => {
+  const t = document.getElementById('coverLetterText').value; if (!t) return;
+  await injectCoverFile(coverToPdf(t), 'cover_letter.pdf', 'application/pdf', document.getElementById('uploadCoverPdf'));
+});
+
+// Fill cover letter into any cover letter field on the page
+document.getElementById('fillCoverBtn').addEventListener('click', async () => {
+  const text = document.getElementById('coverLetterText').value;
+  if (!text) return;
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id, allFrames: true },
+    func: (coverText) => {
+      // Find cover letter textareas by common labels
+      const keywords = ['cover', 'letter', 'message', 'why', 'motivation'];
+      const areas = document.querySelectorAll('textarea');
+      for (const el of areas) {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const nearby = (el.getAttribute('placeholder') || el.name || el.id || el.getAttribute('aria-label') || '').toLowerCase();
+        if (keywords.some(k => nearby.includes(k))) {
+          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+          if (setter) setter.call(el, coverText); else el.value = coverText;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          el.style.backgroundColor = '#f0fdf4';
+          return true;
+        }
+      }
+      // Fallback: fill the first visible textarea
+      for (const el of areas) {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        if (setter) setter.call(el, coverText); else el.value = coverText;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        el.style.backgroundColor = '#f0fdf4';
+        return true;
+      }
+    },
+    args: [text]
+  });
+
+  const btn = document.getElementById('fillCoverBtn');
+  btn.textContent = '✅ Filled!';
+  setTimeout(() => { btn.textContent = '⚡ Fill on Page'; }, 2000);
+});
+
+// Clear all filled fields (all frames)
+document.getElementById('clearBtn').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id, allFrames: true },
+    func: () => {
+      document.querySelectorAll('[data-ai-filled]').forEach(el => {
+        el.value = '';
+        el.style.backgroundColor = '';
+        delete el.dataset.aiFilled;
+      });
+    }
+  });
+  setStatus('Fields cleared.', 'info');
+});
+
+// ── Main fill action ──────────────────────────────────────────────────────────
+fillBtn.addEventListener('click', async () => {
+  const PROFILE_KEYS = [
+    'apiKey','geminiKey','groqKey','aiProvider',
+    // Basic
+    'fullName','email','phone','linkedin',
+    'streetAddress','city','state','zipCode','country','location','county',
+    'jobTitle','yearsExp','salary','workAuth','portfolio','resume','instructions',
+    // Legal name & ID
+    'legalFirstName','middleName','legalLastName','suffix',
+    'dateOfBirth','ssn',
+    'secondaryPhone','secondaryPhoneType',
+    'driversLicenseNumber','driversLicenseExpiry',
+    'referralSource','referralName','availableStartDate',
+    // Education
+    'institutionType','institutionName','institutionCity','institutionState',
+    'degree','graduationYear','major','minor','gpa','graduated',
+    // Eligibility
+    'isOver18','hasTransportation','hasDriversLicense',
+    'willingOvertime','willingWeekends','willingRelocate','willingTravel',
+    'canLift','willingBackgroundCheck','willingDrugTest',
+    'schedulePreference','felonyRecord','felonyDetails','smsConsent','languages',
+    // Voluntary
+    'gender','ethnicity','race','veteranStatus','disabilityStatus',
+    'snapBenefits','tanfBenefits','ssiBenefits','unemployed27weeks','vocationalRehab',
+    // PDF
+    'pdfBase64','pdfName','references'
+  ];
+
+  const data = await chrome.storage.local.get(PROFILE_KEYS);
+  const provider = data.aiProvider || 'gemini';
+
+  if (provider === 'groq'   && !data.groqKey)   { setStatus('❌ No Groq API key set. Click ⚙️ Settings.', 'error'); return; }
+  if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini API key set. Click ⚙️ Settings.', 'error'); return; }
+  if (provider === 'claude' && !data.apiKey)    { setStatus('❌ No Claude API key set. Click ⚙️ Settings.', 'error'); return; }
+  if (!data.resume && !data.pdfBase64) {
+    setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
+  }
+
+  fillBtn.disabled = true;
+  fillBtn.innerHTML = '<div class="spinner"></div> Scanning page...';
+  setStatus('🔍 Reading form fields...', 'loading');
+  setProgress(15);
+  countBadge.textContent = '';
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+  // ── Collect fields from ALL frames (handles iframes like iCIMS, Workday) ──
+  let allFrameResults;
+  try {
+    allFrameResults = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      func: collectFormFields
+    });
+  } catch (e) {
+    setStatus('❌ Cannot access this page. Make sure you\'re on the actual application form.', 'error');
+    resetBtn(); return;
+  }
+
+  // Merge results across frames, tagging each field with its frameId
+  const formFields = [];
+  for (const frameResult of allFrameResults) {
+    if (!frameResult.result?.length) continue;
+    for (const field of frameResult.result) {
+      formFields.push({ ...field, frameId: frameResult.frameId });
+    }
+  }
+
+  if (formFields.length === 0) {
+    setStatus('⚠️ No form fields found. Make sure you\'ve clicked "Apply" and are on the actual application form — not the job listing page.', 'info');
+    resetBtn(); return;
+  }
+
+  // ── Step 1: Auto-fill eligibility questions (no AI needed) ───────────────
+  // Split fields into eligibility (deterministic yes/no) and AI fields
+  const ELIGIBILITY_KEYWORDS = [
+    '18', 'age', 'legal age', 'of age',
+    'transport', 'commut', 'reliable transportation',
+    'background check', 'background screen', 'drug screen', 'drug test',
+    'work authoriz', 'right to work', 'authorized to work', 'legally authorized',
+    'u.s. citizen', 'work in the us', 'work in the united states',
+    'citizen', 'permanent resident',
+    'willing to relocat', 'willing to travel',
+    'lift', 'physical', 'stand for',
+    'equal opportunity', 'handbook', 'policy', 'policies',
+    'overtime', 'weekends', 'flexible hours', 'shift',
+    'social security', 'valid driver', 'driver\'s license'
+  ];
+
+  const eligibilityFields = []; // handled client-side
+  const aiFields = [];           // sent to AI
+
+  for (const field of formFields) {
+    const labelLow = (field.label || '').toLowerCase();
+    const isEligibility = field.type === 'radio' &&
+      field.options?.some(o => /^yes$/i.test(o.trim())) &&
+      ELIGIBILITY_KEYWORDS.some(kw => labelLow.includes(kw));
+    if (isEligibility) {
+      eligibilityFields.push(field);
+    } else {
+      aiFields.push(field);
+    }
+  }
+
+  // Apply eligibility answers directly (pick the "Yes" option)
+  let autoFilled = 0;
+  if (eligibilityFields.length > 0) {
+    // Group by frameId
+    const eligFrameMap = {};
+    for (const field of eligibilityFields) {
+      if (!eligFrameMap[field.frameId]) eligFrameMap[field.frameId] = {};
+      const yesOption = field.options.find(o => /^yes$/i.test(o.trim())) || 'Yes';
+      eligFrameMap[field.frameId][String(field.idx)] = yesOption;
+    }
+    for (const [frameId, fillMap] of Object.entries(eligFrameMap)) {
+      try {
+        const [res] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id, frameIds: [parseInt(frameId)] },
+          func: applyFills,
+          args: [fillMap]
+        });
+        autoFilled += res.result || 0;
+      } catch (_) {}
+    }
+  }
+
+  // ── Step 2: Send remaining fields to AI ──────────────────────────────────
+  fillBtn.innerHTML = '<div class="spinner"></div> Asking AI...';
+  setStatus(`🤖 Found ${formFields.length} fields (${autoFilled} auto-answered) — asking AI...`, 'loading');
+  setProgress(50);
+
+  // Strip frameId before sending to AI (not needed in prompt)
+  const fieldsForAI = aiFields.map(({ frameId, ...f }) => f);
+
+  let fills = { data: {} };
+  if (fieldsForAI.length > 0) {
+    try {
+      fills = await chrome.runtime.sendMessage({
+        type: 'FILL_FORM',
+        profile: data,
+        fields: fieldsForAI
+      });
+    } catch (e) {
+      setStatus('❌ Error calling AI: ' + e.message, 'error');
+      resetBtn(); return;
+    }
+
+    if (fills.error) {
+      setStatus('❌ ' + fills.error, 'error');
+      resetBtn(); return;
+    }
+  }
+
+  setProgress(85);
+  fillBtn.innerHTML = '<div class="spinner"></div> Filling fields...';
+  setStatus('⚡ Filling fields...', 'loading');
+
+  // ── Apply AI fills frame by frame ─────────────────────────────────────────
+  // Group fill indices by frameId
+  const frameMap = {}; // frameId -> { localIdx -> value }
+  aiFields.forEach((field) => {
+    const val = fills.data[String(field.idx)];
+    if (!val || val === '__SKIP__') return;
+    if (!frameMap[field.frameId]) frameMap[field.frameId] = {};
+    frameMap[field.frameId][String(field.idx)] = val;
+  });
+
+  let totalFilled = autoFilled;
+  for (const [frameId, fillMap] of Object.entries(frameMap)) {
+    try {
+      const [res] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, frameIds: [parseInt(frameId)] },
+        func: applyFills,
+        args: [fillMap]
+      });
+      totalFilled += res.result || 0;
+    } catch (_) { /* frame may have navigated away */ }
+  }
+
+  // ── Inject stored PDF into file upload inputs ─────────────────────────────
+  let pdfFilled = false;
+  if (data.pdfBase64 && data.pdfName) {
+    try {
+      const pdfResults = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true },
+        func: injectPdfIntoFileInput,
+        args: [data.pdfBase64, data.pdfName]
+      });
+      pdfFilled = pdfResults.some(r => r.result === true);
+    } catch (_) {}
+  }
+
+  setProgress(100);
+  const pdfNote = pdfFilled ? ' + resume PDF uploaded' : '';
+  countBadge.textContent = `${totalFilled} field${totalFilled !== 1 ? 's' : ''} filled${pdfNote}`;
+  setStatus(`✅ Done! ${totalFilled} field${totalFilled !== 1 ? 's' : ''} filled${pdfNote}. Review before submitting.`, 'success');
+  resetBtn();
+  setTimeout(() => progressBar.classList.remove('active'), 1500);
+
+  // Show quick-log bar so user can log this application to the tracker
+  if (totalFilled > 0) {
+    const logBar = document.getElementById('logBar');
+    logBar.style.display = 'flex';
+    // Grab page title/url for pre-filling
+    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+      logBar.dataset.tabTitle = tab?.title || '';
+      logBar.dataset.tabUrl   = tab?.url   || '';
+    });
+  }
+});
+
+// ── Quick-log to tracker ──────────────────────────────────────────────────────
+document.getElementById('logNowBtn').addEventListener('click', async () => {
+  const logBar  = document.getElementById('logBar');
+  const title   = logBar.dataset.tabTitle || '';
+  const url     = logBar.dataset.tabUrl   || '';
+
+  // Try to parse "Job Title at Company" from page title
+  let company  = '';
+  let jobTitle = '';
+  const atMatch = title.match(/^(.+?)\s+(?:at|@|-)\s+(.+?)(?:\s*[\|\-–]|$)/i);
+  if (atMatch) { jobTitle = atMatch[1].trim(); company = atMatch[2].trim(); }
+  else { company = title.split(/[\|\-–]/)[0].trim(); }
+
+  // Open tracker tab, passing quick-log data via storage
+  await chrome.storage.local.set({ pendingQuickLog: { company, jobTitle, url } });
+  chrome.tabs.create({ url: chrome.runtime.getURL('tracker.html') });
+  logBar.style.display = 'none';
+});
+
+// ── Injected into each frame: collect fields ──────────────────────────────────
+function collectFormFields() {
+  const fields = [];
+  const seen   = new Set();
+
+  // ── Helper: get best label for an element ──
+  function getLabel(el, idx) {
+    let label = '';
+    if (el.id) {
+      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (lbl) label = lbl.innerText.trim();
+    }
+    if (!label) label = el.getAttribute('aria-label') || '';
+    if (!label) label = el.getAttribute('aria-labelledby')
+      ? document.getElementById(el.getAttribute('aria-labelledby'))?.innerText?.trim() || '' : '';
+    if (!label) label = el.getAttribute('placeholder') || '';
+    if (!label) label = el.name || '';
+    if (!label) {
+      let node = el.parentElement;
+      for (let i = 0; i < 4 && node; i++) {
+        const text = node.innerText?.replace(/\s+/g, ' ').trim();
+        if (text && text.length < 80) { label = text; break; }
+        node = node.parentElement;
+      }
+    }
+    return label || `field_${idx}`;
+  }
+
+  // ── Helper: get option label for a radio/checkbox ──
+  function getOptionLabel(el) {
+    if (el.id) {
+      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (lbl) return lbl.innerText.trim();
+    }
+    const parentLabel = el.closest('label');
+    if (parentLabel) {
+      const clone = parentLabel.cloneNode(true);
+      clone.querySelectorAll('input').forEach(n => n.remove());
+      const t = clone.innerText.trim();
+      if (t) return t;
+    }
+    return el.value || el.id || '';
+  }
+
+  // ── Text / select inputs ──
+  const inputs = document.querySelectorAll(
+    'input:not([type="hidden"]):not([type="submit"]):not([type="button"])' +
+    ':not([type="file"]):not([type="image"]):not([type="reset"])' +
+    ':not([type="checkbox"]):not([type="radio"]), textarea, select'
+  );
+
+  inputs.forEach((el, idx) => {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    const label = getLabel(el, idx);
+    const key = label + '|' + el.tagName + '|' + (el.name || el.id || idx);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const field = { idx, label: label.slice(0, 120), type: el.type || el.tagName.toLowerCase(), name: el.name || el.id || '', required: el.required, currentValue: el.value || '' };
+    if (el.tagName === 'SELECT') field.options = Array.from(el.options).map(o => o.text).slice(0, 20);
+    fields.push(field);
+  });
+
+  // ── Radio button groups ──
+  const radioGroupMap = {};
+  document.querySelectorAll('input[type="radio"]').forEach(el => {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    const name = el.name || el.id || 'radio_anon';
+    if (!radioGroupMap[name]) radioGroupMap[name] = { firstEl: el, options: [], checked: null, required: el.required };
+    const optLabel = getOptionLabel(el);
+    radioGroupMap[name].options.push(optLabel);
+    if (el.checked) radioGroupMap[name].checked = optLabel;
+  });
+
+  Object.entries(radioGroupMap).forEach(([name, group]) => {
+    const key = 'radio|' + name;
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    // Find question text
+    let question = '';
+    const el = group.firstEl;
+    const fieldset = el.closest('fieldset');
+    if (fieldset) { const legend = fieldset.querySelector('legend'); if (legend) question = legend.innerText.trim(); }
+    if (!question && el.getAttribute('aria-labelledby')) {
+      const lbl = document.getElementById(el.getAttribute('aria-labelledby'));
+      if (lbl) question = lbl.innerText.trim();
+    }
+    if (!question) {
+      const optTexts = group.options.map(o => o.toLowerCase());
+      let node = el.parentElement;
+      for (let i = 0; i < 7 && node; i++) {
+        let text = node.innerText?.replace(/\s+/g, ' ').trim();
+        if (text && text.length > 5 && text.length < 300) {
+          optTexts.forEach(o => { text = text.replace(new RegExp('\\b' + o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), ''); });
+          text = text.replace(/\s+/g, ' ').trim();
+          if (text.length > 8) { question = text.slice(0, 150); break; }
+        }
+        node = node.parentElement;
+      }
+    }
+    if (!question) question = name;
+
+    fields.push({
+      idx: 'r:' + name,
+      label: question,
+      type: 'radio',
+      name,
+      required: group.required,
+      options: group.options,
+      currentValue: group.checked || ''
+    });
+  });
+
+  // ── Standalone checkboxes ──
+  document.querySelectorAll('input[type="checkbox"]').forEach((el, idx) => {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    const label = getOptionLabel(el) || getLabel(el, idx);
+    const key = 'checkbox|' + label + '|' + (el.name || el.id || idx);
+    if (seen.has(key)) return;
+    seen.add(key);
+    fields.push({
+      idx: 'cb:' + (el.name || el.id || idx),
+      label: label.slice(0, 120),
+      type: 'checkbox',
+      name: el.name || el.id || '',
+      required: el.required,
+      currentValue: el.checked ? 'checked' : 'unchecked'
+    });
+  });
+
+  return fields;
+}
+
+// ── Injected into each frame: apply fills ────────────────────────────────────
+function applyFills(fillMap) {
+  let count = 0;
+
+  // Helper: get option label text for a radio/checkbox
+  function getOptLabel(el) {
+    if (el.id) {
+      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (lbl) return lbl.innerText.trim();
+    }
+    const pl = el.closest('label');
+    if (pl) { const c = pl.cloneNode(true); c.querySelectorAll('input').forEach(n => n.remove()); return c.innerText.trim(); }
+    return el.value || '';
+  }
+
+  // ── Text / textarea / select fills ──
+  const inputs = document.querySelectorAll(
+    'input:not([type="hidden"]):not([type="submit"]):not([type="button"])' +
+    ':not([type="file"]):not([type="image"]):not([type="reset"])' +
+    ':not([type="checkbox"]):not([type="radio"]), textarea, select'
+  );
+  inputs.forEach((el, idx) => {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    const value = fillMap[String(idx)];
+    if (!value || value === '__SKIP__') return;
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (setter) setter.call(el, value); else el.value = value;
+    el.dispatchEvent(new Event('input',  { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur',   { bubbles: true }));
+    el.style.backgroundColor = '#f0fdf4';
+    el.dataset.aiFilled = '1';
+    count++;
+  });
+
+  // ── Radio button fills (key format: "r:groupName") ──
+  Object.entries(fillMap).forEach(([key, value]) => {
+    if (!key.startsWith('r:') || !value || value === '__SKIP__') return;
+    const groupName = key.slice(2);
+    const radios = document.querySelectorAll(`input[type="radio"][name="${CSS.escape(groupName)}"]`);
+    let matched = false;
+    radios.forEach(radio => {
+      if (matched) return;
+      const style = window.getComputedStyle(radio);
+      if (style.display === 'none' || style.visibility === 'hidden') return;
+      const optLabel = getOptLabel(radio);
+      // Match by label text or value (case-insensitive)
+      if (optLabel.toLowerCase().trim() === value.toLowerCase().trim() ||
+          radio.value.toLowerCase().trim() === value.toLowerCase().trim()) {
+        radio.checked = true;
+        radio.click();
+        radio.dispatchEvent(new Event('change', { bubbles: true }));
+        radio.dispatchEvent(new Event('input',  { bubbles: true }));
+        radio.style.outline = '2px solid #16a34a';
+        radio.dataset.aiFilled = '1';
+        matched = true;
+        count++;
+      }
+    });
+    // Fallback: substring match — only use if exactly ONE option contains the AI value
+    // (avoids wrong pick when both "Yes - 1-3 years" and "Yes – 3+ years" start with "Yes")
+    if (!matched) {
+      const valueLow = value.toLowerCase().trim();
+      const candidates = Array.from(radios).filter(radio => {
+        const style = window.getComputedStyle(radio);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        const optLabel = getOptLabel(radio).toLowerCase();
+        return optLabel.includes(valueLow) || valueLow.includes(optLabel);
+      });
+      if (candidates.length === 1) {
+        const radio = candidates[0];
+        radio.checked = true;
+        radio.click();
+        radio.dispatchEvent(new Event('change', { bubbles: true }));
+        radio.style.outline = '2px solid #16a34a';
+        radio.dataset.aiFilled = '1';
+        matched = true;
+        count++;
+      }
+    }
+  });
+
+  // ── Checkbox fills (key format: "cb:nameOrId") ──
+  Object.entries(fillMap).forEach(([key, value]) => {
+    if (!key.startsWith('cb:') || !value || value === '__SKIP__') return;
+    const cbId = key.slice(3);
+    const cb = document.querySelector(`input[type="checkbox"][name="${CSS.escape(cbId)}"], input[type="checkbox"][id="${CSS.escape(cbId)}"]`);
+    if (!cb) return;
+    const shouldCheck = /^(true|yes|checked|1)$/i.test(value.trim());
+    if (cb.checked !== shouldCheck) {
+      cb.checked = shouldCheck;
+      cb.click();
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+      cb.style.outline = '2px solid #16a34a';
+      cb.dataset.aiFilled = '1';
+      count++;
+    }
+  });
+
+  return count;
+}
+
+// ── Injected into each frame: set PDF on file inputs ──────────────────────────
+function injectPdfIntoFileInput(pdfBase64, pdfName) {
+  // Convert base64 → Uint8Array → Blob → File
+  const byteString = atob(pdfBase64);
+  const bytes = new Uint8Array(byteString.length);
+  for (let i = 0; i < byteString.length; i++) {
+    bytes[i] = byteString.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const file = new File([blob], pdfName || 'resume.pdf', { type: 'application/pdf' });
+
+  // Find resume-related file inputs first, then fall back to any file input
+  const allFileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
+  const resumeKeywords = ['resume', 'cv', 'curriculum', 'document', 'upload', 'attach', 'file'];
+
+  const target =
+    allFileInputs.find(el => {
+      const hint = (el.name + el.id + (el.getAttribute('aria-label') || '') + (el.getAttribute('accept') || '')).toLowerCase();
+      return resumeKeywords.some(k => hint.includes(k));
+    }) ||
+    allFileInputs.find(el => (el.getAttribute('accept') || '').includes('pdf')) ||
+    allFileInputs[0];
+
+  if (!target) return false;
+
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    target.files = dt.files;
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    target.dispatchEvent(new Event('input',  { bubbles: true }));
+    target.style.outline = '2px solid #16a34a';
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
