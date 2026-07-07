@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Job Filler – Settings</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f5f5;
+      color: #1a1a1a;
+      padding: 40px 20px;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    header .logo {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    header p {
+      font-size: 13px;
+      color: #666;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .card h2 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .card .hint {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+
+    .card .hint a {
+      color: #6366f1;
+      text-decoration: none;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 6px;
+      color: #444;
+    }
+
+    input[type="password"],
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      color: #1a1a1a;
+      background: #fafafa;
+      transition: border-color 0.2s;
+      resize: vertical;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: #6366f1;
+      background: #fff;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .api-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .api-row input {
+      flex: 1;
+    }
+
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: linear-gradient(135deg, #4f46e5, #7c3aed); }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #444;
+    }
+
+    .btn-secondary:hover { background: #e5e5e5; }
+
+    .provider-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .provider-tab {
+      flex: 1;
+      padding: 10px 14px;
+      border: 2px solid #e5e5e5;
+      border-radius: 10px;
+      background: #fafafa;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: #444;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+
+    .provider-tab:hover { border-color: #c7d2fe; background: #f0f0ff; }
+
+    .provider-tab.active {
+      border-color: #6366f1;
+      background: #eef2ff;
+      color: #4338ca;
+    }
+
+    .tab-icon { font-size: 16px; }
+
+    .pdf-upload-area {
+      border: 2px dashed #d1d5db;
+      border-radius: 10px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: #fafafa;
+    }
+
+    .pdf-upload-area:hover, .pdf-upload-area.drag-over {
+      border-color: #6366f1;
+      background: #eef2ff;
+    }
+
+    .pdf-icon { font-size: 28px; margin-bottom: 6px; }
+
+    #pdfLabel { font-size: 13px; font-weight: 600; color: #444; }
+
+    .pdf-sub { font-size: 11px; color: #aaa; margin-top: 3px; }
+
+    .pdf-stored {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #15803d;
+    }
+
+    .pdf-stored-icon { font-size: 16px; }
+
+    #pdfStoredName { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .ref-card {
+      border: 1px solid #e5e5e5;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 12px;
+      background: #fafafa;
+    }
+
+    .ref-card h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 12px;
+    }
+
+    .btn-danger-sm {
+      padding: 4px 10px;
+      background: #fee2e2;
+      color: #b91c1c;
+      border: none;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-danger-sm:hover { background: #fecaca; }
+
+    .save-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    #status {
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    #status.success { color: #16a34a; }
+    #status.error   { color: #dc2626; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #e0e7ff;
+      color: #4338ca;
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">🤖</div>
+    <div>
+      <h1>AI Job Application Filler <span class="badge">Settings</span></h1>
+      <p>Configure your Claude API key and personal profile once — fill any job form instantly.</p>
+    </div>
+  </header>
+
+  <!-- AI Provider -->
+  <div class="card">
+    <h2>🤖 AI Provider</h2>
+    <p class="hint">Choose which AI to use. Google Gemini is free (1,500 requests/day). Claude is pay-as-you-go (~$0.001 per fill).</p>
+
+    <div class="provider-tabs">
+      <button class="provider-tab" id="tabGroq" data-provider="groq">
+        <span class="tab-icon">⚡</span>
+        <span>Groq <span class="badge" style="background:#d1fae5;color:#065f46">Free</span></span>
+      </button>
+      <button class="provider-tab" id="tabGemini" data-provider="gemini">
+        <span class="tab-icon">🟦</span>
+        <span>Gemini <span class="badge" style="background:#d1fae5;color:#065f46">Free</span></span>
+      </button>
+      <button class="provider-tab" id="tabClaude" data-provider="claude">
+        <span class="tab-icon">🟣</span>
+        <span>Claude</span>
+      </button>
+    </div>
+
+    <div id="groqSection" class="provider-section" style="display:none">
+      <p class="hint" style="margin-bottom:10px">Get a free key at <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a>. No credit card. 30 requests/min — best free option.</p>
+      <label>Groq API Key</label>
+      <div class="api-row">
+        <input type="password" id="groqKey" placeholder="gsk_..." />
+        <button class="btn-secondary" id="toggleGroqKey">Show</button>
+      </div>
+    </div>
+
+    <div id="geminiSection" class="provider-section" style="display:none">
+      <p class="hint" style="margin-bottom:10px">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a>. No credit card needed.</p>
+      <label>Gemini API Key</label>
+      <div class="api-row">
+        <input type="password" id="geminiKey" placeholder="Paste your Gemini API key..." />
+        <button class="btn-secondary" id="toggleGeminiKey">Show</button>
+      </div>
+    </div>
+
+    <div id="claudeSection" class="provider-section" style="display:none">
+      <p class="hint" style="margin-bottom:10px">Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>. ~$0.001/fill.</p>
+      <label>Claude API Key</label>
+      <div class="api-row">
+        <input type="password" id="apiKey" placeholder="sk-ant-..." />
+        <button class="btn-secondary" id="toggleKey">Show</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile -->
+  <div class="card">
+    <h2>👤 Your Profile</h2>
+    <p class="hint">Fill in your details. Claude uses this to answer form questions. The more detail you add, the better the fills.</p>
+
+    <div class="row">
+      <div class="field">
+        <label>Full Name</label>
+        <input type="text" id="fullName" placeholder="Hardeep Singh" />
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input type="text" id="email" placeholder="you@email.com" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Phone</label>
+        <input type="text" id="phone" placeholder="+1 (555) 000-0000" />
+      </div>
+      <div class="field">
+        <label>LinkedIn URL</label>
+        <input type="text" id="linkedin" placeholder="linkedin.com/in/yourname" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Street Address</label>
+      <input type="text" id="streetAddress" placeholder="123 Main St, Apt 4B" />
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>City</label>
+        <input type="text" id="city" placeholder="Fresno" />
+      </div>
+      <div class="field">
+        <label>State / Province</label>
+        <input type="text" id="state" placeholder="CA" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Zip / Postal Code</label>
+        <input type="text" id="zipCode" placeholder="93720" />
+      </div>
+      <div class="field">
+        <label>Country</label>
+        <input type="text" id="country" placeholder="United States" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Location (short form)</label>
+        <input type="text" id="location" placeholder="Fresno, CA" />
+      </div>
+      <div class="field">
+        <label>Desired Job Title</label>
+        <input type="text" id="jobTitle" placeholder="Software Engineer" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Years of Experience</label>
+        <input type="text" id="yearsExp" placeholder="5" />
+      </div>
+      <div class="field">
+        <label>Desired Salary</label>
+        <input type="text" id="salary" placeholder="$100,000" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Work Authorization</label>
+      <select id="workAuth">
+        <option value="Citizen">Citizen</option>
+        <option value="Permanent Resident">Permanent Resident</option>
+        <option value="Work Visa / Work Permit">Work Visa / Work Permit</option>
+        <option value="Require Sponsorship">Require Sponsorship</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Portfolio / Website</label>
+      <input type="text" id="portfolio" placeholder="https://yoursite.com" />
+    </div>
+  </div>
+
+  <!-- Legal Name & ID -->
+  <div class="card">
+    <h2>🪪 Legal Name &amp; ID</h2>
+    <p class="hint">Used for official application fields. Stored locally — never sent anywhere except the AI you choose.</p>
+
+    <div class="row">
+      <div class="field">
+        <label>Legal First Name</label>
+        <input type="text" id="legalFirstName" placeholder="Hardeep" />
+      </div>
+      <div class="field">
+        <label>Legal Middle Name</label>
+        <input type="text" id="middleName" placeholder="Leave blank if none" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Legal Last Name</label>
+        <input type="text" id="legalLastName" placeholder="Singh" />
+      </div>
+      <div class="field">
+        <label>Suffix</label>
+        <input type="text" id="suffix" placeholder="Jr / Sr / II — leave blank if none" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Date of Birth</label>
+        <input type="text" id="dateOfBirth" placeholder="MM/DD/YYYY" />
+      </div>
+      <div class="field">
+        <label>Social Security Number <span style="color:#aaa;font-weight:400">(optional)</span></label>
+        <input type="password" id="ssn" placeholder="XXX-XX-XXXX" autocomplete="off" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Secondary Phone</label>
+        <input type="text" id="secondaryPhone" placeholder="+1 (555) 000-0000" />
+      </div>
+      <div class="field">
+        <label>Secondary Phone Type</label>
+        <select id="secondaryPhoneType">
+          <option value="">— select —</option>
+          <option value="Cell">Cell</option>
+          <option value="Home">Home</option>
+          <option value="Work">Work</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Driver's License Number</label>
+        <input type="text" id="driversLicenseNumber" placeholder="D1234567" />
+      </div>
+      <div class="field">
+        <label>License Expiry Date</label>
+        <input type="text" id="driversLicenseExpiry" placeholder="MM/DD/YYYY" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Referral Source</label>
+        <select id="referralSource">
+          <option value="">— select —</option>
+          <option value="Indeed">Indeed</option>
+          <option value="LinkedIn">LinkedIn</option>
+          <option value="Company Career Website">Company Career Website</option>
+          <option value="Employee Referral">Employee Referral</option>
+          <option value="Family/Friends">Family/Friends</option>
+          <option value="Word of mouth">Word of mouth</option>
+          <option value="Facebook">Facebook</option>
+          <option value="Social Network site">Social Network site</option>
+          <option value="Job Fair">Job Fair</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Referral Name <span style="color:#aaa;font-weight:400">(if applicable)</span></label>
+        <input type="text" id="referralName" placeholder="Person who referred you" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Date Available to Start</label>
+        <input type="text" id="availableStartDate" placeholder="Immediately / MM/DD/YYYY" />
+      </div>
+      <div class="field">
+        <label>County</label>
+        <input type="text" id="county" placeholder="Fresno County" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Education -->
+  <div class="card">
+    <h2>🎓 Education</h2>
+    <p class="hint">Most recent / highest education. The AI uses this to fill education sections.</p>
+
+    <div class="row">
+      <div class="field">
+        <label>Institution Type</label>
+        <select id="institutionType">
+          <option value="">— select —</option>
+          <option value="High School">High School</option>
+          <option value="University">University</option>
+          <option value="Graduate School">Graduate School</option>
+          <option value="Trade/Vocational School">Trade/Vocational School</option>
+          <option value="Community College">Community College</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Institution Name</label>
+        <input type="text" id="institutionName" placeholder="CSU Fresno" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Institution City</label>
+        <input type="text" id="institutionCity" placeholder="Fresno" />
+      </div>
+      <div class="field">
+        <label>Institution State</label>
+        <input type="text" id="institutionState" placeholder="CA" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Degree / Diploma</label>
+        <select id="degree">
+          <option value="">— select —</option>
+          <option value="High School Diploma">High School Diploma</option>
+          <option value="GED">GED</option>
+          <option value="Associates">Associates</option>
+          <option value="Bachelors">Bachelors</option>
+          <option value="Masters">Masters</option>
+          <option value="Doctorate">Doctorate</option>
+          <option value="Trade Certificate">Trade Certificate</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Graduation Year</label>
+        <input type="text" id="graduationYear" placeholder="2022" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Major / Field of Study</label>
+        <input type="text" id="major" placeholder="Computer Science" />
+      </div>
+      <div class="field">
+        <label>Minor <span style="color:#aaa;font-weight:400">(if any)</span></label>
+        <input type="text" id="minor" placeholder="Mathematics" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>GPA <span style="color:#aaa;font-weight:400">(if you want to share it)</span></label>
+        <input type="text" id="gpa" placeholder="3.5 / 4.0" />
+      </div>
+      <div class="field">
+        <label>Graduated?</label>
+        <select id="graduated">
+          <option value="Yes">Yes</option>
+          <option value="No">No — still enrolled</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Work Preferences & Eligibility -->
+  <div class="card">
+    <h2>✅ Work Preferences &amp; Eligibility</h2>
+    <p class="hint">These are used to answer yes/no eligibility and availability questions accurately — no guessing.</p>
+
+    <div class="row">
+      <div class="field">
+        <label>Are you 18 or older?</label>
+        <select id="isOver18">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Reliable transportation?</label>
+        <select id="hasTransportation">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Valid driver's license?</label>
+        <select id="hasDriversLicense">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Willing to work overtime?</label>
+        <select id="willingOvertime">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Willing to work weekends?</label>
+        <select id="willingWeekends">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Willing to relocate?</label>
+        <select id="willingRelocate">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Willing to travel?</label>
+        <select id="willingTravel">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Can lift 50+ lbs?</label>
+        <select id="canLift">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Willing to submit to background check?</label>
+        <select id="willingBackgroundCheck">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Willing to submit to drug test?</label>
+        <select id="willingDrugTest">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Preferred work schedule</label>
+        <select id="schedulePreference">
+          <option value="Full-time">Full-time</option>
+          <option value="Part-time">Part-time</option>
+          <option value="Either">Either / Flexible</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Felony conviction in past 7 years?</label>
+        <select id="felonyRecord">
+          <option value="No">No</option>
+          <option value="Yes">Yes</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Felony details <span style="color:#aaa;font-weight:400">(only if yes — optional)</span></label>
+      <input type="text" id="felonyDetails" placeholder="Brief description if applicable..." />
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>SMS / Text consent for job comms?</label>
+        <select id="smsConsent">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Languages spoken</label>
+        <input type="text" id="languages" placeholder="English, Punjabi" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Voluntary / EEO / Tax Credit -->
+  <div class="card">
+    <h2>📋 Voluntary &amp; EEO Information <span class="badge">Optional</span></h2>
+    <p class="hint">These are voluntary and kept separate from your application by employers. Fill in what you're comfortable sharing — or leave blank to skip.</p>
+
+    <div class="row">
+      <div class="field">
+        <label>Gender</label>
+        <select id="gender">
+          <option value="I do not wish to self-identify">Prefer not to say</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Non-Binary">Non-Binary</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Ethnicity</label>
+        <select id="ethnicity">
+          <option value="I do not wish to self-identify">Prefer not to say</option>
+          <option value="Not Hispanic or Latino">Not Hispanic or Latino</option>
+          <option value="Hispanic or Latino">Hispanic or Latino</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Race</label>
+        <select id="race">
+          <option value="I do not wish to self-identify">Prefer not to say</option>
+          <option value="White">White</option>
+          <option value="Black or African American">Black or African American</option>
+          <option value="Asian">Asian</option>
+          <option value="American Indian or Alaskan Native">American Indian or Alaskan Native</option>
+          <option value="Native Hawaiian or Pacific Islander">Native Hawaiian or Pacific Islander</option>
+          <option value="Middle Eastern or North African">Middle Eastern or North African</option>
+          <option value="Multiracial and/or Multiethnic">Multiracial / Multiethnic</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Veteran Status</label>
+        <select id="veteranStatus">
+          <option value="I am not a protected veteran">Not a veteran</option>
+          <option value="I identify as one or more of the classifications of protected veterans listed above">Protected veteran</option>
+          <option value="I do not wish to self-identify">Prefer not to say</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Disability Status</label>
+        <select id="disabilityStatus">
+          <option value="No, I do not have a disability and have not had one in the past">No disability</option>
+          <option value="Yes, I have a disability, or have had one in the past">Yes / have had one</option>
+          <option value="I do not wish to self-identify">Prefer not to say</option>
+        </select>
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #f0f0f0;margin:16px 0" />
+    <p style="font-size:12px;font-weight:600;color:#555;margin-bottom:12px;">Tax Credit Questionnaire (WOTC) — Voluntary</p>
+
+    <div class="row">
+      <div class="field">
+        <label>Received SNAP benefits (food stamps) for 3 of last 6 months?</label>
+        <select id="snapBenefits">
+          <option value="No">No</option>
+          <option value="Yes">Yes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Received TANF payments?</label>
+        <select id="tanfBenefits">
+          <option value="No">No</option>
+          <option value="Yes">Yes</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Received SSI (Supplemental Security Income)?</label>
+        <select id="ssiBenefits">
+          <option value="No">No</option>
+          <option value="Yes">Yes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Unemployed for 27+ consecutive weeks?</label>
+        <select id="unemployed27weeks">
+          <option value="No">No</option>
+          <option value="Yes">Yes</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Referred by Vocational Rehabilitation?</label>
+        <select id="vocationalRehab">
+          <option value="No">No</option>
+          <option value="Yes">Yes</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resume PDF Upload -->
+  <div class="card">
+    <h2>📄 Resume PDF</h2>
+    <p class="hint">Upload your resume PDF. The AI will read it directly — no need to copy/paste text. You can also paste text below as a fallback.</p>
+
+    <div id="pdfUploadArea" class="pdf-upload-area">
+      <div class="pdf-icon">📎</div>
+      <div id="pdfLabel">Click to upload your resume PDF</div>
+      <div id="pdfSub" class="pdf-sub">or drag and drop</div>
+      <input type="file" id="pdfFile" accept=".pdf" style="display:none" />
+    </div>
+
+    <div id="pdfStored" class="pdf-stored" style="display:none">
+      <span class="pdf-stored-icon">✅</span>
+      <span id="pdfStoredName"></span>
+      <button class="btn-danger-sm" id="clearPdf">Remove</button>
+    </div>
+
+    <div style="margin-top:16px">
+      <label>Resume Text <span style="color:#aaa;font-weight:400">(optional if PDF uploaded)</span></label>
+      <textarea id="resume" rows="8" placeholder="Paste your resume text here as a backup, or leave blank if you uploaded a PDF above..."></textarea>
+    </div>
+  </div>
+
+  <!-- Gmail Email Feature -->
+  <div class="card">
+    <h2>📧 Gmail Email Feature <span class="badge">Optional</span></h2>
+    <p class="hint">Paste your Google OAuth2 Client ID to enable the email sending feature. You can connect multiple Gmail accounts — useful if you apply from different addresses.</p>
+
+    <label>Google OAuth2 Client ID</label>
+    <input type="text" id="gmailClientId" placeholder="123456789-abc...apps.googleusercontent.com" style="margin-bottom:16px" />
+
+    <!-- Connected Accounts -->
+    <div style="margin-bottom:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <label style="margin-bottom:0">Connected Gmail Accounts</label>
+        <button class="btn-secondary" id="addAccountBtn" style="padding:6px 14px;font-size:12px;">+ Connect Account</button>
+      </div>
+      <div id="connectedAccountsList" style="display:flex;flex-direction:column;gap:8px;min-height:36px;">
+        <p id="noAccountsMsg" style="font-size:12px;color:#aaa;margin:0;">No accounts connected yet. Click "Connect Account" to add one.</p>
+      </div>
+      <div id="addAccountStatus" style="font-size:12px;margin-top:8px;font-weight:500;"></div>
+    </div>
+
+    <div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:12px 14px;font-size:12px;color:#713f12;">
+      <strong style="font-weight:600;">⚠️ Required step — add this Redirect URI to Google Cloud Console:</strong><br><br>
+      1. Go to <a href="https://console.cloud.google.com/" target="_blank" style="color:#1d4ed8">console.cloud.google.com</a> → APIs &amp; Services → Credentials<br>
+      2. Click your OAuth 2.0 Client ID → <strong>Edit</strong><br>
+      3. Under <strong>Authorized redirect URIs</strong> → click <strong>Add URI</strong><br>
+      4. Paste this exact URL:
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+        <code id="redirectUriDisplay" style="flex:1;background:#fff;border:1px solid #fde047;border-radius:6px;padding:6px 10px;font-size:11px;word-break:break-all;color:#1a1a1a;">Loading...</code>
+        <button onclick="copyRedirectUri()" style="padding:5px 10px;font-size:11px;font-weight:600;background:#fff;border:1px solid #d4a017;border-radius:6px;cursor:pointer;white-space:nowrap;color:#713f12;">Copy</button>
+      </div>
+      5. Click <strong>Save</strong> in Google Cloud Console
+    </div>
+  </div>
+
+  <!-- References -->
+  <div class="card">
+    <h2>👥 References <span class="badge">Optional</span></h2>
+    <p class="hint">Add up to 3 references. The AI will use these to fill reference fields on job applications.</p>
+
+    <div id="refsContainer">
+      <!-- Reference cards injected by JS -->
+    </div>
+  </div>
+
+  <!-- Custom Instructions -->
+  <div class="card">
+    <h2>💬 Custom Instructions <span class="badge">Optional</span></h2>
+    <p class="hint">Any extra guidance — e.g. "Always say I'm open to relocation" or "Emphasize automation experience."</p>
+    <textarea id="instructions" rows="4" placeholder="e.g. Always express enthusiasm for remote work. Mention my startup experience when relevant."></textarea>
+  </div>
+
+  <!-- Export / Import -->
+  <div class="card">
+    <h2>🔄 Backup &amp; Restore</h2>
+    <p class="hint">Export all your settings to a file so you can restore them on another computer — no re-entering data.</p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button class="btn-primary" id="exportBtn">⬇️ Export My Data</button>
+      <button class="btn-secondary" id="importBtn">⬆️ Import Data</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" />
+    </div>
+    <div id="backupStatus" style="font-size:13px; margin-top:10px; font-weight:500;"></div>
+  </div>
+
+  <div class="save-row">
+    <button class="btn-primary" id="saveBtn">💾 Save Settings</button>
+    <span id="status"></span>
+  </div>
+</div>
+
+<script src="options.js"></script>
+</body>
+</html>

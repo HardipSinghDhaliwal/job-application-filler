@@ -1,0 +1,76 @@
+===============================================================
+  GMAIL EMAIL SETUP — One-time 5-minute Google Cloud setup
+===============================================================
+
+The email feature uses Google's Gmail API. You need to register
+your extension once as an authorized app. Here's how:
+
+---------------------------------------------------------------
+STEP 1 — Get your Extension ID
+---------------------------------------------------------------
+1. Open Chrome and go to: chrome://extensions
+2. Find "AI Job Application Filler"
+3. Copy the long ID shown (looks like: abcdefghijklmnopabcdefghijklmnop)
+
+---------------------------------------------------------------
+STEP 2 — Create a Google Cloud Project (skip if you have one)
+---------------------------------------------------------------
+1. Go to: https://console.cloud.google.com/
+2. Click the project dropdown at the top → "New Project"
+3. Name it "Job Filler Extension" → Create
+
+---------------------------------------------------------------
+STEP 3 — Enable the Gmail API
+---------------------------------------------------------------
+1. In your project, go to: APIs & Services → Library
+2. Search "Gmail API" → Click it → Click "Enable"
+
+---------------------------------------------------------------
+STEP 4 — Create OAuth2 Credentials
+---------------------------------------------------------------
+1. Go to: APIs & Services → Credentials
+2. Click "+ Create Credentials" → "OAuth client ID"
+3. If prompted to configure consent screen:
+   - Choose "External" → Fill in App name: "Job Filler"
+   - Add your email as test user → Save
+4. Back in Create OAuth client ID:
+   - Application type: "Chrome Extension"
+   - Item ID: paste your Extension ID from Step 1
+5. Click "Create"
+6. Copy the Client ID (ends in .apps.googleusercontent.com)
+
+---------------------------------------------------------------
+STEP 5 — Add Client ID to manifest.json
+---------------------------------------------------------------
+1. Open the job-application-filler folder
+2. Open manifest.json
+3. Find this line:
+       "client_id": "PASTE_YOUR_CLIENT_ID_HERE.apps.googleusercontent.com"
+4. Replace it with your actual Client ID
+5. Save the file
+
+---------------------------------------------------------------
+STEP 6 — Reload the Extension
+---------------------------------------------------------------
+1. Go to chrome://extensions
+2. Click the refresh icon on "AI Job Application Filler"
+
+---------------------------------------------------------------
+DONE! Now test it:
+---------------------------------------------------------------
+1. Click the extension icon
+2. Click "📧 Email Application"
+3. Enter a recipient email and paste a job description
+4. Click "✉️ Write Email" — AI writes the email
+5. Review it, then click "🚀 Send Email + Attach Resume"
+6. Chrome will ask you to sign in with Google — do so
+7. Email sent with your resume PDF attached!
+
+---------------------------------------------------------------
+NOTES:
+---------------------------------------------------------------
+- The first time you send, Google will ask permission. Click Allow.
+- Your resume PDF is attached automatically if you uploaded it in Settings.
+- You can edit the email before sending by clicking "✏️ Edit".
+- Emails are sent FROM your Google account (hs359920@gmail.com).
+===============================================================

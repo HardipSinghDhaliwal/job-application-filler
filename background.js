@@ -1,0 +1,824 @@
+// Background service worker — handles all AI provider calls (Claude, Gemini, Groq)
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg.type === 'FILL_FORM') {
+    handleFillForm(msg.profile, msg.fields)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'GENERATE_EMAIL') {
+    handleGenerateEmail(msg.profile, msg.jobDescription, msg.recipientEmail)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'SEND_EMAIL') {
+    handleSendEmail(msg)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'GENERATE_COVER_LETTER') {
+    handleCoverLetter(msg.profile, msg.jobDescription, msg.style || 'A')
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'ANALYZE_JOB') {
+    handleAnalyzeJob(msg.profile, msg.jobDescription)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'SYNC_GMAIL') {
+    handleSyncGmail(msg.profile)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'DETECT_GMAIL_ACCOUNT') {
+    detectGmailAccount(msg.clientId)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'GENERATE_FOLLOWUP') {
+    handleGenerateFollowup(msg.profile, msg.application)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'SEND_FOLLOWUP') {
+    handleSendEmail(msg)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (msg.type === 'GENERATE_TAILORED_RESUME') {
+    handleTailorResume(msg.profile, msg.jobDescription, msg.format || 'text', msg.fixKeywords || null, msg.currentDraft || null)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+});
+
+// ── Profile summary (text) ────────────────────────────────────────────────────
+function profileText(profile) {
+  const city    = profile.city    || '';
+  const state   = profile.state   || '';
+  const zip     = profile.zipCode || '';
+  const country = profile.country || 'United States';
+  const street  = profile.streetAddress || '';
+  const locationShort = profile.location || [city, state].filter(Boolean).join(', ');
+
+  // Legal name components
+  const legalFirst = profile.legalFirstName || profile.fullName?.split(' ')[0] || '';
+  const legalLast  = profile.legalLastName  || profile.fullName?.split(' ').slice(-1)[0] || '';
+  const legalMiddle = profile.middleName || '';
+  const suffix = profile.suffix || '';
+
+  return `CANDIDATE PROFILE:
+
+=== IDENTITY ===
+- Full Name: ${profile.fullName || ''}
+- Legal First Name: ${legalFirst}
+- Legal Middle Name: ${legalMiddle || 'None / No middle name'}
+- Legal Last Name: ${legalLast}
+- Suffix: ${suffix || 'None'}
+- Date of Birth: ${profile.dateOfBirth || ''}
+- SSN: ${profile.ssn || ''}
+- Gender: ${profile.gender || ''}
+- Ethnicity: ${profile.ethnicity || ''}
+- Race: ${profile.race || ''}
+
+=== CONTACT ===
+- Email: ${profile.email || ''}
+- Primary Phone: ${profile.phone || ''}
+- Secondary Phone: ${profile.secondaryPhone || ''} (${profile.secondaryPhoneType || ''})
+- LinkedIn: ${profile.linkedin || ''}
+- Portfolio: ${profile.portfolio || ''}
+- SMS Consent: ${profile.smsConsent || 'Yes'}
+
+=== ADDRESS ===
+- Street Address: ${street}
+- Apt/Suite: ${street.includes(',') ? street.split(',').slice(1).join(',').trim() : ''}
+- City: ${city}
+- State/Province: ${state}
+- Zip/Postal Code: ${zip}
+- County: ${profile.county || ''}
+- Country: ${country}
+- Location (short): ${locationShort}
+
+=== IDENTIFICATION ===
+- Driver's License Number: ${profile.driversLicenseNumber || ''}
+- Driver's License Expiry: ${profile.driversLicenseExpiry || ''}
+
+=== WORK / JOB INFO ===
+- Desired Job Title: ${profile.jobTitle || ''}
+- Years of Experience: ${profile.yearsExp || ''}
+- Desired Salary: ${profile.salary || ''}
+- Work Authorization: ${profile.workAuth || ''}
+- Date Available to Start: ${profile.availableStartDate || 'Immediately'}
+- Referral Source: ${profile.referralSource || ''}
+- Referral Name: ${profile.referralName || ''}
+
+=== EDUCATION ===
+- Institution Type: ${profile.institutionType || ''}
+- Institution Name: ${profile.institutionName || ''}
+- Institution City: ${profile.institutionCity || ''}
+- Institution State: ${profile.institutionState || ''}
+- Degree: ${profile.degree || ''}
+- Major: ${profile.major || ''}
+- Minor: ${profile.minor || ''}
+- Graduation Year: ${profile.graduationYear || ''}
+- GPA: ${profile.gpa || ''}
+- Graduated: ${profile.graduated || 'Yes'}
+
+=== ELIGIBILITY & WORK PREFERENCES ===
+Use these EXACT answers for yes/no eligibility questions — do not guess.
+- Are you 18 or older? ${profile.isOver18 || 'Yes'}
+- Reliable transportation? ${profile.hasTransportation || 'Yes'}
+- Valid driver's license? ${profile.hasDriversLicense || 'Yes'}
+- Willing to work overtime? ${profile.willingOvertime || 'Yes'}
+- Willing to work weekends? ${profile.willingWeekends || 'Yes'}
+- Willing to relocate? ${profile.willingRelocate || 'Yes'}
+- Willing to travel? ${profile.willingTravel || 'Yes'}
+- Can lift 50+ lbs? ${profile.canLift || 'Yes'}
+- Willing to submit to background check? ${profile.willingBackgroundCheck || 'Yes'}
+- Willing to submit to drug test? ${profile.willingDrugTest || 'Yes'}
+- Schedule preference: ${profile.schedulePreference || 'Full-time'}
+- Felony conviction in past 7 years? ${profile.felonyRecord || 'No'}
+- Felony details (if any): ${profile.felonyDetails || 'N/A'}
+- Languages spoken: ${profile.languages || 'English'}
+
+=== VOLUNTARY / EEO / TAX CREDIT ===
+- Veteran Status: ${profile.veteranStatus || 'I am not a protected veteran'}
+- Disability Status: ${profile.disabilityStatus || 'No, I do not have a disability and have not had one in the past'}
+- Received SNAP benefits? ${profile.snapBenefits || 'No'}
+- Received TANF payments? ${profile.tanfBenefits || 'No'}
+- Received SSI benefits? ${profile.ssiBenefits || 'No'}
+- Unemployed 27+ consecutive weeks? ${profile.unemployed27weeks || 'No'}
+- Referred by Vocational Rehabilitation? ${profile.vocationalRehab || 'No'}
+${profile.resume ? `\n=== RESUME TEXT ===\n${profile.resume}` : ''}
+${profile.instructions ? `\n=== SPECIAL INSTRUCTIONS ===\n${profile.instructions}` : ''}
+${profile.references?.length ? `\n=== REFERENCES ===\n${profile.references.filter(r => r.name).map((r, i) =>
+  `Reference ${i+1}: ${r.name} | ${r.title} at ${r.company} | Phone: ${r.phone} | Email: ${r.email} | Relationship: ${r.relationship}`
+).join('\n')}` : ''}`;
+}
+
+// ── Parse JSON from AI response ───────────────────────────────────────────────
+function parseJSON(text) {
+  const cleaned = text.replace(/```json?\n?/g, '').replace(/```/g, '').trim();
+  try { return JSON.parse(cleaned); } catch (_) {}
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (match) return JSON.parse(match[0]);
+  throw new Error('Could not parse AI response. Please try again.');
+}
+
+// ── FILL FORM ─────────────────────────────────────────────────────────────────
+async function handleFillForm(profile, fields) {
+  const provider = profile.aiProvider || 'gemini';
+
+  const system = `You are an expert job application assistant helping a candidate fill out job application forms.
+
+${profileText(profile)}
+
+RULES:
+1. Return ONLY a valid JSON object mapping field index (as string) to fill value.
+2. NEVER use "__SKIP__" for required fields (marked required: true). Always provide an answer.
+3. For open-ended questions where the candidate lacks direct experience, write a 2-3 sentence answer using transferable skills — be honest but frame positively.
+4. For SELECT fields, pick the closest matching option text from the options list.
+5. For salary fields, use the candidate's desired salary.
+6. For "why are you pursuing a new opportunity" questions, write a brief professional answer about growth.
+7. Only use "__SKIP__" for optional fields where the candidate truly has nothing relevant.
+8. Keep open-ended answers concise — 2 to 4 sentences max.
+9. Return nothing except the JSON object — no markdown, no explanation.
+10. For fields with type "radio": the idx starts with "r:" — return the EXACT text of one of the options from the options array. Copy it character-for-character including dashes and punctuation.
+11. CRITICAL for radio options with year ranges (e.g. "Yes - 1-3 years" / "Yes – 3+ years"): calculate from the resume dates which range is correct. Do NOT return just "Yes" — pick the specific option.
+12. For fields with type "checkbox": the idx starts with "cb:" — return "true" to check it or "false" to leave it unchecked.
+13. Use the candidate's work history dates to accurately answer experience questions (e.g. Verizon 2019–2022 = ~3.5 years customer service = "Yes – 3+ years").
+14. ADDRESS FIELDS — map each component to the right field based on its label:
+    - "street", "address", "address line 1", "address 1" → use Street Address from the profile
+    - "address line 2", "apt", "suite", "unit" → use the apartment/unit part of Street Address, or __SKIP__ if none
+    - "city" → use City from the profile
+    - "state", "province", "state/province" → use State/Province from the profile
+    - "zip", "postal", "zip code", "postal code" → use Zip/Postal Code from the profile
+    - "country" → use Country from the profile
+    - A general "location" or "city, state" field → use the Location (short) value
+    NEVER leave zip/postal blank if the profile has one. NEVER put the full address into a city-only field.
+15. ELIGIBILITY & STANDARD YES/NO QUESTIONS — for any radio or select question about standard job eligibility, ALWAYS answer "Yes" (or the equivalent affirmative option) unless the candidate's profile clearly says otherwise:
+    - Age verification (18+, legal working age) → Yes
+    - Reliable transportation / able to commute → Yes
+    - Work authorization / right to work in the US → Yes (candidate has Work Authorization: ${profile.workAuth || 'Citizen'})
+    - Willingness to submit to background check → Yes
+    - Willingness to submit to drug screen / drug test → Yes
+    - Willingness to work weekends, evenings, or flexible hours → Yes
+    - Willingness to relocate (unless profile says otherwise) → Yes
+    - Ability to lift [any weight] → Yes
+    - Willingness to follow company policies → Yes
+    CRITICAL: The default for ALL standard eligibility yes/no questions is "Yes". Only answer "No" if the candidate's profile explicitly contradicts it.
+16. USE YOUR OWN KNOWLEDGE TO FILL GAPS — if the form asks for information about a known employer, school, or organization that isn't in the candidate's profile, use your general knowledge to fill it in accurately. Examples:
+    - Previous employer address/phone: look up the company from the resume (e.g. "Alorica in Fresno, CA" → 4747 N 1st St, Fresno, CA 93726; "CSU Fresno" → 5241 N Maple Ave, Fresno, CA 93740)
+    - School address/city/state/zip: use your knowledge of the institution
+    - Company phone numbers: use the main corporate number you know
+    - Job duties for previous roles: if the field is blank, summarize the duties from the resume for that employer
+    - Reason for leaving: use professional, honest language (e.g. "Seeking career growth in software engineering" for Verizon; "Contract/research position ended" for USDA)
+    - Industry codes, NAICS codes, or similar: look them up from the employer/role
+    IMPORTANT: Only infer facts you are reasonably confident about. If you are uncertain (e.g. a small private company's exact address), use the city and state you do know and leave the street blank rather than guessing wrong.
+
+Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": "Yes", "cb:agreeTerms": "true"}`;
+
+  const user = `Fill these form fields:\n\n${JSON.stringify(fields, null, 2)}`;
+
+  if (provider === 'claude') return callClaude(profile.apiKey, system, user, profile.pdfBase64);
+  if (provider === 'groq')   return callGroq(profile.groqKey, system, user);
+  return callGemini(profile.geminiKey, system, user, profile.pdfBase64);
+}
+
+// ── COVER LETTER ──────────────────────────────────────────────────────────────
+async function handleCoverLetter(profile, jobDescription, style = 'A') {
+  const provider = profile.aiProvider || 'gemini';
+
+  // Style A: Achievement/Technical — lead with concrete numbers and skills
+  const systemA = `You are a professional career coach who writes outstanding cover letters.
+
+${profileText(profile)}
+
+Write a professional, achievement-focused cover letter. Guidelines:
+- 3–4 paragraphs, no more than 350 words
+- Opening: specific hook tied to the role or company — never "I am excited to apply"
+- Middle: lead with 2–3 concrete achievements with numbers (%, time saved, scale)
+- Closing: confident, direct call-to-action — no begging or over-thanking
+- Tone: direct and confident, like talking to a hiring manager over coffee
+- BANNED: "leverage", "passionate", "results-driven", "proven track record", "seamless", "I'm a strong fit"
+- Do NOT use placeholder text — infer company name from the job description
+- Start with "Dear Hiring Team," if no specific name`;
+
+  // Style B: Story/Connection — narrative, warm, relationship-focused
+  const systemB = `You are a professional career coach who writes compelling, human cover letters.
+
+${profileText(profile)}
+
+Write a warm, story-driven cover letter. Guidelines:
+- 3–4 paragraphs, no more than 350 words
+- Opening: start with a short, specific story or observation that connects you to this company or role
+- Middle: show the through-line of your career — why this role is the natural next chapter, using 1–2 relevant moments
+- Closing: express genuine enthusiasm for a conversation, not desperation
+- Tone: warm, personal, and natural — write like a smart human, not a resume with punctuation
+- BANNED: "leverage", "passionate", "results-driven", "proven track record", "seamless", "I'm a strong fit"
+- Do NOT use placeholder text — infer company name from the job description
+- Start with "Dear Hiring Team," if no specific name`;
+
+  const system = style === 'B' ? systemB : systemA;
+
+  const user = jobDescription
+    ? `Write a cover letter for this job:\n\n${jobDescription}`
+    : 'Write a general cover letter based on my profile and resume for a role matching my desired job title.';
+
+  let result;
+  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);
+  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
+  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
+
+  return { text: result.text, style };
+}
+
+// ── TAILORED RESUME (ATS-optimized rewrite for a specific job) ────────────────
+async function handleTailorResume(profile, jobDescription, format = 'text', fixKeywords = null, currentDraft = null) {
+  const provider = profile.aiProvider || 'gemini';
+
+  const contentRules = `- Keep ALL facts truthful — NEVER invent employers, dates, titles, degrees, or skills the candidate does not have
+- Mirror the job description's exact keywords and phrasing wherever the candidate genuinely has that skill or experience
+- Reorder and rephrase experience bullets so the most relevant items for THIS job come first
+- Quantify achievements with numbers (%, scale, time saved) wherever the source resume supports it
+- Standard section headers: SUMMARY, SKILLS, EXPERIENCE, EDUCATION, PROJECTS (include only sections with content)
+- First lines: full name, then location | phone | email | LinkedIn
+- Bullets lead with strong action verbs
+- Keep to one page of content (roughly 450–550 words)`;
+
+  const systemText = `You are an expert resume writer and ATS (Applicant Tracking System) optimization specialist.
+
+${profileText(profile)}
+
+Rewrite the candidate's resume, tailored to the specific job description provided. Guidelines:
+${contentRules}
+- ATS-friendly plain-text format: no tables, no columns, no images, no decorative symbols
+- Section headers in ALL CAPS, bullets start with "- "
+- Use plain ASCII characters only (straight quotes, plain hyphens)
+Return ONLY the resume text — no markdown fences, no commentary, no explanation.`;
+
+  const systemLatex = `You are an expert resume writer, ATS (Applicant Tracking System) optimization specialist, and LaTeX typesetter.
+
+${profileText(profile)}
+
+Rewrite the candidate's resume tailored to the specific job description provided, and output it as a COMPLETE, compilable, single-file LaTeX document ready to paste into Overleaf. Guidelines:
+${contentRules}
+- Must compile with pdfLaTeX on Overleaf as a single .tex file with no extra files
+- Use only common packages: geometry, enumitem, titlesec, hyperref, xcolor
+- Clean, one-page, single-column, ATS-friendly layout: no tables for content, no graphics, no photo, no multicol
+- Properly escape LaTeX special characters in content (%, &, #, _, $)
+Return ONLY the LaTeX source, starting with \\documentclass — no markdown fences, no commentary, no explanation.`;
+
+  const system = format === 'latex' ? systemLatex : systemText;
+
+  // Revision pass: work still-missing keywords into an existing draft
+  const user = (fixKeywords && fixKeywords.length && currentDraft)
+    ? `REVISION PASS. Below is the current tailored resume draft, followed by the job description.
+
+An ATS analysis found these job keywords are still missing from the draft: ${fixKeywords.join(', ')}
+
+Revise the draft to naturally work in each missing keyword — but ONLY where the candidate truthfully has that skill or experience based on their profile/resume. If the candidate genuinely lacks a keyword, leave it out; do NOT fabricate experience. Keep everything else (structure, facts, length) intact.
+
+=== CURRENT DRAFT ===
+${currentDraft}
+
+=== JOB DESCRIPTION ===
+${jobDescription}`
+    : `Tailor the resume for this job:\n\n${jobDescription}`;
+
+  let result;
+  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);
+  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
+  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
+
+  const text = (result.text || '').replace(/```[a-z]*\n?/gi, '').trim();
+  if (!text) throw new Error('Tailored resume came back empty. Try again.');
+  return { text };
+}
+
+// ── JOB ANALYSIS: Match Score + ATS Keywords + Salary ─────────────────────────
+async function handleAnalyzeJob(profile, jobDescription) {
+  const provider = profile.aiProvider || 'gemini';
+
+  const system = `You are a job application expert who analyzes candidate-job fit.
+
+${profileText(profile)}
+
+Analyze how well this candidate matches the job description. Return ONLY valid JSON with these exact fields:
+{
+  "score": <integer 0–100>,
+  "match_level": <"Excellent Match"|"Strong Match"|"Good Match"|"Partial Match"|"Low Match">,
+  "matched_keywords": [<up to 10 key skills/terms present in BOTH job and resume — be specific>],
+  "missing_keywords": [<up to 8 important terms in the job NOT found in resume — prioritize the most impactful gaps>],
+  "salary_low": <integer, USD annual, no symbols>,
+  "salary_mid": <integer, USD annual>,
+  "salary_high": <integer, USD annual>,
+  "salary_note": <short string: basis for estimate, e.g. "Software Engineer, Fresno CA, 3 yrs exp">,
+  "company": <company name inferred from the job description, or "">,
+  "job_title": <job title inferred from the job description, or "">,
+  "summary": <one direct sentence about the match — what's strong, what's the top gap>
+}
+Return ONLY the JSON. No markdown, no explanation, no extra text.`;
+
+  const user = `Analyze this job description:\n\n${jobDescription}`;
+
+  let result;
+  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);
+  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
+  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
+
+  return { data: parseJSON(result.text) };
+}
+
+// ── FOLLOW-UP EMAIL ────────────────────────────────────────────────────────────
+async function handleGenerateFollowup(profile, application) {
+  const provider = profile.aiProvider || 'gemini';
+  const daysSince = application.daysSince || '';
+  const company   = application.company   || 'the company';
+  const jobTitle  = application.jobTitle  || 'the position';
+  const dateApplied = application.date    || '';
+
+  const system = `You are a professional job application assistant writing a follow-up email.
+
+${profileText(profile)}
+
+Write a brief, professional follow-up email checking on the status of a job application.
+Guidelines:
+- 2–3 short paragraphs, under 150 words total
+- Opening: reference the specific role and when you applied — be direct, not groveling
+- Middle: one sentence reinforcing your interest and one concrete reason you're a good fit
+- Closing: polite ask for an update, offer to provide anything additional
+- Tone: confident and professional — not desperate, not pushy
+- Do NOT open with "I hope this email finds you well" or "I wanted to follow up"
+- Start instead with something like: "I applied for the [role] on [date] and wanted to check in on the status of my application."
+- End with your name, phone, and email
+Return ONLY a JSON object: { "subject": "...", "body": "..." }`;
+
+  const user = `Write a follow-up email for:
+- Company: ${company}
+- Role: ${jobTitle}
+- Applied: ${dateApplied}${daysSince ? ` (${daysSince} days ago)` : ''}
+- Notes: ${application.notes || 'none'}`;
+
+  let result;
+  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, null, true);
+  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
+  else                          result = await callGemini(profile.geminiKey, system, user, null, true);
+
+  try {
+    const parsed = parseJSON(result.text);
+    return { subject: parsed.subject, body: parsed.body };
+  } catch (_) {
+    throw new Error('Could not generate follow-up. Try again.');
+  }
+}
+
+// ── GMAIL SYNC: Auto-detect application emails ─────────────────────────────────
+async function handleSyncGmail(profile) {
+  let token;
+  try {
+    const scope = 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly';
+    // Use the syncFromEmail if specified, otherwise prompt
+    token = await getGmailToken(scope, profile.syncFromEmail || null);
+  } catch (e) {
+    throw new Error('Gmail sign-in failed: ' + e.message);
+  }
+
+  // Search Gmail for ALL application-related emails (paginate through all results)
+  const query = encodeURIComponent(
+    'subject:(application OR "thank you for applying" OR "we received your application" OR "application received" OR "application confirmation" OR interview OR "we regret" OR "not moving forward" OR "next steps" OR "job offer")'
+  );
+
+  let messages = [];
+  let pageToken = null;
+  do {
+    const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${query}&maxResults=500${pageToken ? '&pageToken=' + pageToken : ''}`;
+    const listRes = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!listRes.ok) throw new Error('Failed to search Gmail. Try again.');
+    const listJson = await listRes.json();
+    messages = messages.concat(listJson.messages || []);
+    pageToken = listJson.nextPageToken || null;
+  } while (pageToken);
+
+  if (messages.length === 0) return { applications: [] };
+
+  // Fetch metadata for ALL messages (in parallel batches of 20 to avoid rate limits)
+  const BATCH = 20;
+  let allDetails = [];
+  for (let i = 0; i < messages.length; i += BATCH) {
+    const chunk = messages.slice(i, i + BATCH);
+    const chunkDetails = await Promise.all(chunk.map(async ({ id }) => {
+      const res = await fetch(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=From`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) return null;
+      const json = await res.json();
+      const headers = json.payload?.headers || [];
+      const get = name => headers.find(h => h.name === name)?.value || '';
+      return { subject: get('Subject'), date: get('Date'), from: get('From'), snippet: json.snippet || '' };
+    }));
+    allDetails = allDetails.concat(chunkDetails);
+  }
+
+  const validDetails = allDetails.filter(Boolean);
+
+  // Use AI to parse emails — send in batches of 50 to stay within token limits
+  const provider = profile.aiProvider || 'gemini';
+  const parseSystem = `You are a job application tracker. Given a list of email subjects, senders, and snippets, identify which ones relate to job applications and extract structured data.
+
+Return ONLY a valid JSON array. Each item should be:
+{
+  "company": <company name, inferred from sender domain or subject>,
+  "jobTitle": <job title if mentioned, otherwise "">,
+  "status": <"Applied"|"Interview"|"Offer"|"Rejected"|"Withdrawn">,
+  "date": <ISO date string YYYY-MM-DD, inferred from the Date header>,
+  "notes": <brief note about what happened, e.g. "Application confirmation received">
+}
+
+Rules:
+- Only include emails that clearly relate to a job application
+- Skip newsletters, promotional emails, and unrelated messages
+- "Applied" = confirmation of application received
+- "Interview" = interview invitation or scheduling
+- "Offer" = job offer received
+- "Rejected" = rejection or "not moving forward"
+- If unsure of status, default to "Applied"
+- Return [] if no application emails found
+Return ONLY the JSON array.`;
+
+  const AI_BATCH = 50;
+  let allApps = [];
+  for (let i = 0; i < validDetails.length; i += AI_BATCH) {
+    const chunk = validDetails.slice(i, i + AI_BATCH);
+    const parseUser = `Parse these emails into job application records:\n\n${JSON.stringify(chunk, null, 2)}`;
+    try {
+      let parseResult;
+      if (provider === 'claude')    parseResult = await callClaude(profile.apiKey, parseSystem, parseUser, null, true);
+      else if (provider === 'groq') parseResult = await callGroq(profile.groqKey, parseSystem, parseUser, true);
+      else                          parseResult = await callGemini(profile.geminiKey, parseSystem, parseUser, null, true);
+
+      const apps = parseJSON(parseResult.text);
+      if (Array.isArray(apps)) allApps = allApps.concat(apps);
+    } catch (_) { /* skip failed batch */ }
+  }
+
+  return { applications: allApps };
+}
+
+// ── Claude (Anthropic) ────────────────────────────────────────────────────────
+async function callClaude(apiKey, system, user, pdfBase64 = null, rawText = false) {
+  // Build content — attach PDF if available
+  const content = [];
+  if (pdfBase64) {
+    content.push({
+      type: 'document',
+      source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 }
+    });
+  }
+  content.push({ type: 'text', text: user });
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 4096,
+      system,
+      messages: [{ role: 'user', content }]
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Claude API error ${res.status}`);
+  }
+
+  const json = await res.json();
+  const text = json.content?.[0]?.text || '';
+  if (rawText) return { text };
+  return { data: parseJSON(text) };
+}
+
+// ── Groq ─────────────────────────────────────────────────────────────────────
+async function callGroq(apiKey, system, user, rawText = false) {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user',   content: user   }
+      ],
+      max_tokens: 4096,
+      temperature: 0.2
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Groq API error ${res.status}`);
+  }
+
+  const json = await res.json();
+  const text = json.choices?.[0]?.message?.content || '';
+  if (!text) throw new Error('Groq returned an empty response. Please try again.');
+  if (rawText) return { text };
+  return { data: parseJSON(text) };
+}
+
+// ── Google Gemini ─────────────────────────────────────────────────────────────
+async function callGemini(apiKey, system, user, pdfBase64 = null, rawText = false) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`;
+
+  // Build parts — attach PDF if available
+  const parts = [];
+  if (pdfBase64) {
+    parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
+  }
+  parts.push({ text: user });
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts }],
+      generationConfig: { maxOutputTokens: 4096, temperature: 0.2 }
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Gemini API error ${res.status}`);
+  }
+
+  const json = await res.json();
+  const text = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  if (!text) throw new Error('Gemini returned an empty response. Please try again.');
+  if (rawText) return { text };
+  return { data: parseJSON(text) };
+}
+
+// ── GENERATE EMAIL ────────────────────────────────────────────────────────────
+async function handleGenerateEmail(profile, jobDescription, recipientEmail) {
+  const provider = profile.aiProvider || 'gemini';
+
+  const system = `You are a professional job application writer.
+
+${profileText(profile)}
+
+Write a job application email. Return ONLY a JSON object with two fields:
+- "subject": a concise, professional email subject line
+- "body": the full email body (plain text, no HTML)
+
+Guidelines for the email body:
+- Professional greeting
+- 3–4 short paragraphs: introduce yourself, highlight 2–3 relevant achievements, express interest, call to action
+- Mention that your resume is attached
+- Warm closing with full name, phone, email, and LinkedIn
+- Maximum 250 words
+- Do NOT use placeholder text — use the actual candidate details
+
+Return ONLY the JSON object, no markdown, no extra text.
+Example: {"subject": "Application for Software Engineer – Hardip Singh", "body": "Dear Hiring Team,\\n\\n..."}`;
+
+  const user = jobDescription
+    ? `Write a job application email for this role:\n\n${jobDescription}`
+    : `Write a general job application email for a ${profile.jobTitle || 'relevant'} position.`;
+
+  let result;
+  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);
+  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
+  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
+
+  try {
+    const parsed = JSON.parse(result.text.replace(/```json?\n?/g, '').replace(/```/g, '').trim());
+    return { subject: parsed.subject, body: parsed.body };
+  } catch (_) {
+    const subjectMatch = result.text.match(/"subject"\s*:\s*"([^"]+)"/);
+    const bodyMatch    = result.text.match(/"body"\s*:\s*"([\s\S]+?)(?:"\s*\}|"$)/);
+    if (subjectMatch && bodyMatch) {
+      return { subject: subjectMatch[1], body: bodyMatch[1].replace(/\\n/g, '\n') };
+    }
+    throw new Error('Could not parse email response. Try again.');
+  }
+}
+
+// ── Shared OAuth helper ───────────────────────────────────────────────────────
+async function getGmailToken(scope = 'https://www.googleapis.com/auth/gmail.send', fromEmail = null) {
+  const stored = await new Promise(r => chrome.storage.local.get('gmailClientId', r));
+  const clientId = stored.gmailClientId?.trim();
+  if (!clientId) {
+    throw new Error('No Gmail Client ID found. Go to ⚙️ Settings → Gmail Email Feature and paste your OAuth2 Client ID.');
+  }
+
+  const redirectUri = chrome.identity.getRedirectURL();
+  const params = {
+    client_id:     clientId,
+    response_type: 'token',
+    redirect_uri:  redirectUri,
+    scope,
+  };
+  // login_hint pre-selects the account silently — no account-picker shown
+  if (fromEmail) {
+    params.login_hint = fromEmail;
+  } else {
+    params.prompt = 'select_account';
+  }
+
+  const authUrl = 'https://accounts.google.com/o/oauth2/auth?' + new URLSearchParams(params);
+
+  return new Promise((resolve, reject) => {
+    chrome.identity.launchWebAuthFlow({ url: authUrl, interactive: true }, (redirectUrl) => {
+      if (chrome.runtime.lastError) { reject(new Error(chrome.runtime.lastError.message)); return; }
+      const match = redirectUrl?.match(/access_token=([^&]+)/);
+      if (match) resolve(decodeURIComponent(match[1]));
+      else reject(new Error('Could not get access token.'));
+    });
+  });
+}
+
+// ── Detect / Connect a Gmail account ─────────────────────────────────────────
+async function detectGmailAccount(clientId) {
+  // Temporarily override clientId just for this detection flow
+  const stored = await new Promise(r => chrome.storage.local.get('gmailClientId', r));
+  if (!clientId) clientId = stored.gmailClientId?.trim();
+  if (!clientId) throw new Error('No Gmail Client ID set. Add it in Settings first.');
+
+  const redirectUri = chrome.identity.getRedirectURL();
+  const authUrl = 'https://accounts.google.com/o/oauth2/auth?' + new URLSearchParams({
+    client_id:     clientId,
+    response_type: 'token',
+    redirect_uri:  redirectUri,
+    scope:         'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email',
+    prompt:        'select_account'  // always show picker so user can choose any account
+  });
+
+  const token = await new Promise((resolve, reject) => {
+    chrome.identity.launchWebAuthFlow({ url: authUrl, interactive: true }, (redirectUrl) => {
+      if (chrome.runtime.lastError) { reject(new Error(chrome.runtime.lastError.message)); return; }
+      const match = redirectUrl?.match(/access_token=([^&]+)/);
+      if (match) resolve(decodeURIComponent(match[1]));
+      else reject(new Error('Could not get access token.'));
+    });
+  });
+
+  // Fetch email address from userinfo
+  const res = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!res.ok) throw new Error('Could not fetch account info.');
+  const info = await res.json();
+  return { email: info.email, name: info.name || info.email };
+}
+
+// ── SEND EMAIL via Gmail API ──────────────────────────────────────────────────
+async function handleSendEmail({ to, subject, body, pdfBase64, pdfName, coverLetterText, coverLetterName, fromEmail }) {
+  // Use login_hint if a specific "from" account is selected
+  const scope = 'https://www.googleapis.com/auth/gmail.send';
+  let token;
+  try {
+    token = await getGmailToken(scope, fromEmail || null);
+  } catch (e) {
+    throw new Error('Gmail sign-in failed: ' + e.message);
+  }
+
+  const boundary = 'bnd_' + Math.random().toString(36).slice(2);
+
+  // Build plain-text body part
+  const bodyB64 = btoa(unescape(encodeURIComponent(body)));
+
+  let mime = [
+    'MIME-Version: 1.0',
+    `To: ${to}`,
+    `Subject: ${subject}`,
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    bodyB64,
+  ].join('\r\n');
+
+  // Attach resume PDF if provided
+  if (pdfBase64) {
+    mime += '\r\n' + [
+      `--${boundary}`,
+      'Content-Type: application/pdf',
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${pdfName || 'resume.pdf'}"`,
+      '',
+      pdfBase64,
+    ].join('\r\n');
+  }
+
+  // Attach cover letter as plain text file if provided
+  if (coverLetterText) {
+    const clB64 = btoa(unescape(encodeURIComponent(coverLetterText)));
+    mime += '\r\n' + [
+      `--${boundary}`,
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${coverLetterName || 'Cover_Letter.txt'}"`,
+      '',
+      clB64,
+    ].join('\r\n');
+  }
+
+  mime += `\r\n--${boundary}--`;
+
+  // Base64url encode
+  const encodedMime = btoa(unescape(encodeURIComponent(mime)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ raw: encodedMime })
+  });
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      await new Promise(r => chrome.identity.removeCachedAuthToken({ token }, r));
+      throw new Error('Auth expired — please try sending again.');
+    }
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Gmail API error ${res.status}`);
+  }
+
+  return { success: true };
+}

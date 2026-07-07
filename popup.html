@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Job Filler</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 300px;
+      background: #fff;
+      color: #1a1a1a;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .header .icon { font-size: 24px; }
+
+    .header h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .header p {
+      font-size: 11px;
+      color: rgba(255,255,255,0.75);
+    }
+
+    .body { padding: 16px; }
+
+    #fillBtn {
+      width: 100%;
+      padding: 13px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    #fillBtn:hover { opacity: 0.9; }
+    #fillBtn:active { transform: scale(0.97); }
+    #fillBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      display: none;
+    }
+
+    #status.info    { background: #eff6ff; color: #1d4ed8; display: block; }
+    #status.success { background: #f0fdf4; color: #15803d; display: block; }
+    #status.error   { background: #fef2f2; color: #b91c1c; display: block; }
+    #status.loading { background: #f5f3ff; color: #6d28d9; display: block; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #f0f0f0;
+      margin: 14px 0;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-sm {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #e5e5e5;
+      background: #fafafa;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      color: #444;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+
+    .btn-sm:hover { background: #f0f0f0; }
+
+    .progress-bar {
+      height: 4px;
+      background: #e0e7ff;
+      border-radius: 2px;
+      margin-top: 10px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .progress-bar.active { display: block; }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+
+    .count-badge {
+      font-size: 11px;
+      color: #666;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .cover-section {
+      margin-top: 12px;
+      display: none;
+    }
+
+    .cover-section.open { display: block; }
+
+    .cover-section textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      font-size: 11px;
+      font-family: inherit;
+      resize: none;
+      color: #333;
+      background: #fafafa;
+      box-sizing: border-box;
+    }
+
+    .cover-section textarea:focus {
+      outline: none;
+      border-color: #6366f1;
+      background: #fff;
+    }
+
+    .cover-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    #coverLetterResult {
+      margin-top: 10px;
+      display: none;
+    }
+
+    #coverLetterText {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #d1fae5;
+      border-radius: 8px;
+      font-size: 11px;
+      font-family: inherit;
+      resize: vertical;
+      color: #1a1a1a;
+      background: #f0fdf4;
+      box-sizing: border-box;
+      min-height: 120px;
+    }
+
+    .cover-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    #genCoverBtn {
+      width: 100%;
+      padding: 9px;
+      background: #f5f3ff;
+      color: #6d28d9;
+      border: 1px solid #ddd6fe;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s;
+    }
+
+    #genCoverBtn:hover { background: #ede9fe; }
+    #genCoverBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Email section ── */
+    .email-section { margin-top: 12px; display: none; }
+    .email-section.open { display: block; }
+
+    .email-section textarea, .email-section input[type="email"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      font-size: 11px;
+      font-family: inherit;
+      color: #333;
+      background: #fafafa;
+      box-sizing: border-box;
+      resize: none;
+    }
+
+    .email-section input[type="email"]:focus,
+    .email-section textarea:focus { outline: none; border-color: #6366f1; background: #fff; }
+
+    #emailPreviewBox {
+      margin-top: 10px;
+      display: none;
+      background: #f8faff;
+      border: 1px solid #c7d2fe;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    #emailSubjectPreview {
+      font-size: 11px;
+      font-weight: 700;
+      color: #3730a3;
+      margin-bottom: 6px;
+    }
+
+    #emailBodyPreview {
+      font-size: 11px;
+      color: #333;
+      white-space: pre-wrap;
+      max-height: 150px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    #sendEmailBtn {
+      width: 100%;
+      padding: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: opacity 0.2s;
+    }
+
+    #sendEmailBtn:hover { opacity: 0.9; }
+    #sendEmailBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #genEmailBtn {
+      width: 100%;
+      padding: 9px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s;
+    }
+
+    #genEmailBtn:hover { background: #dbeafe; }
+    #genEmailBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Tailor Resume ── */
+    .tailor-section { margin-top: 12px; display: none; }
+    .tailor-section.open { display: block; }
+
+    #tailorResumeBtn {
+      width: 100%;
+      padding: 9px;
+      background: #fffbeb;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s;
+    }
+
+    #tailorResumeBtn:hover { background: #fef3c7; }
+    #tailorResumeBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #tailorPanel {
+      display: none;
+      margin-top: 8px;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      background: #fffbeb;
+      padding: 8px 10px;
+    }
+
+    #tailorPreview {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #fcd34d;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      background: #fff;
+      color: #1a1a1a;
+      box-sizing: border-box;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    #tailorPreview:focus { outline: none; border-color: #f59e0b; }
+
+    .email-send-actions { display: flex; gap: 6px; margin-top: 6px; }
+
+    /* ── Analyze / Job Fit ── */
+    .analyze-section { margin-top: 12px; display: none; }
+    .analyze-section.open { display: block; }
+
+    .score-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+
+    .score-circle {
+      width: 54px; height: 54px; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      flex-shrink: 0; background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    }
+    .score-circle .num { font-size: 17px; font-weight: 800; color: #fff; line-height: 1; }
+    .score-circle .lbl { font-size: 7px; color: rgba(255,255,255,0.8); letter-spacing: 0.5px; }
+
+    .score-info .level { font-size: 12px; font-weight: 700; color: #1a1a1a; }
+    .score-info .summary { font-size: 10px; color: #666; line-height: 1.4; margin-top: 3px; }
+
+    .salary-box {
+      background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;
+      padding: 7px 10px; margin-bottom: 10px;
+    }
+    .salary-box .title { font-size: 10px; font-weight: 600; color: #15803d; margin-bottom: 2px; }
+    .salary-box .range { font-size: 12px; font-weight: 700; color: #065f46; }
+    .salary-box .note  { font-size: 10px; color: #888; margin-top: 1px; }
+
+    .kw-group { margin-bottom: 8px; }
+    .kw-group .kw-label { font-size: 10px; font-weight: 600; color: #555; margin-bottom: 4px; }
+    .kw-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+    .chip { padding: 2px 7px; border-radius: 20px; font-size: 10px; font-weight: 500; }
+    .chip-green { background: #dcfce7; color: #166534; }
+    .chip-red   { background: #fee2e2; color: #991b1b; }
+
+    /* ── A/B style picker ── */
+    .ab-row { display: flex; gap: 5px; margin-bottom: 6px; }
+    .ab-btn {
+      flex: 1; padding: 5px 4px; font-size: 10px; font-weight: 600;
+      border: 1px solid #e5e5e5; background: #fafafa; border-radius: 6px;
+      cursor: pointer; color: #555; transition: all 0.15s;
+    }
+    .ab-btn.active { background: #ede9fe; border-color: #a78bfa; color: #6d28d9; }
+    .ab-btn:hover { background: #f0f0f0; }
+
+    /* ── Easy Apply ── */
+    #easyApplyBtn {
+      flex: 1; padding: 8px; border: none; border-radius: 8px; font-size: 12px;
+      font-weight: 600; cursor: pointer; color: #fff;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      transition: opacity 0.2s; display: none;
+    }
+    #easyApplyBtn:hover { opacity: 0.9; }
+
+    /* Easy Apply confirm bar */
+    #easyApplyConfirm {
+      display: none; margin-top: 10px; background: #fff7ed;
+      border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px;
+    }
+    #easyApplyConfirm p { font-size: 11px; color: #7c2d12; font-weight: 500; margin-bottom: 8px; }
+    .ea-confirm-btns { display: flex; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="icon">🤖</div>
+    <div style="flex:1">
+      <h1>AI Job Filler</h1>
+      <p>Powered by AI</p>
+    </div>
+    <div id="providerPill" title="Click to switch AI provider" style="
+      display:flex;align-items:center;gap:5px;
+      background:rgba(255,255,255,0.15);
+      border:1px solid rgba(255,255,255,0.3);
+      border-radius:20px;padding:4px 10px;
+      cursor:pointer;font-size:11px;font-weight:600;color:#fff;
+      white-space:nowrap;transition:background 0.15s;flex-shrink:0
+    ">
+      <span id="providerIcon">🟦</span>
+      <span id="providerLabel">Gemini</span>
+    </div>
+  </div>
+
+  <div class="body">
+    <button id="fillBtn">✨ Fill This Application</button>
+
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div id="countBadge" class="count-badge"></div>
+
+    <div id="status"></div>
+
+    <hr class="divider" />
+
+    <div class="actions">
+      <button class="btn-sm" id="settingsBtn">⚙️ Settings</button>
+      <button class="btn-sm" id="clearBtn">🗑️ Clear Fields</button>
+      <button class="btn-sm" id="trackerBtn">📊 Tracker</button>
+    </div>
+    <div class="actions" style="margin-top:8px">
+      <button class="btn-sm" id="coverToggleBtn">📝 Cover Letter</button>
+      <button class="btn-sm" id="emailToggleBtn">📧 Email</button>
+      <button class="btn-sm" id="analyzeToggleBtn">🎯 Job Fit</button>
+    </div>
+    <div class="actions" style="margin-top:8px">
+      <button class="btn-sm" id="tailorToggleBtn">✨ Tailor Resume</button>
+      <button id="easyApplyBtn">⚡ Easy Apply</button>
+    </div>
+
+    <!-- Quick log bar — shown after a successful fill -->
+    <div id="logBar" style="display:none;margin-top:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 12px;align-items:center;justify-content:space-between;gap:8px;">
+      <span style="font-size:12px;color:#15803d;font-weight:500;">✅ Log this application?</span>
+      <button id="logNowBtn" style="padding:4px 12px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Log It</button>
+    </div>
+
+    <!-- Easy Apply Confirm bar -->
+    <div id="easyApplyConfirm">
+      <p>✅ All fields filled — review the application, then confirm to submit.</p>
+      <div class="ea-confirm-btns">
+        <button class="btn-sm" id="eaCancelBtn">✖ Cancel</button>
+        <button class="btn-sm" id="eaSubmitBtn" style="background:#0ea5e9;color:#fff;border:none;">🚀 Confirm & Submit</button>
+      </div>
+    </div>
+
+    <!-- Job Fit Analysis Section -->
+    <div class="analyze-section" id="analyzeSection">
+      <hr class="divider" style="margin:12px 0" />
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <div class="cover-label" style="margin-bottom:0">Job Title &amp; Description</div>
+        <button id="grabJobBtnAnalyze" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+      </div>
+      <textarea id="analyzeJobInput" rows="3" style="width:100%;padding:8px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size:11px;font-family:inherit;background:#fafafa;box-sizing:border-box;resize:none;" placeholder="Paste a job description or click 'Grab from Page'..."></textarea>
+      <button id="runAnalyzeBtn" style="width:100%;padding:9px;margin-top:6px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🎯 Analyze Fit</button>
+
+      <div id="analyzeResult" style="display:none;margin-top:10px;">
+        <!-- Score + Summary row -->
+        <div class="score-row">
+          <div class="score-circle">
+            <div class="num" id="analyzeScore">—</div>
+            <div class="lbl">MATCH</div>
+          </div>
+          <div class="score-info">
+            <div class="level" id="analyzeLevel">Analyzing...</div>
+            <div class="summary" id="analyzeSummary"></div>
+          </div>
+        </div>
+        <!-- Salary -->
+        <div class="salary-box" id="analyzeSalaryBox" style="display:none">
+          <div class="title">💰 AI Salary Estimate</div>
+          <div class="range" id="analyzeSalaryRange"></div>
+          <div class="note" id="analyzeSalaryNote"></div>
+        </div>
+        <!-- Keywords -->
+        <div class="kw-group" id="analyzeMatchedGroup" style="display:none">
+          <div class="kw-label">✅ You have these keywords</div>
+          <div class="kw-chips" id="analyzeMatchedChips"></div>
+        </div>
+        <div class="kw-group" id="analyzeMissingGroup" style="display:none">
+          <div class="kw-label">⚠️ Missing — add these to your resume</div>
+          <div class="kw-chips" id="analyzeMissingChips"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Email Application Section -->
+    <div class="email-section" id="emailSection">
+      <hr class="divider" style="margin: 12px 0" />
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+        <div style="flex:1">
+          <div class="cover-label" style="margin-bottom:3px">From</div>
+          <select id="fromEmailSelect" style="width:100%;padding:7px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size:11px;background:#fafafa;">
+            <option value="">Default (will prompt sign-in)</option>
+          </select>
+        </div>
+      </div>
+      <div class="cover-label">Recipient Email *</div>
+      <input type="email" id="recipientEmail" placeholder="hiring@company.com" style="margin-bottom:8px" />
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <div class="cover-label" style="margin-bottom:0">Job Title & Description</div>
+        <button id="grabJobBtnEmail" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+      </div>
+      <textarea id="emailJobDesc" rows="4" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
+
+      <button id="genEmailBtn">✉️ Write Email</button>
+
+      <div id="emailPreviewBox">
+        <div id="emailSubjectPreview"></div>
+        <div id="emailBodyPreview"></div>
+        <div class="email-send-actions">
+          <button class="btn-sm" id="editEmailBtn">✏️ Edit</button>
+          <button class="btn-sm" id="copyEmailBtn">📋 Copy</button>
+        </div>
+
+        <!-- Attachment options -->
+        <div style="margin:10px 0 8px;display:flex;flex-direction:column;gap:7px;">
+          <div style="font-size:11px;font-weight:600;color:#555;margin-bottom:2px;">Attachments</div>
+
+          <!-- Resume -->
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;background:#fafafa;border:1px solid #e5e5e5;border-radius:7px;padding:7px 10px;">
+            <input type="checkbox" id="popupAttachResume" checked />
+            <span>📎 Resume (PDF)</span>
+            <span id="popupResumeLabel" style="margin-left:auto;font-size:10px;color:#888;font-style:italic;"></span>
+          </label>
+
+          <!-- Cover Letter -->
+          <div style="border:1px solid #e5e5e5;border-radius:7px;overflow:hidden;">
+            <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;background:#fafafa;padding:7px 10px;">
+              <input type="checkbox" id="popupAttachCL" />
+              <span>✍️ Cover Letter</span>
+            </label>
+            <div id="popupCLPanel" style="display:none;padding:8px 10px;border-top:1px solid #f0f0f0;">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+                <select id="popupCLStyle" style="flex:1;padding:4px 8px;border:1px solid #ddd;border-radius:6px;font-size:11px;background:#fff;">
+                  <option value="A">Style A — Achievement-focused</option>
+                  <option value="B">Style B — Story/narrative</option>
+                </select>
+                <button id="popupCLGenBtn" style="padding:4px 10px;font-size:11px;font-weight:600;background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe;border-radius:6px;cursor:pointer;white-space:nowrap;">↺ Generate</button>
+                <span id="popupCLStatus" style="font-size:10px;color:#888;"></span>
+              </div>
+              <textarea id="popupCLPreview" rows="6"
+                placeholder="Click Generate to preview your cover letter..."
+                style="width:100%;padding:7px 10px;border:1px solid #ddd;border-radius:6px;font-size:11px;font-family:inherit;background:#fafafa;box-sizing:border-box;resize:vertical;line-height:1.5;"></textarea>
+            </div>
+          </div>
+
+          <!-- Tailored resume override -->
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:7px 10px;">
+            <input type="checkbox" id="useTailoredResume" />
+            <span>✨ Use tailored resume instead</span>
+            <span id="tailoredHint" style="margin-left:auto;font-size:10px;color:#888;font-style:italic;"></span>
+          </label>
+        </div>
+
+        <button id="sendEmailBtn">🚀 Send Email</button>
+        <div id="emailStatus" style="font-size:11px;margin-top:6px;text-align:center"></div>
+      </div>
+    </div>
+
+    <!-- Tailor Resume Section -->
+    <div class="tailor-section" id="tailorSection">
+      <hr class="divider" style="margin:12px 0" />
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <div class="cover-label" style="margin-bottom:0">Job Title &amp; Description</div>
+        <button id="grabJobBtnTailor" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+      </div>
+      <textarea id="tailorJobDesc" rows="4" style="width:100%;padding:8px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size:11px;font-family:inherit;background:#fafafa;box-sizing:border-box;resize:none;" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
+
+      <!-- Output format picker -->
+      <div class="ab-row" style="margin-top:6px">
+        <button class="ab-btn active" id="tailorFmtTextBtn" title="ATS-safe text that exports as a professionally formatted PDF — no Overleaf needed. Upload to the page, attach to emails, or download.">📄 Plain (ATS)</button>
+        <button class="ab-btn" id="tailorFmtLatexBtn" title="Optional: complete LaTeX source to paste into Overleaf and compile yourself.">🍃 LaTeX (Overleaf)</button>
+      </div>
+
+      <!-- Include cover letter option -->
+      <label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:6px;cursor:pointer;color:#444;">
+        <input type="checkbox" id="tailorIncludeCL" checked />
+        <span>Also write cover letter</span>
+        <select id="tailorCLStyle" style="margin-left:auto;padding:3px 6px;border:1px solid #ddd;border-radius:6px;font-size:10px;background:#fff;">
+          <option value="A">Style A — Achievement</option>
+          <option value="B">Style B — Story</option>
+        </select>
+      </label>
+
+      <button id="tailorResumeBtn">✨ Tailor Resume + Cover Letter</button>
+
+      <div id="tailorPanel">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:11px;font-weight:600;color:#92400e;" id="tailorPanelTitle">Tailored Resume (editable)</span>
+          <span id="tailorStatus" style="font-size:10px;color:#888;"></span>
+        </div>
+
+        <!-- Before/after ATS score -->
+        <div id="tailorScoreRow" style="display:none;align-items:center;gap:8px;margin-bottom:6px;background:#fff;border:1px solid #fcd34d;border-radius:6px;padding:6px 8px;">
+          <span style="font-size:10px;font-weight:600;color:#92400e;">🎯 ATS Match</span>
+          <span style="font-size:13px;font-weight:800;color:#1a1a1a;"><span id="scoreBefore">—</span> <span style="color:#999;font-weight:400;">→</span> <span id="scoreAfter">—</span></span>
+          <span id="scoreDelta" style="font-size:10px;font-weight:700;margin-left:auto;"></span>
+        </div>
+
+        <!-- Still-missing keywords + fix loop -->
+        <div id="tailorGapsBox" style="display:none;margin-bottom:6px;background:#fff;border:1px solid #fcd34d;border-radius:6px;padding:6px 8px;">
+          <div style="font-size:10px;font-weight:600;color:#92400e;margin-bottom:4px;">⚠️ Keywords still missing</div>
+          <div id="tailorGapChips" style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:5px;"></div>
+          <button class="btn-sm" id="fixGapsBtn" style="width:100%;">🔧 Work these into my resume</button>
+        </div>
+
+        <textarea id="tailorPreview" rows="10" placeholder="Your ATS-tailored resume will appear here..."></textarea>
+        <div class="cover-actions" style="margin-top:6px">
+          <button class="btn-sm" id="tailorCopyBtn">📋 Copy</button>
+          <button class="btn-sm" id="tailorTxtBtn">⬇️ .txt</button>
+          <button class="btn-sm" id="tailorPdfBtn">⬇️ .pdf</button>
+          <button class="btn-sm" id="tailorTexBtn" style="display:none">⬇️ .tex</button>
+        </div>
+        <div class="cover-actions" style="margin-top:5px">
+          <button class="btn-sm" id="tailorUploadBtn">⬆️ Upload to Page (.pdf)</button>
+          <button class="btn-sm" id="tailorOverleafBtn" style="display:none">🍃 Copy &amp; Open Overleaf</button>
+        </div>
+      </div>
+
+      <!-- Cover letter panel (generated together with the resume) -->
+      <div id="tailorCLPanel" style="display:none;margin-top:8px;border:1px solid #ddd6fe;border-radius:8px;background:#f5f3ff;padding:8px 10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:11px;font-weight:600;color:#6d28d9;">Cover Letter (editable)</span>
+          <span id="tailorCLStatus" style="font-size:10px;color:#888;"></span>
+        </div>
+        <textarea id="tailorCLPreview" rows="8" placeholder="Your cover letter will appear here..." style="width:100%;padding:7px 10px;border:1px solid #c4b5fd;border-radius:6px;font-size:10.5px;font-family:inherit;background:#fff;box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
+        <div class="cover-actions" style="margin-top:6px">
+          <button class="btn-sm" id="tailorCLCopyBtn">📋 Copy</button>
+          <button class="btn-sm" id="tailorCLPdfBtn">⬇️ .pdf</button>
+          <button class="btn-sm" id="tailorCLUploadBtn">⬆️ Upload to Page</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cover Letter Section -->
+    <div class="cover-section" id="coverSection">
+      <hr class="divider" style="margin: 12px 0" />
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <div class="cover-label" style="margin-bottom:0">Job Title & Description</div>
+        <button id="grabJobBtn" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+      </div>
+      <textarea id="jobDescInput" rows="4" placeholder="Paste job description here, or click 'Grab from Page' to extract it automatically..."></textarea>
+      <!-- A/B Style Picker -->
+      <div class="ab-row" style="margin-top:6px">
+        <button class="ab-btn active" id="styleABtn" title="Lead with achievements, numbers, and technical skills">📊 A: Achievement</button>
+        <button class="ab-btn" id="styleBBtn" title="Lead with story, connection, and personality">💬 B: Story</button>
+      </div>
+      <button id="genCoverBtn">✍️ Generate Cover Letter</button>
+
+      <div id="coverLetterResult">
+        <textarea id="coverLetterText" rows="8" readonly></textarea>
+        <div class="cover-actions">
+          <button class="btn-sm" id="copyCoverBtn">📋 Copy</button>
+          <button class="btn-sm" id="fillCoverBtn">⚡ Fill Text</button>
+        </div>
+        <div class="cover-actions" style="margin-top:5px">
+          <button class="btn-sm" id="uploadCoverTxt">⬆️ .txt</button>
+          <button class="btn-sm" id="uploadCoverDoc">⬆️ .doc</button>
+          <button class="btn-sm" id="uploadCoverPdf">⬆️ .pdf</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+const FIELDS = [
+  'apiKey', 'geminiKey', 'groqKey', 'aiProvider', 'gmailClientId',
+
+  // Basic profile
+  'fullName','email','phone','linkedin',
+  'streetAddress','city','state','zipCode','country','location','county',
+  'jobTitle','yearsExp','salary','workAuth','portfolio','resume','instructions',
+
+  // Legal name & ID
+  'legalFirstName','middleName','legalLastName','suffix',
+  'dateOfBirth','ssn',
+  'secondaryPhone','secondaryPhoneType',
+  'driversLicenseNumber','driversLicenseExpiry',
+  'referralSource','referralName',
+  'availableStartDate',
+
+  // Education
+  'institutionType','institutionName','institutionCity','institutionState',
+  'degree','graduationYear','major','minor','gpa','graduated',
+
+  // Work preferences & eligibility
+  'isOver18','hasTransportation','hasDriversLicense',
+  'willingOvertime','willingWeekends','willingRelocate','willingTravel',
+  'canLift','willingBackgroundCheck','willingDrugTest',
+  'schedulePreference','felonyRecord','felonyDetails',
+  'smsConsent','languages',
+
+  // Voluntary / EEO / WOTC
+  'gender','ethnicity','race','veteranStatus','disabilityStatus',
+  'snapBenefits','tanfBenefits','ssiBenefits','unemployed27weeks','vocationalRehab'
+];
+
+// ── Load saved values ────────────────────────────────────────────────────────
+chrome.storage.local.get([...FIELDS, 'pdfBase64', 'pdfName'], (data) => {
+  FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && data[id]) el.value = data[id];
+  });
+
+  const provider = data.aiProvider || 'gemini';
+  setProvider(provider);
+
+  // Restore stored PDF indicator
+  if (data.pdfBase64 && data.pdfName) {
+    showPdfStored(data.pdfName);
+  }
+});
+
+// ── Provider tab switching ────────────────────────────────────────────────────
+function setProvider(provider) {
+  ['groq','gemini','claude'].forEach(p => {
+    const tab = document.getElementById('tab' + p.charAt(0).toUpperCase() + p.slice(1));
+    const sec = document.getElementById(p + 'Section');
+    if (tab) tab.classList.toggle('active', provider === p);
+    if (sec) sec.style.display = provider === p ? 'block' : 'none';
+  });
+}
+
+document.getElementById('tabGroq').addEventListener('click',   () => setProvider('groq'));
+document.getElementById('tabGemini').addEventListener('click', () => setProvider('gemini'));
+document.getElementById('tabClaude').addEventListener('click', () => setProvider('claude'));
+
+// ── Toggle key visibility ─────────────────────────────────────────────────────
+function toggleVisibility(inputId, btnId) {
+  const inp = document.getElementById(inputId);
+  const btn = document.getElementById(btnId);
+  if (!inp || !btn) return;
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = 'Hide'; }
+  else { inp.type = 'password'; btn.textContent = 'Show'; }
+}
+
+document.getElementById('toggleKey')?.addEventListener('click',       () => toggleVisibility('apiKey',    'toggleKey'));
+document.getElementById('toggleGeminiKey')?.addEventListener('click', () => toggleVisibility('geminiKey', 'toggleGeminiKey'));
+document.getElementById('toggleGroqKey')?.addEventListener('click',   () => toggleVisibility('groqKey',   'toggleGroqKey'));
+
+// ── PDF Upload ────────────────────────────────────────────────────────────────
+const pdfUploadArea = document.getElementById('pdfUploadArea');
+const pdfFileInput  = document.getElementById('pdfFile');
+
+function showPdfStored(name) {
+  document.getElementById('pdfUploadArea').style.display = 'none';
+  document.getElementById('pdfStored').style.display = 'flex';
+  document.getElementById('pdfStoredName').textContent = name;
+}
+
+function showPdfUpload() {
+  document.getElementById('pdfUploadArea').style.display = 'block';
+  document.getElementById('pdfStored').style.display = 'none';
+  pdfFileInput.value = '';
+}
+
+// Click to open file picker
+pdfUploadArea.addEventListener('click', () => pdfFileInput.click());
+
+// Drag-and-drop
+pdfUploadArea.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  pdfUploadArea.classList.add('drag-over');
+});
+pdfUploadArea.addEventListener('dragleave', () => pdfUploadArea.classList.remove('drag-over'));
+pdfUploadArea.addEventListener('drop', (e) => {
+  e.preventDefault();
+  pdfUploadArea.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file?.type === 'application/pdf') processPdf(file);
+});
+
+// File selected
+pdfFileInput.addEventListener('change', () => {
+  const file = pdfFileInput.files[0];
+  if (file) processPdf(file);
+});
+
+function processPdf(file) {
+  if (file.size > 5 * 1024 * 1024) {
+    alert('PDF is too large (max 5MB). Please compress it or use a smaller file.');
+    return;
+  }
+
+  const label = document.getElementById('pdfLabel');
+  label.textContent = 'Reading PDF...';
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    // Store raw base64 (strip data URL prefix)
+    const base64 = e.target.result.split(',')[1];
+    chrome.storage.local.set({ pdfBase64: base64, pdfName: file.name }, () => {
+      showPdfStored(file.name);
+      label.textContent = 'Click to upload your resume PDF';
+    });
+  };
+  reader.readAsDataURL(file);
+}
+
+// Remove stored PDF
+document.getElementById('clearPdf').addEventListener('click', () => {
+  chrome.storage.local.remove(['pdfBase64', 'pdfName'], () => {
+    showPdfUpload();
+  });
+});
+
+// ── References ────────────────────────────────────────────────────────────────
+const REF_FIELDS = ['name', 'title', 'company', 'phone', 'email', 'relationship'];
+const REF_LABELS = {
+  name: 'Full Name', title: 'Job Title', company: 'Company',
+  phone: 'Phone', email: 'Email', relationship: 'Your Relationship'
+};
+const REF_PLACEHOLDERS = {
+  name: 'Dr. Hubert Cecotti', title: 'Associate Professor', company: 'CSU Fresno',
+  phone: '559-278-0000', email: 'hcecotti@csufresno.edu', relationship: 'Research Supervisor'
+};
+
+function buildRefCard(index, data = {}) {
+  const card = document.createElement('div');
+  card.className = 'ref-card';
+  card.dataset.refIndex = index;
+
+  const title = document.createElement('h3');
+  title.textContent = `Reference ${index + 1}`;
+  card.appendChild(title);
+
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px;';
+
+  REF_FIELDS.forEach(field => {
+    const wrap = document.createElement('div');
+    const lbl = document.createElement('label');
+    lbl.textContent = REF_LABELS[field];
+    lbl.style.cssText = 'display:block;font-size:12px;font-weight:500;margin-bottom:4px;color:#555;';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.id = `ref${index}_${field}`;
+    inp.placeholder = REF_PLACEHOLDERS[field];
+    inp.value = data[field] || '';
+    inp.style.cssText = 'width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:12px;font-family:inherit;background:#fff;box-sizing:border-box;';
+    wrap.appendChild(lbl);
+    wrap.appendChild(inp);
+
+    // Full-width for relationship
+    if (field === 'relationship') wrap.style.gridColumn = '1 / -1';
+    grid.appendChild(wrap);
+  });
+
+  card.appendChild(grid);
+  return card;
+}
+
+function loadRefs() {
+  chrome.storage.local.get('references', (d) => {
+    const refs = d.references || [{}, {}, {}];
+    const container = document.getElementById('refsContainer');
+    container.innerHTML = '';
+    refs.forEach((ref, i) => container.appendChild(buildRefCard(i, ref)));
+  });
+}
+
+function getRefs() {
+  return [0, 1, 2].map(i => {
+    const ref = {};
+    REF_FIELDS.forEach(field => {
+      const el = document.getElementById(`ref${i}_${field}`);
+      ref[field] = el ? el.value.trim() : '';
+    });
+    return ref;
+  });
+}
+
+loadRefs();
+
+// ── Connected Gmail Accounts ──────────────────────────────────────────────────
+function renderConnectedAccounts(accounts) {
+  const list   = document.getElementById('connectedAccountsList');
+  const noMsg  = document.getElementById('noAccountsMsg');
+
+  if (!accounts || accounts.length === 0) {
+    list.innerHTML = '';
+    list.appendChild(noMsg);
+    noMsg.style.display = 'block';
+    return;
+  }
+
+  noMsg.style.display = 'none';
+  list.innerHTML = accounts.map((acc, i) => `
+    <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f8f8f8;border:1px solid #e5e5e5;border-radius:8px;">
+      <span style="font-size:16px;">📧</span>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:600;">${acc.email}</div>
+        ${acc.name && acc.name !== acc.email ? `<div style="font-size:11px;color:#888;">${acc.name}</div>` : ''}
+      </div>
+      ${acc.isDefault ? '<span style="font-size:10px;background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:20px;font-weight:600;">Default</span>' : `<button class="btn-secondary" onclick="setDefaultAccount(${i})" style="padding:4px 10px;font-size:11px;">Set Default</button>`}
+      <button onclick="removeAccount(${i})" style="padding:4px 8px;background:#fee2e2;color:#b91c1c;border:none;border-radius:6px;font-size:11px;cursor:pointer;">Remove</button>
+    </div>
+  `).join('');
+}
+
+// Load accounts on page open
+chrome.storage.local.get('gmailAccounts', (d) => {
+  renderConnectedAccounts(d.gmailAccounts || []);
+});
+
+// Add account
+document.getElementById('addAccountBtn').addEventListener('click', async () => {
+  const statusEl = document.getElementById('addAccountStatus');
+  const btn = document.getElementById('addAccountBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Connecting...';
+  statusEl.textContent = '';
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({ type: 'DETECT_GMAIL_ACCOUNT' });
+  } catch (e) {
+    statusEl.textContent = '❌ ' + e.message;
+    statusEl.style.color = '#b91c1c';
+    btn.disabled = false; btn.textContent = '+ Connect Account'; return;
+  }
+
+  btn.disabled = false; btn.textContent = '+ Connect Account';
+
+  if (result.error) {
+    statusEl.textContent = '❌ ' + result.error;
+    statusEl.style.color = '#b91c1c'; return;
+  }
+
+  chrome.storage.local.get('gmailAccounts', (d) => {
+    const accounts = d.gmailAccounts || [];
+    // Avoid duplicates
+    if (accounts.some(a => a.email === result.email)) {
+      statusEl.textContent = `⚠️ ${result.email} is already connected.`;
+      statusEl.style.color = '#92400e'; return;
+    }
+    accounts.push({ email: result.email, name: result.name, isDefault: accounts.length === 0 });
+    chrome.storage.local.set({ gmailAccounts: accounts }, () => {
+      renderConnectedAccounts(accounts);
+      statusEl.textContent = `✅ Connected ${result.email}`;
+      statusEl.style.color = '#16a34a';
+    });
+  });
+});
+
+window.removeAccount = function(index) {
+  chrome.storage.local.get('gmailAccounts', (d) => {
+    const accounts = (d.gmailAccounts || []).filter((_, i) => i !== index);
+    // If we removed the default, make first remaining the default
+    if (accounts.length > 0 && !accounts.some(a => a.isDefault)) accounts[0].isDefault = true;
+    chrome.storage.local.set({ gmailAccounts: accounts }, () => renderConnectedAccounts(accounts));
+  });
+};
+
+window.setDefaultAccount = function(index) {
+  chrome.storage.local.get('gmailAccounts', (d) => {
+    const accounts = d.gmailAccounts || [];
+    accounts.forEach((a, i) => { a.isDefault = (i === index); });
+    chrome.storage.local.set({ gmailAccounts: accounts }, () => renderConnectedAccounts(accounts));
+  });
+};
+
+// ── Redirect URI display ──────────────────────────────────────────────────────
+const redirectUri = chrome.identity.getRedirectURL();
+document.getElementById('redirectUriDisplay').textContent = redirectUri;
+
+window.copyRedirectUri = () => {
+  navigator.clipboard.writeText(redirectUri).then(() => {
+    const el = document.getElementById('redirectUriDisplay');
+    el.style.background = '#f0fdf4';
+    setTimeout(() => { el.style.background = '#fff'; }, 1500);
+  });
+};
+
+// ── Export / Import ───────────────────────────────────────────────────────────
+const ALL_KEYS = [...FIELDS, 'pdfBase64', 'pdfName', 'aiProvider', 'references'];
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  chrome.storage.local.get(ALL_KEYS, (data) => {
+    // Remove undefined keys
+    Object.keys(data).forEach(k => { if (data[k] === undefined) delete data[k]; });
+
+    const json = JSON.stringify(data, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    const date = new Date().toISOString().slice(0, 10);
+    a.href     = url;
+    a.download = `job-filler-backup-${date}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    const s = document.getElementById('backupStatus');
+    s.textContent = '✅ Exported! Save that file somewhere safe.';
+    s.style.color = '#16a34a';
+  });
+});
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('importFile').click();
+});
+
+document.getElementById('importFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const s = document.getElementById('backupStatus');
+    let data;
+    try {
+      data = JSON.parse(ev.target.result);
+    } catch (_) {
+      s.textContent = '❌ Invalid file — must be a .json backup file.';
+      s.style.color = '#b91c1c'; return;
+    }
+
+    chrome.storage.local.set(data, () => {
+      // Reload page to reflect imported values
+      s.textContent = '✅ Data imported! Reloading settings...';
+      s.style.color = '#16a34a';
+      setTimeout(() => location.reload(), 1200);
+    });
+  };
+  reader.readAsText(file);
+  e.target.value = ''; // reset so same file can be re-imported
+});
+
+// ── Save ──────────────────────────────────────────────────────────────────────
+document.getElementById('saveBtn').addEventListener('click', () => {
+  const data = {};
+  FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) data[id] = el.value.trim();
+  });
+
+  const provider = document.getElementById('tabGroq').classList.contains('active') ? 'groq'
+    : document.getElementById('tabGemini').classList.contains('active') ? 'gemini' : 'claude';
+  data.aiProvider = provider;
+
+  const status = document.getElementById('status');
+
+  if (provider === 'groq' && !data.groqKey?.startsWith('gsk_')) {
+    status.textContent = '❌ Invalid Groq API key — must start with gsk_';
+    status.className = 'error'; return;
+  }
+  if (provider === 'claude' && !data.apiKey.startsWith('sk-ant-')) {
+    status.textContent = '❌ Invalid Claude API key — must start with sk-ant-';
+    status.className = 'error'; return;
+  }
+
+  if (provider === 'gemini' && data.geminiKey.length < 10) {
+    status.textContent = '❌ Please enter your Gemini API key.';
+    status.className = 'error'; return;
+  }
+
+  // Require either PDF or resume text
+  // Save references separately
+  data.references = getRefs();
+
+  chrome.storage.local.get('pdfBase64', (stored) => {
+    if (!data.resume && !stored.pdfBase64) {
+      status.textContent = '❌ Please upload a resume PDF or paste your resume text.';
+      status.className = 'error'; return;
+    }
+
+    chrome.storage.local.set(data, () => {
+      status.textContent = '✅ Saved!';
+      status.className = 'success';
+      setTimeout(() => { status.textContent = ''; }, 3000);
+    });
+  });
+});

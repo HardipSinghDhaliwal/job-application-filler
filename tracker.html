@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Application Tracker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f5f5;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .header h1 { font-size: 20px; font-weight: 700; color: #fff; }
+    .header p  { font-size: 12px; color: rgba(255,255,255,0.75); margin-top: 2px; }
+
+    .container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+
+    /* Stats */
+    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px; }
+
+    .stat-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      user-select: none;
+    }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.12); }
+    .stat-card.active { outline: 2px solid currentColor; outline-offset: 2px; }
+
+    .stat-card .num { font-size: 24px; font-weight: 700; }
+    .stat-card .lbl { font-size: 11px; color: #888; margin-top: 2px; }
+    .stat-card.total .num { color: #6366f1; }
+    .stat-card.applied .num { color: #0ea5e9; }
+    .stat-card.interview .num { color: #f59e0b; }
+    .stat-card.offer .num { color: #10b981; }
+    .stat-card.rejected .num { color: #ef4444; }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .controls input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+      padding: 9px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+
+    .controls input:focus { outline: none; border-color: #6366f1; }
+
+    .controls select {
+      padding: 9px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+
+    .btn {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+    .btn-secondary { background: #f0f0f0; color: #444; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+
+    /* Add Form */
+    .add-form {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      display: none;
+    }
+
+    .add-form.open { display: block; }
+
+    .add-form h3 { font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .form-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    .form-field input,
+    .form-field select,
+    .form-field textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fafafa;
+    }
+
+    .form-field input:focus,
+    .form-field select:focus,
+    .form-field textarea:focus { outline: none; border-color: #6366f1; background: #fff; }
+
+    .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+
+    /* Table */
+    .table-wrap {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      overflow: hidden;
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+
+    thead { background: #f8f8f8; }
+
+    th {
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    th:hover { color: #444; }
+
+    td {
+      padding: 12px 14px;
+      font-size: 13px;
+      border-top: 1px solid #f0f0f0;
+      vertical-align: middle;
+    }
+
+    tr:hover td { background: #fafafa; }
+
+    .company { font-weight: 600; }
+    .job-title { color: #555; font-size: 12px; margin-top: 2px; }
+
+    .date { color: #888; font-size: 12px; white-space: nowrap; }
+
+    /* Status badges */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-applied    { background: #e0f2fe; color: #0369a1; }
+    .badge-interview  { background: #fef3c7; color: #92400e; }
+    .badge-offer      { background: #d1fae5; color: #065f46; }
+    .badge-rejected   { background: #fee2e2; color: #991b1b; }
+    .badge-withdrawn  { background: #f3f4f6; color: #6b7280; }
+
+    .status-select {
+      padding: 3px 8px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      background: #fafafa;
+    }
+
+    .row-actions { display: flex; gap: 6px; }
+
+    .btn-icon {
+      padding: 5px 8px;
+      border: 1px solid #e5e5e5;
+      background: #fafafa;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-icon:hover { background: #f0f0f0; }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: #aaa;
+    }
+
+    .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+
+    /* Notes tooltip */
+    .notes-cell {
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #888;
+      font-size: 12px;
+    }
+
+    .export-row { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+    /* Follow-up button — glows when overdue */
+    .btn-followup {
+      padding: 5px 8px; border-radius: 6px; font-size: 12px; cursor: pointer;
+      border: 1px solid #e5e5e5; background: #fafafa; transition: all 0.15s;
+    }
+    .btn-followup:hover { background: #f0f0f0; }
+    .btn-followup.overdue {
+      background: #fff7ed; border-color: #fed7aa; color: #c2410c;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(194,65,12,0); }
+      50%      { box-shadow: 0 0 0 4px rgba(194,65,12,0.2); }
+    }
+
+    /* Follow-up modal */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4); z-index: 1000;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: #fff; border-radius: 14px; padding: 24px;
+      width: 520px; max-width: 95vw; max-height: 90vh;
+      overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    }
+    .modal-box h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .modal-box .sub { font-size: 12px; color: #888; margin-bottom: 16px; }
+    .modal-field { margin-bottom: 14px; }
+    .modal-field label { display: block; font-size: 12px; font-weight: 600; color: #555; margin-bottom: 5px; }
+    .modal-field input, .modal-field textarea {
+      width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px;
+      font-size: 13px; font-family: inherit; background: #fafafa; box-sizing: border-box;
+    }
+    .modal-field input:focus, .modal-field textarea:focus { outline: none; border-color: #6366f1; background: #fff; }
+    .email-warning {
+      background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px;
+      padding: 8px 12px; font-size: 11px; color: #92400e; margin-bottom: 12px; line-height: 1.5;
+    }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+    @media (max-width: 600px) {
+      .stats { grid-template-columns: repeat(3, 1fr); }
+      .form-grid { grid-template-columns: 1fr; }
+      th:nth-child(4), td:nth-child(4),
+      th:nth-child(5), td:nth-child(5) { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>📊 Application Tracker</h1>
+    <p>Track every job you've applied to</p>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card total" onclick="filterByStatus('')" title="Show all">
+      <div class="num" id="statTotal">0</div>
+      <div class="lbl">Total</div>
+    </div>
+    <div class="stat-card applied" onclick="filterByStatus('Applied')" title="Show Applied">
+      <div class="num" id="statApplied">0</div>
+      <div class="lbl">Applied</div>
+    </div>
+    <div class="stat-card interview" onclick="filterByStatus('Interview')" title="Show Interview">
+      <div class="num" id="statInterview">0</div>
+      <div class="lbl">Interview</div>
+    </div>
+    <div class="stat-card offer" onclick="filterByStatus('Offer')" title="Show Offer">
+      <div class="num" id="statOffer">0</div>
+      <div class="lbl">Offer</div>
+    </div>
+    <div class="stat-card rejected" onclick="filterByStatus('Rejected')" title="Show Rejected">
+      <div class="num" id="statRejected">0</div>
+      <div class="lbl">Rejected</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <input type="text" id="searchInput" placeholder="Search company or job title..." />
+    <select id="filterStatus">
+      <option value="">All statuses</option>
+      <option value="Applied">Applied</option>
+      <option value="Interview">Interview</option>
+      <option value="Offer">Offer</option>
+      <option value="Rejected">Rejected</option>
+      <option value="Withdrawn">Withdrawn</option>
+    </select>
+    <button class="btn btn-primary" id="addBtn">+ Log Application</button>
+    <button class="btn btn-secondary" id="syncGmailBtn">📧 Sync Gmail</button>
+    <button class="btn btn-secondary" id="exportBtn">⬇️ Export CSV</button>
+  </div>
+
+  <!-- Gmail Sync Preview Modal -->
+  <div id="gmailSyncModal" style="display:none;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <h3 style="font-size:14px;font-weight:600;">📧 Gmail Applications Found</h3>
+      <button id="gmailModalClose" style="background:none;border:none;font-size:18px;cursor:pointer;color:#888;">✕</button>
+    </div>
+    <p style="font-size:12px;color:#666;margin-bottom:12px;">Review before importing. Uncheck any you don't want to add.</p>
+    <div id="gmailAppList" style="max-height:300px;overflow-y:auto;margin-bottom:12px;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn btn-secondary" id="gmailCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="gmailImportBtn">Import Selected</button>
+    </div>
+  </div>
+
+  <!-- A/B Analytics -->
+  <div id="abAnalytics" style="display:none;background:#fff;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.07);">
+    <h3 style="font-size:14px;font-weight:600;margin-bottom:14px;">📊 Cover Letter A/B Results</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div style="background:#eef2ff;border-radius:8px;padding:12px;text-align:center;">
+        <div style="font-size:11px;font-weight:600;color:#4338ca;margin-bottom:4px;">Style A — Achievement</div>
+        <div id="abACount" style="font-size:22px;font-weight:800;color:#4338ca;">—</div>
+        <div style="font-size:10px;color:#6366f1;margin-top:2px;" id="abARate">applications</div>
+      </div>
+      <div style="background:#fdf4ff;border-radius:8px;padding:12px;text-align:center;">
+        <div style="font-size:11px;font-weight:600;color:#7e22ce;margin-bottom:4px;">Style B — Story</div>
+        <div id="abBCount" style="font-size:22px;font-weight:800;color:#7e22ce;">—</div>
+        <div style="font-size:10px;color:#9333ea;margin-top:2px;" id="abBRate">applications</div>
+      </div>
+    </div>
+    <p id="abInsight" style="font-size:11px;color:#666;margin-top:10px;text-align:center;"></p>
+  </div>
+
+  <!-- Add Form -->
+  <div class="add-form" id="addForm">
+    <h3 id="formTitle">Log New Application</h3>
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Company *</label>
+        <input type="text" id="fCompany" placeholder="e.g. Acme Corp" />
+      </div>
+      <div class="form-field">
+        <label>Job Title *</label>
+        <input type="text" id="fTitle" placeholder="e.g. Software Engineer" />
+      </div>
+      <div class="form-field">
+        <label>Status</label>
+        <select id="fStatus">
+          <option value="Applied">Applied</option>
+          <option value="Interview">Interview</option>
+          <option value="Offer">Offer</option>
+          <option value="Rejected">Rejected</option>
+          <option value="Withdrawn">Withdrawn</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Date Applied</label>
+        <input type="date" id="fDate" />
+      </div>
+      <div class="form-field">
+        <label>Job URL</label>
+        <input type="text" id="fUrl" placeholder="https://..." />
+      </div>
+      <div class="form-field">
+        <label>Location</label>
+        <input type="text" id="fLocation" placeholder="e.g. Fresno, CA / Remote" />
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Cover Letter Style Used</label>
+        <select id="fCoverStyle">
+          <option value="">None / Not tracked</option>
+          <option value="A">Style A — Achievement</option>
+          <option value="B">Style B — Story</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Got a Response?</label>
+        <select id="fGotResponse">
+          <option value="">Pending</option>
+          <option value="yes">Yes</option>
+          <option value="no">No (no reply)</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-field" style="margin-bottom:12px">
+      <label>Notes</label>
+      <textarea id="fNotes" rows="2" placeholder="Salary range, recruiter name, next steps..."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" id="cancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="saveBtn">Save</button>
+    </div>
+    <input type="hidden" id="editId" value="" />
+  </div>
+
+  <!-- Table -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortBy('company')">Company ↕</th>
+          <th onclick="sortBy('date')">Date ↕</th>
+          <th>Status</th>
+          <th>Location</th>
+          <th>Notes</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="appTable"></tbody>
+    </table>
+    <div class="empty-state" id="emptyState" style="display:none">
+      <div class="icon">📋</div>
+      <p>No applications yet. Click <strong>+ Log Application</strong> to get started.</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- Follow-Up Modal -->
+<div class="modal-overlay" id="followUpModal">
+  <div class="modal-box">
+    <h3>📩 Send Follow-Up</h3>
+    <p class="sub" id="fuSub">Following up on your application</p>
+
+    <div id="fuWarning" class="email-warning" style="display:none"></div>
+
+    <div class="modal-field">
+      <label>Send From</label>
+      <select id="fuFromEmail" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;background:#fafafa;box-sizing:border-box;">
+        <option value="">Default (will prompt sign-in)</option>
+      </select>
+    </div>
+    <div class="modal-field">
+      <label>Send To *</label>
+      <input type="email" id="fuEmail" placeholder="recruiter@company.com" />
+      <p style="font-size:11px;color:#888;margin-top:4px;">💡 If the original confirmation was a no-reply, enter the recruiter or careers email here.</p>
+    </div>
+
+    <div class="modal-field">
+      <label>Subject</label>
+      <input type="text" id="fuSubject" placeholder="Generating..." />
+    </div>
+
+    <div class="modal-field">
+      <label>Message <span style="color:#aaa;font-weight:400">(editable)</span></label>
+      <textarea id="fuBody" rows="9" placeholder="Generating your follow-up..."></textarea>
+    </div>
+
+    <!-- Attachments -->
+    <div class="modal-field">
+      <label>Attachments</label>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+
+        <!-- Resume toggle -->
+        <div style="border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;">
+          <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;background:#fafafa;">
+            <input type="checkbox" id="fuAttachResume" />
+            <span style="font-size:13px;font-weight:500;">📎 Attach Resume (PDF)</span>
+          </label>
+          <div id="fuResumePreview" style="display:none;padding:8px 12px 10px;border-top:1px solid #f0f0f0;font-size:12px;color:#555;">
+            <span id="fuResumeFilename" style="font-style:italic;color:#888;">No resume saved</span>
+          </div>
+        </div>
+
+        <!-- Cover letter toggle -->
+        <div style="border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;">
+          <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;background:#fafafa;">
+            <input type="checkbox" id="fuAttachCoverLetter" />
+            <span style="font-size:13px;font-weight:500;">✍️ Generate &amp; Attach Cover Letter</span>
+          </label>
+          <div id="fuCLPanel" style="display:none;padding:10px 12px;border-top:1px solid #f0f0f0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+              <select id="fuCLStyle" style="padding:5px 10px;border:1px solid #ddd;border-radius:6px;font-size:12px;background:#fff;">
+                <option value="A">Style A — Achievement-focused</option>
+                <option value="B">Style B — Story/narrative</option>
+              </select>
+              <button id="fuCLRegenBtn" class="btn btn-secondary" style="padding:5px 12px;font-size:12px;">↺ Generate</button>
+              <span id="fuCLStatus" style="font-size:11px;color:#888;"></span>
+            </div>
+            <textarea id="fuCLPreview" rows="8"
+              placeholder="Click Generate to preview your cover letter..."
+              style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:12px;font-family:inherit;background:#fafafa;box-sizing:border-box;resize:vertical;line-height:1.5;"></textarea>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="fuCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="fuSendBtn">🚀 Send Follow-Up</button>
+    </div>
+    <div id="fuStatus" style="font-size:12px;text-align:center;margin-top:10px;min-height:18px;"></div>
+  </div>
+</div>
+
+<!-- Tailored Resume Version Modal -->
+<div class="modal-overlay" id="resumeModal">
+  <div class="modal-box">
+    <h3>📄 Resume Sent for This Application</h3>
+    <p class="sub" id="rmSub"></p>
+    <div id="rmScore" style="font-size:13px;font-weight:700;color:#1a1a1a;margin-bottom:12px;"></div>
+
+    <div class="modal-field">
+      <label>Tailored Resume</label>
+      <textarea id="rmResume" rows="14" readonly style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;"></textarea>
+    </div>
+
+    <div class="modal-field" id="rmCLField" style="display:none;">
+      <label>Cover Letter Sent</label>
+      <textarea id="rmCL" rows="8" readonly></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="rmCopyBtn">📋 Copy Resume</button>
+      <button class="btn btn-secondary" id="rmTxtBtn">⬇️ .txt</button>
+      <button class="btn btn-primary" id="rmCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="tracker.js"></script>
+</body>
+</html>
