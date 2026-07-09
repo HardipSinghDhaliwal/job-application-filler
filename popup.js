@@ -1987,4 +1987,144 @@ function collectFormFields() {
   return fields;
 }
 
-// ── Injected into each frame: apply fills ─────────────�
+// ── Injected into each frame: apply fills ────────────────────────────────────
+function applyFills(fillMap) {
+  let count = 0;
+
+  // Helper: get option label text for a radio/checkbox
+  function getOptLabel(el) {
+    if (el.id) {
+      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (lbl) return lbl.innerText.trim();
+    }
+    const pl = el.closest('label');
+    if (pl) { const c = pl.cloneNode(true); c.querySelectorAll('input').forEach(n => n.remove()); return c.innerText.trim(); }
+    return el.value || '';
+  }
+
+  // ── Text / textarea / select fills ──
+  const inputs = document.querySelectorAll(
+    'input:not([type="hidden"]):not([type="submit"]):not([type="button"])' +
+    ':not([type="file"]):not([type="image"]):not([type="reset"])' +
+    ':not([type="checkbox"]):not([type="radio"]), textarea, select'
+  );
+  inputs.forEach((el, idx) => {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    const value = fillMap[String(idx)];
+    if (!value || value === '__SKIP__') return;
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (setter) setter.call(el, value); else el.value = value;
+    el.dispatchEvent(new Event('input',  { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur',   { bubbles: true }));
+    el.style.backgroundColor = '#f0fdf4';
+    el.dataset.aiFilled = '1';
+    count++;
+  });
+
+  // ── Radio button fills (key format: "r:groupName") ──
+  Object.entries(fillMap).forEach(([key, value]) => {
+    if (!key.startsWith('r:') || !value || value === '__SKIP__') return;
+    const groupName = key.slice(2);
+    const radios = document.querySelectorAll(`input[type="radio"][name="${CSS.escape(groupName)}"]`);
+    let matched = false;
+    radios.forEach(radio => {
+      if (matched) return;
+      const style = window.getComputedStyle(radio);
+      if (style.display === 'none' || style.visibility === 'hidden') return;
+      const optLabel = getOptLabel(radio);
+      // Match by label text or value (case-insensitive)
+      if (optLabel.toLowerCase().trim() === value.toLowerCase().trim() ||
+          radio.value.toLowerCase().trim() === value.toLowerCase().trim()) {
+        radio.checked = true;
+        radio.click();
+        radio.dispatchEvent(new Event('change', { bubbles: true }));
+        radio.dispatchEvent(new Event('input',  { bubbles: true }));
+        radio.style.outline = '2px solid #16a34a';
+        radio.dataset.aiFilled = '1';
+        matched = true;
+        count++;
+      }
+    });
+    // Fallback: substring match — only use if exactly ONE option contains the AI value
+    // (avoids wrong pick when both "Yes - 1-3 years" and "Yes – 3+ years" start with "Yes")
+    if (!matched) {
+      const valueLow = value.toLowerCase().trim();
+      const candidates = Array.from(radios).filter(radio => {
+        const style = window.getComputedStyle(radio);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        const optLabel = getOptLabel(radio).toLowerCase();
+        return optLabel.includes(valueLow) || valueLow.includes(optLabel);
+      });
+      if (candidates.length === 1) {
+        const radio = candidates[0];
+        radio.checked = true;
+        radio.click();
+        radio.dispatchEvent(new Event('change', { bubbles: true }));
+        radio.style.outline = '2px solid #16a34a';
+        radio.dataset.aiFilled = '1';
+        matched = true;
+        count++;
+      }
+    }
+  });
+
+  // ── Checkbox fills (key format: "cb:nameOrId") ──
+  Object.entries(fillMap).forEach(([key, value]) => {
+    if (!key.startsWith('cb:') || !value || value === '__SKIP__') return;
+    const cbId = key.slice(3);
+    const cb = document.querySelector(`input[type="checkbox"][name="${CSS.escape(cbId)}"], input[type="checkbox"][id="${CSS.escape(cbId)}"]`);
+    if (!cb) return;
+    const shouldCheck = /^(true|yes|checked|1)$/i.test(value.trim());
+    if (cb.checked !== shouldCheck) {
+      cb.checked = shouldCheck;
+      cb.click();
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+      cb.style.outline = '2px solid #16a34a';
+      cb.dataset.aiFilled = '1';
+      count++;
+    }
+  });
+
+  return count;
+}
+
+// ── Injected into each frame: set PDF on file inputs ──────────────────────────
+function injectPdfIntoFileInput(pdfBase64, pdfName) {
+  // Convert base64 → Uint8Array → Blob → File
+  const byteString = atob(pdfBase64);
+  const bytes = new Uint8Array(byteString.length);
+  for (let i = 0; i < byteString.length; i++) {
+    bytes[i] = byteString.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const file = new File([blob], pdfName || 'resume.pdf', { type: 'application/pdf' });
+
+  // Find resume-related file inputs first, then fall back to any file input
+  const allFileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
+  const resumeKeywords = ['resume', 'cv', 'curriculum', 'document', 'upload', 'attach', 'file'];
+
+  const target =
+    allFileInputs.find(el => {
+      const hint = (el.name + el.id + (el.getAttribute('aria-label') || '') + (el.getAttribute('accept') || '')).toLowerCase();
+      return resumeKeywords.some(k => hint.includes(k));
+    }) ||
+    allFileInputs.find(el => (el.getAttribute('accept') || '').includes('pdf')) ||
+    allFileInputs[0];
+
+  if (!target) return false;
+
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    target.files = dt.files;
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    target.dispatchEvent(new Event('input',  { bubbles: true }));
+    target.style.outline = '2px solid #16a34a';
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

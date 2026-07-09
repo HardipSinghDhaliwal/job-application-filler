@@ -238,4 +238,45 @@ Implementation notes:
 
 ```json
 "permissions": ["activeTab", "scripting", "storage", "identity", "tabs"],
-"host_perm
+"host_permissions": [
+  "https://api.anthropic.com/*",
+  "https://api.groq.com/*",
+  "https://generativelanguage.googleapis.com/*",
+  "https://gmail.googleapis.com/*",
+  "https://www.googleapis.com/*"
+]
+```
+
+---
+
+## Version Control (git bundle — IMPORTANT)
+
+`version-history.bundle` in this folder is the project's git repository (full history + version tags). A live `.git` directory does NOT work here — the folder's sync layer corrupts git's lock files and blocks deletions. Never `git init` directly in this folder.
+
+**After every significant change (per feature or version bump):**
+```bash
+rm -rf /tmp/jafrepo && git clone -q <folder>/version-history.bundle /tmp/jafrepo
+cd /tmp/jafrepo && git config user.name "Hardip Singh Dhaliwal" && git config user.email "hs359920@gmail.com"
+rsync -a --exclude='.git' --exclude='job-filler-backup-*.json' --exclude='*.bundle' <folder>/ .
+git add -A && git commit -m "vX.Y.Z — <summary>" && git tag vX.Y.Z
+git bundle create /tmp/vh.bundle --all && cp /tmp/vh.bundle <folder>/version-history.bundle
+```
+(`<folder>` = the mounted job-application-filler path)
+
+**To revert to a version:** clone the bundle to /tmp, `git checkout vX.Y.Z`, then copy the checked-out files back over the folder's files (overwrites are allowed; deletions need user approval). Commit the revert as a new version.
+
+**GitHub remote:** `https://github.com/HardipSinghDhaliwal/job-application-filler` (private). After updating the bundle, also `git push origin main --tags`. Auth: Hardip provides a PAT in chat when needed (never store the token in files or memory). Note: `api.github.com` is blocked in the sandbox — only git-over-HTTPS to `github.com` works.
+
+Tags so far: v1.7.0 (first commit — full extension as of ATS scoring/gap-fix/history release).
+
+---
+
+## Notes for the Next Agent
+
+- Always edit files directly in the workspace folder — the extension loads from there
+- After any edit, remind the user to reload the extension (`chrome://extensions` → toggle off/on)
+- The service worker (background.js) is aggressively cached by Chrome. If changes aren't taking effect, tell the user to disable the extension, close Chrome completely, reopen, and re-enable
+- Do NOT add `newer_than:Xd` to the Gmail sync query — it was removed intentionally so all history is fetched
+- The `handleSendEmail` function handles both `SEND_EMAIL` and `SEND_FOLLOWUP` — both support `coverLetterText` and `pdfBase64` independently
+- Stat cards in tracker.html have `onclick="filterByStatus('...')"` — this calls `window.filterByStatus` defined in tracker.js
+- The cover letter generation in the email section must use the same full profile key list as `genCoverBtn` — do not use a shortened key list or it will produce worse output

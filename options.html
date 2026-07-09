@@ -915,4 +915,22 @@
 
   <!-- Export / Import -->
   <div class="card">
-    <h2>🔄 Backup
+    <h2>🔄 Backup &amp; Restore</h2>
+    <p class="hint">Export all your settings to a file so you can restore them on another computer — no re-entering data.</p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button class="btn-primary" id="exportBtn">⬇️ Export My Data</button>
+      <button class="btn-secondary" id="importBtn">⬆️ Import Data</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" />
+    </div>
+    <div id="backupStatus" style="font-size:13px; margin-top:10px; font-weight:500;"></div>
+  </div>
+
+  <div class="save-row">
+    <button class="btn-primary" id="saveBtn">💾 Save Settings</button>
+    <span id="status"></span>
+  </div>
+</div>
+
+<script src="options.js"></script>
+</body>
+</html>

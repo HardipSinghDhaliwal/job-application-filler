@@ -394,4 +394,93 @@ document.getElementById('exportBtn').addEventListener('click', () => {
     Object.keys(data).forEach(k => { if (data[k] === undefined) delete data[k]; });
 
     const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: 'application
+    const blob = new Blob([json], { type: 'application/json' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    const date = new Date().toISOString().slice(0, 10);
+    a.href     = url;
+    a.download = `job-filler-backup-${date}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    const s = document.getElementById('backupStatus');
+    s.textContent = '✅ Exported! Save that file somewhere safe.';
+    s.style.color = '#16a34a';
+  });
+});
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('importFile').click();
+});
+
+document.getElementById('importFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const s = document.getElementById('backupStatus');
+    let data;
+    try {
+      data = JSON.parse(ev.target.result);
+    } catch (_) {
+      s.textContent = '❌ Invalid file — must be a .json backup file.';
+      s.style.color = '#b91c1c'; return;
+    }
+
+    chrome.storage.local.set(data, () => {
+      // Reload page to reflect imported values
+      s.textContent = '✅ Data imported! Reloading settings...';
+      s.style.color = '#16a34a';
+      setTimeout(() => location.reload(), 1200);
+    });
+  };
+  reader.readAsText(file);
+  e.target.value = ''; // reset so same file can be re-imported
+});
+
+// ── Save ──────────────────────────────────────────────────────────────────────
+document.getElementById('saveBtn').addEventListener('click', () => {
+  const data = {};
+  FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) data[id] = el.value.trim();
+  });
+
+  const provider = document.getElementById('tabGroq').classList.contains('active') ? 'groq'
+    : document.getElementById('tabGemini').classList.contains('active') ? 'gemini' : 'claude';
+  data.aiProvider = provider;
+
+  const status = document.getElementById('status');
+
+  if (provider === 'groq' && !data.groqKey?.startsWith('gsk_')) {
+    status.textContent = '❌ Invalid Groq API key — must start with gsk_';
+    status.className = 'error'; return;
+  }
+  if (provider === 'claude' && !data.apiKey.startsWith('sk-ant-')) {
+    status.textContent = '❌ Invalid Claude API key — must start with sk-ant-';
+    status.className = 'error'; return;
+  }
+
+  if (provider === 'gemini' && data.geminiKey.length < 10) {
+    status.textContent = '❌ Please enter your Gemini API key.';
+    status.className = 'error'; return;
+  }
+
+  // Require either PDF or resume text
+  // Save references separately
+  data.references = getRefs();
+
+  chrome.storage.local.get('pdfBase64', (stored) => {
+    if (!data.resume && !stored.pdfBase64) {
+      status.textContent = '❌ Please upload a resume PDF or paste your resume text.';
+      status.className = 'error'; return;
+    }
+
+    chrome.storage.local.set(data, () => {
+      status.textContent = '✅ Saved!';
+      status.className = 'success';
+      setTimeout(() => { status.textContent = ''; }, 3000);
+    });
+  });
+});
