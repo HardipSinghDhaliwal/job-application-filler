@@ -679,4 +679,31 @@
       <hr class="divider" style="margin: 12px 0" />
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
         <div class="cover-label" style="margin-bottom:0">Job Title & Description</div>
-        <button id="grabJobBtn" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-
+        <button id="grabJobBtn" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+      </div>
+      <textarea id="jobDescInput" rows="4" placeholder="Paste job description here, or click 'Grab from Page' to extract it automatically..."></textarea>
+      <!-- A/B Style Picker -->
+      <div class="ab-row" style="margin-top:6px">
+        <button class="ab-btn active" id="styleABtn" title="Lead with achievements, numbers, and technical skills">📊 A: Achievement</button>
+        <button class="ab-btn" id="styleBBtn" title="Lead with story, connection, and personality">💬 B: Story</button>
+      </div>
+      <button id="genCoverBtn">✍️ Generate Cover Letter</button>
+
+      <div id="coverLetterResult">
+        <textarea id="coverLetterText" rows="8" readonly></textarea>
+        <div class="cover-actions">
+          <button class="btn-sm" id="copyCoverBtn">📋 Copy</button>
+          <button class="btn-sm" id="fillCoverBtn">⚡ Fill Text</button>
+        </div>
+        <div class="cover-actions" style="margin-top:5px">
+          <button class="btn-sm" id="uploadCoverTxt">⬆️ .txt</button>
+          <button class="btn-sm" id="uploadCoverDoc">⬆️ .doc</button>
+          <button class="btn-sm" id="uploadCoverPdf">⬆️ .pdf</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

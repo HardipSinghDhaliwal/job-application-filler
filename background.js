@@ -818,4 +818,23 @@ async function handleSendEmail({ to, subject, body, pdfBase64, pdfName, coverLet
   const encodedMime = btoa(unescape(encodeURIComponent(mime)))
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ raw: encodedMime })
+  });
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      await new Promise(r => chrome.identity.removeCachedAuthToken({ token }, r));
+      throw new Error('Auth expired — please try sending again.');
+    }
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Gmail API error ${res.status}`);
+  }
+
+  return { success: true };
+}
