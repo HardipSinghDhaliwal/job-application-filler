@@ -1724,6 +1724,110 @@ document.getElementById('clearBtn').addEventListener('click', async () => {
   setStatus('Fields cleared.', 'info');
 });
 
+// ── Smart Apply ───────────────────────────────────────────────────────────────
+// Persist toggle
+chrome.storage.local.get('smartApplyEnabled', (d) => {
+  if (d.smartApplyEnabled === false) document.getElementById('smartApplyToggle').checked = false;
+});
+document.getElementById('smartApplyToggle').addEventListener('change', (e) => {
+  chrome.storage.local.set({ smartApplyEnabled: e.target.checked });
+});
+
+// Wrap a plain-text cover letter in a clean LaTeX letter so it compiles in the
+// same typography family as the LaTeX resume
+function clToLatex(text, profile) {
+  const esc = s => s
+    .replace(/\\/g, '\\textbackslash{}')
+    .replace(/([&%$#_{}])/g, '\\$1')
+    .replace(/~/g, '\\textasciitilde{}')
+    .replace(/\^/g, '\\textasciicircum{}');
+  const contact = [profile.location, profile.phone, profile.email].filter(Boolean).join(' | ');
+  const header = profile.fullName
+    ? `{\\Large \\textbf{${esc(profile.fullName)}}}\\\\[2pt]\n${esc(contact)}\\\\[16pt]\n\n`
+    : '';
+  const body = text.split(/\n{2,}/).map(p => esc(p.trim()).replace(/\n/g, '\\\\ ')).join('\n\n');
+  return `\\documentclass[11pt]{article}
+\\usepackage[margin=1in]{geometry}
+\\usepackage[T1]{fontenc}
+\\usepackage{parskip}
+\\pagestyle{empty}
+\\begin{document}
+${header}${body}
+\\end{document}`;
+}
+
+// Injected: place a compiled cover-letter PDF into a cover-letter file input
+function injectCoverPdfIntoFileInput(b64, filename) {
+  const byteStr = atob(b64);
+  const bytes = new Uint8Array(byteStr.length);
+  for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+  const file = new File([new Blob([bytes], { type: 'application/pdf' })], filename, { type: 'application/pdf' });
+  const kw = ['cover', 'letter', 'motivation', 'statement'];
+  const all = Array.from(document.querySelectorAll('input[type="file"]'));
+  const target = all.find(el => {
+    const h = (el.name + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
+    return kw.some(k => h.includes(k));
+  });
+  if (!target) return false;
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    target.files = dt.files;
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    target.style.outline = '2px solid #16a34a';
+    return true;
+  } catch (_) { return false; }
+}
+
+// Tailor resume + cover letter and produce upload-ready PDFs.
+// LaTeX template saved → both compile server-side in matching typography;
+// otherwise both use the built-in PDF generators.
+async function smartTailorPipeline(jobDesc, profileData) {
+  const useLatex = !!(profileData.baseResumeTex || '').trim();
+  const clStyle = (await chrome.storage.local.get('lastCoverLetterStyle')).lastCoverLetterStyle || 'A';
+
+  const resumeReq = chrome.runtime.sendMessage({
+    type: 'GENERATE_TAILORED_RESUME', profile: profileData,
+    jobDescription: jobDesc, format: useLatex ? 'latex' : 'text'
+  }).catch(e => ({ error: e.message }));
+  const clReq = chrome.runtime.sendMessage({
+    type: 'GENERATE_COVER_LETTER', profile: profileData,
+    jobDescription: jobDesc, style: clStyle
+  }).catch(e => ({ error: e.message }));
+
+  const [r, c] = await Promise.all([resumeReq, clReq]);
+  const out = { resumePdfB64: null, clPdfB64: null, errors: [] };
+
+  if (r && !r.error && r.text) {
+    if (useLatex) {
+      chrome.storage.local.set({ lastTailoredLatex: r.text, lastTailoredFormat: 'latex' });
+      const comp = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source: r.text }).catch(e => ({ error: e.message }));
+      if (comp && !comp.error) out.resumePdfB64 = comp.pdfBase64;
+      else out.errors.push('resume compile failed');
+    } else {
+      chrome.storage.local.set({ lastTailoredResume: r.text, lastTailoredFormat: 'text' });
+      out.resumePdfB64 = btoa(unescape(encodeURIComponent(resumeToPdf(r.text))));
+    }
+  } else {
+    out.errors.push('resume: ' + (r?.error || 'generation failed'));
+  }
+
+  if (c && !c.error && c.text) {
+    chrome.storage.local.set({ lastTailorCL: c.text, lastCoverLetterStyle: c.style || clStyle });
+    if (useLatex) {
+      const comp2 = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source: clToLatex(c.text, profileData) }).catch(e => ({ error: e.message }));
+      if (comp2 && !comp2.error) out.clPdfB64 = comp2.pdfBase64;
+      else out.clPdfB64 = btoa(unescape(encodeURIComponent(coverToPdf(c.text)))); // fallback to built-in generator
+    } else {
+      out.clPdfB64 = btoa(unescape(encodeURIComponent(coverToPdf(c.text))));
+    }
+  } else {
+    out.errors.push('cover letter: ' + (c?.error || 'generation failed'));
+  }
+
+  return out;
+}
+
 // ── Main fill action ──────────────────────────────────────────────────────────
 fillBtn.addEventListener('click', async () => {
   const PROFILE_KEYS = [
@@ -1732,7 +1836,7 @@ fillBtn.addEventListener('click', async () => {
     'fullName','email','phone','linkedin',
     'streetAddress','city','state','zipCode','country','location','county',
     'jobTitle','yearsExp','salary','workAuth','portfolio','resume','instructions',
-    'certNames',
+    'certNames','baseResumeTex',
     // Legal name & ID
     'legalFirstName','middleName','legalLastName','suffix',
     'dateOfBirth','ssn',
@@ -1764,9 +1868,20 @@ fillBtn.addEventListener('click', async () => {
     setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
   }
 
+  // ── Smart Apply: tailor resume + CL in parallel with the form fill ─────────
+  const { savedTailorDesc } = await chrome.storage.local.get('savedTailorDesc');
+  const smartToggleOn = document.getElementById('smartApplyToggle').checked;
+  const smartApply = smartToggleOn && (savedTailorDesc || '').trim().length > 50;
+  let pipelinePromise = null;
+  if (smartApply) {
+    pipelinePromise = smartTailorPipeline(savedTailorDesc.trim(), data);
+  }
+
   fillBtn.disabled = true;
   fillBtn.innerHTML = '<div class="spinner"></div> Scanning page...';
-  setStatus('🔍 Reading form fields...', 'loading');
+  setStatus(smartToggleOn && !smartApply
+    ? 'ℹ️ Smart Apply skipped — no job description grabbed (✨ Tailor Resume → 📋 Grab from Page). Filling form only...'
+    : '🔍 Reading form fields...', smartToggleOn && !smartApply ? 'info' : 'loading');
   setProgress(15);
   countBadge.textContent = '';
 
@@ -1915,8 +2030,9 @@ fillBtn.addEventListener('click', async () => {
   }
 
   // ── Inject stored PDF into file upload inputs ─────────────────────────────
+  // (skipped in Smart Apply — the tailored compiled resume is uploaded instead)
   let pdfFilled = false;
-  if (data.pdfBase64 && data.pdfName) {
+  if (data.pdfBase64 && data.pdfName && !smartApply) {
     try {
       const pdfResults = await chrome.scripting.executeScript({
         target: { tabId: tab.id, allFrames: true },
@@ -1947,6 +2063,45 @@ fillBtn.addEventListener('click', async () => {
   } else {
     setStatus(`✅ Done! ${totalFilled} field${totalFilled !== 1 ? 's' : ''} filled${pdfNote}. Review before submitting.`, 'success');
   }
+
+  // ── Smart Apply: wait for the tailored documents, then upload them ────────
+  if (pipelinePromise) {
+    fillBtn.innerHTML = '<div class="spinner"></div> Tailoring documents...';
+    setStatus('🧵 Tailoring resume & cover letter for this job...', 'loading');
+    const pipe = await pipelinePromise;
+    const notes = [];
+
+    if (pipe.resumePdfB64) {
+      const resumeName = await candidateFileName('Resume.pdf');
+      try {
+        const rres = await chrome.scripting.executeScript({
+          target: { tabId: tab.id, allFrames: true },
+          func: injectPdfIntoFileInput,
+          args: [pipe.resumePdfB64, resumeName]
+        });
+        notes.push(rres.some(r => r.result === true) ? '📄 tailored resume uploaded' : '📄 resume ready (no upload field found)');
+      } catch (_) { notes.push('📄 resume ready (upload blocked)'); }
+    }
+
+    if (pipe.clPdfB64) {
+      const clName = await candidateFileName('Cover_Letter.pdf');
+      try {
+        const cres = await chrome.scripting.executeScript({
+          target: { tabId: tab.id, allFrames: true },
+          func: injectCoverPdfIntoFileInput,
+          args: [pipe.clPdfB64, clName]
+        });
+        notes.push(cres.some(r => r.result === true) ? '✍️ cover letter uploaded' : '✍️ cover letter ready (no CL field)');
+      } catch (_) {}
+    }
+
+    saveTailoredHistory();
+
+    const warn = unfilled.length ? ` ⚠️ Still needs you: ${unfilled.slice(0, 4).join(' · ')}` : '';
+    const errNote = pipe.errors.length ? ` (${pipe.errors.join('; ')})` : '';
+    setStatus(`🚀 Smart Apply: ${totalFilled} filled · ${notes.join(' · ') || 'documents failed'}${errNote}.${warn}`, pipe.errors.length ? 'info' : 'success');
+  }
+
   resetBtn();
   setTimeout(() => progressBar.classList.remove('active'), 1500);
 
