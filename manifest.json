@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Job Application Filler",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Auto-fill job applications and send email applications using AI.",
   "permissions": [
     "activeTab",
@@ -22,7 +22,9 @@
     "https://api.groq.com/*",
     "https://generativelanguage.googleapis.com/*",
     "https://gmail.googleapis.com/*",
-    "https://www.googleapis.com/*"
+    "https://www.googleapis.com/*",
+    "https://texlive.net/*",
+    "https://latexonline.cc/*"
   ],
   "background": {
     "service_worker": "background.js"

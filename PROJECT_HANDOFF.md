@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.10.0
+## Version: 1.11.0
 
 ## File Map
 
@@ -153,6 +153,11 @@ tracker.js      — Tracker logic
   - New Settings field "Resume LaTeX Source" (`baseResumeTex` in FIELDS/storage) — Hardip pastes his Overleaf .tex there
   - In LaTeX tailor mode, if `baseResumeTex` exists, `handleTailorResume` uses `systemLatexEdit`: edits the EXISTING source's content (posting-vocabulary tailoring per contentRules) while preserving documentclass/preamble/fonts/layout/custom commands — like Jobright edits the user's own template rather than regenerating. Without a saved source, falls back to fresh-LaTeX generation as before
   - `baseResumeTex` added to popup tailor PROFILE_KEYS; appended to the user message as "CANDIDATE'S EXISTING LATEX RESUME SOURCE"
+- **v1.11.0 — In-extension LaTeX compilation (no Overleaf round trip):**
+  - `COMPILE_LATEX` message → `handleCompileLatex(source)` in background.js: POSTs the .tex to **texlive.net/cgi-bin/latexcgi** (pdflatex, the service behind learnlatex.org — same TeXLive engine family as Overleaf); verifies %PDF magic bytes; falls back to **latexonline.cc** GET; surfaces the first `!` LaTeX error line on failure
+  - Popup LaTeX mode gains "🍃 Compile & Download PDF" (`tailorCompileBtn`, latex-only via refreshTailorFormatUI) — downloads via `downloadBase64` as `<Name>_Resume.pdf`
+  - host_permissions added: texlive.net, latexonline.cc. NOTE: resume content is sent to these public services when compiling
+  - Untestable from the Cowork sandbox (texlive.net blocked by its allowlist) — verified against the documented latexcgi API; user-side testing required
 - Content rules: no fabricated facts, job keywords mirrored, most relevant experience first, quantified achievements, ~1 page
 - Editable preview auto-saves per format (`lastTailoredResume` for plain, `lastTailoredLatex` for LaTeX)
 - Email integration: checkbox "✨ Use tailored resume instead" in the Email attachments block (with ready/none hint). Send flow reads the PLAIN text from storage (not the preview DOM — it may show LaTeX), converts to PDF, attaches as `resume_tailored.pdf`; warns if no plain version generated yet

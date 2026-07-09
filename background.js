@@ -70,6 +70,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       .catch(err   => sendResponse({ error: err.message }));
     return true;
   }
+
+  if (msg.type === 'COMPILE_LATEX') {
+    handleCompileLatex(msg.source)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
 });
 
 // ── Profile summary (text) ────────────────────────────────────────────────────
@@ -377,6 +384,60 @@ ${jobDescription}`
   const text = (result.text || '').replace(/```[a-z]*\n?/gi, '').trim();
   if (!text) throw new Error('Tailored resume came back empty. Try again.');
   return { text };
+}
+
+// ── COMPILE LATEX → PDF (server-side TeXLive, same engine as Overleaf) ────────
+async function handleCompileLatex(source) {
+  if (!source || !source.trim()) throw new Error('No LaTeX source to compile.');
+
+  const bufToB64 = (buf) => {
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(binary);
+  };
+
+  // Primary: texlive.net latexcgi (the service behind learnlatex.org)
+  try {
+    const form = new FormData();
+    form.append('filecontents[]', source);
+    form.append('filename[]', 'document.tex');
+    form.append('engine', 'pdflatex');
+    form.append('return', 'pdf');
+    const res = await fetch('https://texlive.net/cgi-bin/latexcgi', { method: 'POST', body: form });
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    // PDF magic: %PDF
+    if (res.ok && bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+      return { pdfBase64: bufToB64(buf) };
+    }
+    // Not a PDF — response is the compile log; surface the first LaTeX error
+    const log = new TextDecoder().decode(bytes);
+    const errLine = log.match(/^!.*$/m);
+    if (errLine) throw new Error('LaTeX error: ' + errLine[0].slice(0, 200));
+    throw new Error('texlive.net did not return a PDF');
+  } catch (primaryErr) {
+    if (String(primaryErr.message).startsWith('LaTeX error:')) throw primaryErr;
+    // Fallback: latexonline.cc (GET, works for typical resume-sized sources)
+    try {
+      const res2 = await fetch('https://latexonline.cc/compile?text=' + encodeURIComponent(source));
+      const buf2 = await res2.arrayBuffer();
+      const b2 = new Uint8Array(buf2);
+      if (res2.ok && b2.length > 4 && b2[0] === 0x25 && b2[1] === 0x50 && b2[2] === 0x44 && b2[3] === 0x46) {
+        return { pdfBase64: bufToB64(buf2) };
+      }
+      const log2 = new TextDecoder().decode(b2);
+      const errLine2 = log2.match(/^!.*$/m);
+      throw new Error(errLine2 ? 'LaTeX error: ' + errLine2[0].slice(0, 200) : 'Compile services unavailable');
+    } catch (fallbackErr) {
+      throw new Error(String(fallbackErr.message).startsWith('LaTeX error:')
+        ? fallbackErr.message
+        : 'Could not reach the LaTeX compile service. Check your internet connection and try again.');
+    }
+  }
 }
 
 // ── JOB ANALYSIS: Match Score + ATS Keywords + Salary ─────────────────────────
