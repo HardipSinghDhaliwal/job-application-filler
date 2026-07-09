@@ -1927,10 +1927,26 @@ fillBtn.addEventListener('click', async () => {
     } catch (_) {}
   }
 
+  // ── Post-fill check: which required fields are still empty? ───────────────
+  let unfilled = [];
+  try {
+    const reportResults = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      func: reportEmptyRequired
+    });
+    unfilled = [...new Set(reportResults.flatMap(r => r.result || []))];
+  } catch (_) {}
+
   setProgress(100);
   const pdfNote = pdfFilled ? ' + resume PDF uploaded' : '';
   countBadge.textContent = `${totalFilled} field${totalFilled !== 1 ? 's' : ''} filled${pdfNote}`;
-  setStatus(`✅ Done! ${totalFilled} field${totalFilled !== 1 ? 's' : ''} filled${pdfNote}. Review before submitting.`, 'success');
+  if (unfilled.length) {
+    const shown = unfilled.slice(0, 6).join(' · ');
+    const more = unfilled.length > 6 ? ` (+${unfilled.length - 6} more)` : '';
+    setStatus(`✅ ${totalFilled} filled${pdfNote}. ⚠️ Still needs you: ${shown}${more}`, 'info');
+  } else {
+    setStatus(`✅ Done! ${totalFilled} field${totalFilled !== 1 ? 's' : ''} filled${pdfNote}. Review before submitting.`, 'success');
+  }
   resetBtn();
   setTimeout(() => progressBar.classList.remove('active'), 1500);
 
@@ -2108,7 +2124,65 @@ function collectFormFields() {
     });
   });
 
+  // ── Custom checkboxes (role="checkbox" divs/spans — Paycom & other SPAs) ──
+  document.querySelectorAll('[role="checkbox"]:not(input)').forEach((el, i) => {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    if (el.getAttribute('aria-checked') === 'true') return; // already checked
+    let label = (el.getAttribute('aria-label') || '').trim();
+    if (!label && el.getAttribute('aria-labelledby')) {
+      label = document.getElementById(el.getAttribute('aria-labelledby'))?.innerText?.trim() || '';
+    }
+    if (!label) label = (el.closest('label')?.innerText || el.parentElement?.innerText || '').replace(/\s+/g, ' ').trim();
+    if (!label) return;
+    const key = 'cbx|' + label;
+    if (seen.has(key)) return;
+    seen.add(key);
+    fields.push({
+      idx: 'cbx:' + i,
+      label: label.slice(0, 120),
+      type: 'checkbox',
+      name: '',
+      required: el.getAttribute('aria-required') === 'true',
+      currentValue: 'unchecked'
+    });
+  });
+
   return fields;
+}
+
+// ── Injected into each frame: report required fields still empty ─────────────
+function reportEmptyRequired() {
+  const out = [];
+  const seen = new Set();
+  const labelFor = (el) => {
+    let t = '';
+    if (el.id) {
+      const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (l) t = l.innerText.trim();
+    }
+    if (!t) t = el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || '';
+    return t.replace(/\s+/g, ' ').slice(0, 60);
+  };
+  document.querySelectorAll('input[required], textarea[required], select[required]').forEach(el => {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    let empty;
+    if (el.type === 'checkbox') empty = !el.checked;
+    else if (el.type === 'radio') empty = !document.querySelector(`input[type="radio"][name="${CSS.escape(el.name)}"]:checked`);
+    else empty = !(el.value || '').trim();
+    if (!empty) return;
+    const label = labelFor(el) || (el.type || 'field');
+    if (seen.has(label)) return;
+    seen.add(label);
+    out.push(label);
+  });
+  document.querySelectorAll('[role="checkbox"][aria-required="true"]:not(input)').forEach(el => {
+    if (el.getAttribute('aria-checked') === 'true') return;
+    const label = (el.getAttribute('aria-label') || el.parentElement?.innerText || 'checkbox').replace(/\s+/g, ' ').slice(0, 60);
+    if (!seen.has(label)) { seen.add(label); out.push(label); }
+  });
+  return out;
 }
 
 // ── Injected into each frame: apply fills ────────────────────────────────────
@@ -2204,6 +2278,19 @@ function applyFills(fillMap) {
         matched = true;
         count++;
       }
+    }
+  });
+
+  // ── Custom checkbox fills (key format: "cbx:index" for role="checkbox") ──
+  Object.entries(fillMap).forEach(([key, value]) => {
+    if (!key.startsWith('cbx:') || !/^(true|yes|checked|1)$/i.test(String(value).trim())) return;
+    const i = parseInt(key.slice(4));
+    const els = document.querySelectorAll('[role="checkbox"]:not(input)');
+    const el = els[i];
+    if (el && el.getAttribute('aria-checked') !== 'true') {
+      el.click();
+      el.style.outline = '2px solid #16a34a';
+      count++;
     }
   });
 

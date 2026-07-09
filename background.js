@@ -245,8 +245,10 @@ RULES:
     IMPORTANT: Only infer facts you are reasonably confident about. If you are uncertain (e.g. a small private company's exact address), use the city and state you do know and leave the street blank rather than guessing wrong.
 
 17. DATE FIELDS — use MM/DD/YYYY format unless the field's label or placeholder indicates another format (match it exactly). Derive employment start/end dates from the resume; when the resume only gives a month/year, use the 1st of the month.
-18. CURRENT JOB END DATE — for the candidate's current job (marked "Present" in the resume): if the end-date field is a free-text input, write "Present"; if it strictly requires a date, leave it as __SKIP__ even when marked required, and if there is a "currently employed" / "present" checkbox for that employer, check it instead.
+18. CURRENT JOB END DATE — for the candidate's current job (marked "Present" in the resume): if the end-date field is a free-text input, write "Present"; if there is a "currently employed" / "present" checkbox for that employer, check it. If the field strictly requires a date AND is required with no such checkbox, use today's date (the candidate reviews everything before submitting).
 19. CONSENT / ACKNOWLEDGMENT checkboxes (agree to terms, acknowledge disclosure, certify accuracy, authorize verification) — always return "true".
+20. REFERRAL SOURCE / "How did you hear about us?" — NEVER skip. Use the profile's referral source if set; otherwise answer "Job Board", "Indeed", "Online", or for selects the closest option in the options list (e.g. "Other").
+21. JOB DUTIES / RESPONSIBILITIES for a listed employer — NEVER skip. Summarize 2–4 duties for that employer from the resume in 1–3 sentences.
 
 Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": "Yes", "cb:agreeTerms": "true"}`;
 
