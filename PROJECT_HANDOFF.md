@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.12.2
+## Version: 1.12.3
 
 ## File Map
 
@@ -164,6 +164,10 @@ tracker.js      — Tracker logic
   - Consent/acknowledgment checkboxes (acknowledge, agree, certify, consent, disclosure, terms, authorize, "i have read", confirm) are auto-checked client-side alongside the eligibility radios — no AI round trip
   - `applyFills` text/select fills now simulate real typing: focus() + focus event → native setter → `InputEvent('input', {inputType:'insertText'})` (fallback plain Event) → keyup → change → blur — SPA ATS frameworks (Paycom etc.) ignore bare value assignment
   - FILL_FORM prompt rules 17–19: MM/DD/YYYY date format (match placeholder format if shown), month/year dates → 1st of month, current-job end date → "Present" in text fields / __SKIP__ + "currently employed" checkbox for strict date fields, consent checkboxes always "true"
+- **v1.12.3 (Paycom round 2):**
+  - Custom checkbox support: `collectFormFields` now also collects `[role="checkbox"]` non-input elements (idx `cbx:<order-index>`, labels from aria-label/labelledby/closest label/parent text); `applyFills` clicks them. Fixes "Acknowledge Disclosure"-type widgets that aren't real checkboxes
+  - Prompt rule 18 updated (required strict-date end date with no "current" checkbox → today's date as last resort) + new rules 20 (Referral Source never skipped — "Job Board"/"Indeed"/closest select option) and 21 (Job Duties never skipped — summarize from resume)
+  - **Post-fill report**: after filling, `reportEmptyRequired` runs in all frames and lists required-but-still-empty fields (inputs/textareas/selects/radio groups/custom checkboxes) in the status bar: "⚠️ Still needs you: X · Y · Z" — tells the user exactly what to finish by hand and gives concrete debugging info for future fixes
 - Content rules: no fabricated facts, job keywords mirrored, most relevant experience first, quantified achievements, ~1 page
 - Editable preview auto-saves per format (`lastTailoredResume` for plain, `lastTailoredLatex` for LaTeX)
 - Email integration: checkbox "✨ Use tailored resume instead" in the Email attachments block (with ready/none hint). Send flow reads the PLAIN text from storage (not the preview DOM — it may show LaTeX), converts to PDF, attaches as `resume_tailored.pdf`; warns if no plain version generated yet
