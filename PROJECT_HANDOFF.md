@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.14.0
+## Version: 1.15.0
 
 ## File Map
 
@@ -168,6 +168,10 @@ tracker.js      — Tracker logic
   - Custom checkbox support: `collectFormFields` now also collects `[role="checkbox"]` non-input elements (idx `cbx:<order-index>`, labels from aria-label/labelledby/closest label/parent text); `applyFills` clicks them. Fixes "Acknowledge Disclosure"-type widgets that aren't real checkboxes
   - Prompt rule 18 updated (required strict-date end date with no "current" checkbox → today's date as last resort) + new rules 20 (Referral Source never skipped — "Job Board"/"Indeed"/closest select option) and 21 (Job Duties never skipped — summarize from resume)
   - **Post-fill report**: after filling, `reportEmptyRequired` runs in all frames and lists required-but-still-empty fields (inputs/textareas/selects/radio groups/custom checkboxes) in the status bar: "⚠️ Still needs you: X · Y · Z" — tells the user exactly what to finish by hand and gives concrete debugging info for future fixes
+- **v1.15.0 — LaTeX-compiled is the default EVERYWHERE (when `baseResumeTex` saved):**
+  - Popup opens in LaTeX format by default when a template is saved (and no explicit format was chosen yet)
+  - Email tailored-resume attachment: compiles `lastTailoredLatex` via COMPILE_LATEX (fallback: plain `resumeToPdf`); CL attaches as a LaTeX-compiled PDF (`clPdfBase64`) via `extraAttachments` instead of .txt when the template is saved
+  - Every resume/CL output path is now LaTeX-compiled when the template exists: Smart Apply uploads, manual Compile & Upload/Download, CL panel buttons, email attachments. Built-in generators remain the fallback (no template, or compile-service failure)
 - **v1.14.0 — Smart Apply hardened (runs in background) + CL compile everywhere:**
   - **Critical fix:** the v1.13 pipeline ran in the popup, which Chrome closes on any page click — killing tailor/compile/upload mid-flight (user saw missing uploads). SMART_APPLY message now runs the whole pipeline in the service worker (`handleSmartApply` in background.js); progress is written to `smartApplyStatus` in storage and the popup renders it live via storage.onChanged if still open ("you can close this popup")
   - `bg-lib.js` (new, loaded via `importScripts`): copies of coverToPdf/resumeToPdf/clToLatex/injectPdfIntoFileInput/injectCoverPdfIntoFileInput so the worker is self-sufficient — KEEP IN SYNC with popup.js copies
