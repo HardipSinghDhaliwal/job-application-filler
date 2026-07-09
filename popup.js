@@ -750,11 +750,11 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
     return;
   }
 
-  // Same full profile keys as cover letter generation
+  // Same full profile keys as cover letter generation (+ LaTeX template)
   const PROFILE_KEYS = [
     'apiKey','geminiKey','groqKey','aiProvider',
     'fullName','email','phone','location','linkedin','jobTitle',
-    'resume','instructions','pdfBase64','references'
+    'resume','instructions','pdfBase64','references','baseResumeTex'
   ];
   const data = await chrome.storage.local.get(PROFILE_KEYS);
   const provider = data.aiProvider || 'gemini';
