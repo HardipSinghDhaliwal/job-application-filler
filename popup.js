@@ -2148,6 +2148,38 @@ function collectFormFields() {
     });
   });
 
+  // ── Rich-text / contenteditable fields (Paycom "Job Duties" etc.) ──
+  document.querySelectorAll('[contenteditable="true"], [contenteditable=""]').forEach((el, i) => {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    if ((el.innerText || '').trim()) return; // already has content
+    let label = (el.getAttribute('aria-label') || '').trim();
+    if (!label && el.getAttribute('aria-labelledby')) {
+      label = document.getElementById(el.getAttribute('aria-labelledby'))?.innerText?.trim() || '';
+    }
+    if (!label) label = el.getAttribute('placeholder') || el.dataset?.placeholder || '';
+    if (!label) {
+      let node = el.parentElement;
+      for (let k = 0; k < 4 && node; k++) {
+        const t = node.innerText?.replace(/\s+/g, ' ').trim();
+        if (t && t.length < 80) { label = t; break; }
+        node = node.parentElement;
+      }
+    }
+    if (!label) return;
+    const key = 'ce|' + label + '|' + i;
+    if (seen.has(key)) return;
+    seen.add(key);
+    fields.push({
+      idx: 'ce:' + i,
+      label: label.slice(0, 120),
+      type: 'textarea',
+      name: '',
+      required: el.getAttribute('aria-required') === 'true',
+      currentValue: ''
+    });
+  });
+
   return fields;
 }
 
@@ -2180,6 +2212,11 @@ function reportEmptyRequired() {
   document.querySelectorAll('[role="checkbox"][aria-required="true"]:not(input)').forEach(el => {
     if (el.getAttribute('aria-checked') === 'true') return;
     const label = (el.getAttribute('aria-label') || el.parentElement?.innerText || 'checkbox').replace(/\s+/g, ' ').slice(0, 60);
+    if (!seen.has(label)) { seen.add(label); out.push(label); }
+  });
+  document.querySelectorAll('[contenteditable="true"][aria-required="true"], [contenteditable=""][aria-required="true"]').forEach(el => {
+    if ((el.innerText || '').trim()) return;
+    const label = (el.getAttribute('aria-label') || el.parentElement?.innerText || 'text area').replace(/\s+/g, ' ').slice(0, 60);
     if (!seen.has(label)) { seen.add(label); out.push(label); }
   });
   return out;
@@ -2279,6 +2316,30 @@ function applyFills(fillMap) {
         count++;
       }
     }
+  });
+
+  // ── Contenteditable fills (key format: "ce:index") ──
+  Object.entries(fillMap).forEach(([key, value]) => {
+    if (!key.startsWith('ce:') || !value || value === '__SKIP__') return;
+    const i = parseInt(key.slice(3));
+    const els = document.querySelectorAll('[contenteditable="true"], [contenteditable=""]');
+    const el = els[i];
+    if (!el || (el.innerText || '').trim()) return;
+    try { el.focus(); } catch (_) {}
+    el.dispatchEvent(new Event('focus', { bubbles: true }));
+    el.innerText = value;
+    try {
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertText' }));
+    } catch (_) {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur', { bubbles: true }));
+    try { el.blur(); } catch (_) {}
+    el.style.outline = '2px solid #16a34a';
+    el.dataset.aiFilled = '1';
+    count++;
   });
 
   // ── Custom checkbox fills (key format: "cbx:index" for role="checkbox") ──
