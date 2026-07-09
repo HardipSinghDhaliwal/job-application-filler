@@ -481,12 +481,13 @@ async function handleSmartApply(tabId, jobDescription, profile) {
     chrome.storage.local.set({ smartApplyStatus: { state, ts: Date.now(), tabId, ...extra } });
 
   await setP('generating');
-  const useLatex = !!(profile.baseResumeTex || '').trim();
+  // LaTeX-only: uses the saved template when present, otherwise fresh LaTeX.
+  // No built-in-generator fallbacks — compile failures are reported as errors.
   const stored = await new Promise(r => chrome.storage.local.get('lastCoverLetterStyle', r));
   const clStyle = stored.lastCoverLetterStyle || 'A';
 
   const [r, c] = await Promise.all([
-    handleTailorResume(profile, jobDescription, useLatex ? 'latex' : 'text').catch(e => ({ error: e.message })),
+    handleTailorResume(profile, jobDescription, 'latex').catch(e => ({ error: e.message })),
     handleCoverLetter(profile, jobDescription, clStyle).catch(e => ({ error: e.message }))
   ]);
 
@@ -494,28 +495,19 @@ async function handleSmartApply(tabId, jobDescription, profile) {
   let resumePdf = null, clPdf = null;
 
   if (r && !r.error && r.text) {
-    if (useLatex) {
-      chrome.storage.local.set({ lastTailoredLatex: r.text, lastTailoredFormat: 'latex' });
-      await setP('compiling');
-      try { resumePdf = (await handleCompileLatex(r.text)).pdfBase64; }
-      catch (e) { errors.push('resume compile: ' + e.message); }
-    } else {
-      chrome.storage.local.set({ lastTailoredResume: r.text, lastTailoredFormat: 'text' });
-      resumePdf = bgTextToB64(resumeToPdf(r.text));
-    }
+    chrome.storage.local.set({ lastTailoredLatex: r.text, lastTailoredFormat: 'latex' });
+    await setP('compiling');
+    try { resumePdf = (await handleCompileLatex(r.text)).pdfBase64; }
+    catch (e) { errors.push('resume compile: ' + e.message); }
   } else {
     errors.push('resume: ' + ((r && r.error) || 'generation failed'));
   }
 
   if (c && !c.error && c.text) {
     chrome.storage.local.set({ lastTailorCL: c.text, lastCoverLetterStyle: c.style || clStyle });
-    if (useLatex) {
-      await setP('compiling');
-      try { clPdf = (await handleCompileLatex(clToLatex(c.text, profile))).pdfBase64; }
-      catch (e) { clPdf = bgTextToB64(coverToPdf(c.text)); } // fallback: built-in generator
-    } else {
-      clPdf = bgTextToB64(coverToPdf(c.text));
-    }
+    await setP('compiling');
+    try { clPdf = (await handleCompileLatex(clToLatex(c.text, profile))).pdfBase64; }
+    catch (e) { errors.push('cover letter compile: ' + e.message); }
   } else {
     errors.push('cover letter: ' + ((c && c.error) || 'generation failed'));
   }

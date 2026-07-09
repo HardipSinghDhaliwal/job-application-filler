@@ -459,7 +459,7 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
 });
 
 // ── Tailor Resume ─────────────────────────────────────────────────────────────
-let tailorFormat = 'text'; // 'text' (ATS plain) or 'latex' (Overleaf)
+let tailorFormat = 'latex'; // LaTeX-only — plain mode retired per user preference
 
 function tailorStorageKey() {
   return tailorFormat === 'latex' ? 'lastTailoredLatex' : 'lastTailoredResume';
@@ -688,12 +688,9 @@ function renderTailorScores(s) {
 // Restore state across popup opens
 chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'savedTailorDesc', 'lastTailorCL', 'lastTailorScores', 'baseResumeTex'], (d) => {
   if (d.savedTailorDesc) document.getElementById('tailorJobDesc').value = d.savedTailorDesc;
-  // LaTeX is the default whenever the user's template is saved
-  tailorFormat = d.lastTailoredFormat
-    ? (d.lastTailoredFormat === 'latex' ? 'latex' : 'text')
-    : ((d.baseResumeTex || '').trim() ? 'latex' : 'text');
+  tailorFormat = 'latex'; // LaTeX-only
   refreshTailorFormatUI();
-  const content = tailorFormat === 'latex' ? d.lastTailoredLatex : d.lastTailoredResume;
+  const content = d.lastTailoredLatex;
   if (content) document.getElementById('tailorPanel').style.display = 'block';
   if (d.lastTailorCL) {
     document.getElementById('tailorCLPreview').value = d.lastTailorCL;
@@ -701,9 +698,9 @@ chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailor
   }
   if (d.lastTailorScores) {
     tailorScores = d.lastTailorScores;
-    if (tailorFormat === 'text') renderTailorScores(tailorScores);
+    renderTailorScores(tailorScores);
   }
-  updateTailoredHint(d.lastTailoredResume);
+  updateTailoredHint(d.lastTailoredLatex || d.lastTailoredResume);
 });
 
 function updateTailoredHint(text) {
@@ -716,7 +713,7 @@ document.getElementById('tailorJobDesc').addEventListener('input', (e) => {
 });
 document.getElementById('tailorPreview').addEventListener('input', (e) => {
   chrome.storage.local.set({ [tailorStorageKey()]: e.target.value });
-  if (tailorFormat === 'text') updateTailoredHint(e.target.value);
+  updateTailoredHint(e.target.value);
 });
 document.getElementById('tailorCLPreview').addEventListener('input', (e) => {
   chrome.storage.local.set({ lastTailorCL: e.target.value });
@@ -816,9 +813,7 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
       }).catch(e => ({ error: e.message }))
     : Promise.resolve(null);
 
-  const baseScoreReq = tailorFormat === 'text'
-    ? analyzeResumeFit(data, jobDesc, null)
-    : Promise.resolve(null);
+  const baseScoreReq = analyzeResumeFit(data, jobDesc, null);
 
   const [result, clResult, baseData] = await Promise.all([resumeReq, clReq, baseScoreReq]);
 
@@ -844,31 +839,25 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
 
   preview.value = result.text;
   chrome.storage.local.set({ [tailorStorageKey()]: result.text });
-  if (tailorFormat === 'text') updateTailoredHint(result.text);
+  updateTailoredHint(result.text);
 
   // Score the tailored resume (before → after)
-  if (tailorFormat === 'text') {
-    btn.textContent = '⏳ Scoring ATS match...';
-    statusEl.textContent = '⏳ Scoring ATS match...';
-    const afterData = await analyzeResumeFit(data, jobDesc, result.text);
-    tailorScores = {
-      before:   baseData?.score ?? null,
-      after:    afterData?.score ?? null,
-      missing:  afterData?.missing_keywords || [],
-      company:  afterData?.company  || baseData?.company  || '',
-      jobTitle: afterData?.job_title || baseData?.job_title || ''
-    };
-    chrome.storage.local.set({ lastTailorScores: tailorScores });
-    renderTailorScores(tailorScores);
-  } else {
-    renderTailorScores(null);
-  }
+  btn.textContent = '⏳ Scoring ATS match...';
+  statusEl.textContent = '⏳ Scoring ATS match...';
+  const afterData = await analyzeResumeFit(data, jobDesc, result.text);
+  tailorScores = {
+    before:   baseData?.score ?? null,
+    after:    afterData?.score ?? null,
+    missing:  afterData?.missing_keywords || [],
+    company:  afterData?.company  || baseData?.company  || '',
+    jobTitle: afterData?.job_title || baseData?.job_title || ''
+  };
+  chrome.storage.local.set({ lastTailorScores: tailorScores });
+  renderTailorScores(tailorScores);
 
   btn.disabled = false;
   btn.textContent = '✨ Tailor Resume + Cover Letter';
-  statusEl.textContent = tailorFormat === 'latex'
-    ? '✅ Ready — paste into Overleaf'
-    : '✅ Ready — edit if needed';
+  statusEl.textContent = '✅ Ready — compile & upload or download below';
   statusEl.style.color = '#16a34a';
 });
 
@@ -899,7 +888,7 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
       type: 'GENERATE_TAILORED_RESUME',
       profile: data,
       jobDescription: jobDesc,
-      format: 'text',
+      format: 'latex',
       fixKeywords: missing,
       currentDraft: draft
     });
@@ -916,7 +905,7 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
   }
 
   preview.value = result.text;
-  chrome.storage.local.set({ lastTailoredResume: result.text });
+  chrome.storage.local.set({ [tailorStorageKey()]: result.text });
   updateTailoredHint(result.text);
 
   // Re-score after the revision
@@ -993,8 +982,11 @@ document.getElementById('tailorCLPdfBtn').addEventListener('click', async () => 
   if (!text) return;
   const btn = document.getElementById('tailorCLPdfBtn');
   btn.disabled = true; btn.textContent = '⏳';
-  downloadBase64(await clPdfBase64(text), await candidateFileName('Cover_Letter.pdf'), 'application/pdf');
-  btn.disabled = false; btn.textContent = '⬇️ .pdf';
+  const b64 = await clPdfBase64(text);
+  if (b64) downloadBase64(b64, await candidateFileName('Cover_Letter.pdf'), 'application/pdf');
+  btn.disabled = false;
+  btn.textContent = b64 ? '⬇️ .pdf' : '❌ compile failed';
+  if (!b64) setTimeout(() => { btn.textContent = '⬇️ .pdf'; }, 2500);
 });
 
 // Inject the cover letter as a PDF into the page's cover letter upload field
@@ -1005,8 +997,14 @@ document.getElementById('tailorCLUploadBtn').addEventListener('click', async () 
   if (!text) return;
   const orig = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ Preparing...';
+  btn.textContent = '⏳ Compiling...';
   const b64 = await clPdfBase64(text);
+  if (!b64) {
+    btn.disabled = false;
+    btn.textContent = '❌ Compile failed';
+    setTimeout(() => { btn.textContent = orig; }, 2500);
+    return;
+  }
   btn.textContent = '⏳ Uploading...';
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let ok = false;
@@ -1269,15 +1267,12 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
     return;
   }
 
-  // Tailored resume override — replaces the saved PDF when selected.
-  // LaTeX-compiled version is preferred whenever it exists.
+  // Tailored resume override — always the LaTeX-compiled version (LaTeX-only).
   const useTailored   = document.getElementById('useTailoredResume').checked;
-  const tStore        = await chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'baseResumeTex']);
-  const tailoredText  = (tStore.lastTailoredResume || '').trim();
+  const tStore        = await chrome.storage.local.get('lastTailoredLatex');
   const tailoredLatex = (tStore.lastTailoredLatex || '').trim();
-  const preferLatex   = tStore.lastTailoredFormat === 'latex' && tailoredLatex;
 
-  if (useTailored && !tailoredText && !tailoredLatex) {
+  if (useTailored && !tailoredLatex) {
     statusEl.textContent = '⚠️ Generate a tailored resume first — click ✨ Tailor Resume.';
     statusEl.style.color = '#92400e';
     sendBtn.disabled = false;
@@ -1287,36 +1282,35 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
 
   let sendPdfBase64 = attachResume ? (data.pdfBase64 || null) : null;
   let sendPdfName   = attachResume ? (data.pdfName || 'resume.pdf') : null;
-  if (useTailored && preferLatex) {
+  if (useTailored) {
     statusEl.textContent = '⏳ Compiling resume PDF...';
     const comp = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source: tailoredLatex }).catch(() => null);
     if (comp && !comp.error && comp.pdfBase64) {
       sendPdfBase64 = comp.pdfBase64;
       sendPdfName   = await candidateFileName('Resume.pdf');
-    } else if (tailoredText) {
-      sendPdfBase64 = btoa(unescape(encodeURIComponent(resumeToPdf(tailoredText))));
-      sendPdfName   = await candidateFileName('Resume.pdf');
     } else {
-      statusEl.textContent = '❌ Resume compile failed — try again or switch to Plain mode.';
+      statusEl.textContent = '❌ Resume compile failed: ' + ((comp && comp.error) || 'service unreachable') + ' — try again.';
       statusEl.style.color = '#b91c1c';
       sendBtn.disabled = false;
       sendBtn.textContent = '🚀 Send Email';
       return;
     }
-  } else if (useTailored && tailoredText) {
-    sendPdfBase64 = btoa(unescape(encodeURIComponent(resumeToPdf(tailoredText))));
-    sendPdfName   = await candidateFileName('Resume.pdf');
   }
 
-  // Cover letter: attach as a LaTeX-compiled PDF (matching the resume) when the
-  // user's template is saved; otherwise keep the classic .txt attachment
+  // Cover letter: always attached as a LaTeX-compiled PDF (matching the resume)
   let clAttachment  = null;
-  let clTextForSend = coverLetterText;
-  if (coverLetterText && (tStore.baseResumeTex || '').trim()) {
+  let clTextForSend = null;
+  if (coverLetterText) {
     statusEl.textContent = '⏳ Compiling cover letter PDF...';
     const b64 = await clPdfBase64(coverLetterText);
+    if (!b64) {
+      statusEl.textContent = '❌ Cover letter compile failed — try again.';
+      statusEl.style.color = '#b91c1c';
+      sendBtn.disabled = false;
+      sendBtn.textContent = '🚀 Send Email';
+      return;
+    }
     clAttachment = { name: await candidateFileName('Cover_Letter.pdf'), base64: b64, mime: 'application/pdf' };
-    clTextForSend = null;
   }
 
   const extra = [];
@@ -1835,15 +1829,12 @@ function injectCoverPdfIntoFileInput(b64, filename) {
   } catch (_) { return false; }
 }
 
-// Build the cover-letter PDF in the same format as the resume: compiled via
-// LaTeX when the user's template is saved, otherwise the built-in generator.
+// Build the cover-letter PDF — always LaTeX-compiled (matching the resume).
+// Returns null if the compile fails; callers must surface the error.
 async function clPdfBase64(text) {
-  const prof = await chrome.storage.local.get(['baseResumeTex', 'fullName', 'location', 'phone', 'email']);
-  if ((prof.baseResumeTex || '').trim()) {
-    const comp = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source: clToLatex(text, prof) }).catch(() => null);
-    if (comp && !comp.error && comp.pdfBase64) return comp.pdfBase64;
-  }
-  return btoa(unescape(encodeURIComponent(coverToPdf(text))));
+  const prof = await chrome.storage.local.get(['fullName', 'location', 'phone', 'email']);
+  const comp = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source: clToLatex(text, prof) }).catch(() => null);
+  return (comp && !comp.error && comp.pdfBase64) ? comp.pdfBase64 : null;
 }
 
 // ── Main fill action ──────────────────────────────────────────────────────────
