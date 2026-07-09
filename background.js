@@ -1,4 +1,5 @@
 // Background service worker — handles all AI provider calls (Claude, Gemini, Groq)
+importScripts('bg-lib.js'); // shared PDF generators + page injectors (Smart Apply)
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'FILL_FORM') {
@@ -76,6 +77,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       .then(result => sendResponse(result))
       .catch(err   => sendResponse({ error: err.message }));
     return true;
+  }
+
+  if (msg.type === 'SMART_APPLY') {
+    handleSmartApply(msg.tabId, msg.jobDescription, msg.profile)
+      .catch(err => chrome.storage.local.set({
+        smartApplyStatus: { state: 'error', error: err.message, ts: Date.now() }
+      }));
+    sendResponse({ started: true });
+    return false;
   }
 });
 
@@ -444,6 +454,97 @@ async function handleCompileLatex(source) {
         : 'Could not reach the LaTeX compile service. Check your internet connection and try again.');
     }
   }
+}
+
+// ── SMART APPLY: tailor → compile → upload, all inside the service worker ────
+// Runs here so it survives the popup closing (any click on the page closes it).
+function bgFileSafeName(fullName, suffix) {
+  const base = (fullName || '').trim().replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, '_');
+  return (base ? base + '_' : '') + suffix;
+}
+
+function bgTextToB64(s) { return btoa(unescape(encodeURIComponent(s))); }
+
+async function bgInjectWithRetry(tabId, func, args, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func, args });
+      if (res.some(r => r.result === true)) return true;
+    } catch (_) {}
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  return false;
+}
+
+async function handleSmartApply(tabId, jobDescription, profile) {
+  const setP = (state, extra = {}) =>
+    chrome.storage.local.set({ smartApplyStatus: { state, ts: Date.now(), tabId, ...extra } });
+
+  await setP('generating');
+  const useLatex = !!(profile.baseResumeTex || '').trim();
+  const stored = await new Promise(r => chrome.storage.local.get('lastCoverLetterStyle', r));
+  const clStyle = stored.lastCoverLetterStyle || 'A';
+
+  const [r, c] = await Promise.all([
+    handleTailorResume(profile, jobDescription, useLatex ? 'latex' : 'text').catch(e => ({ error: e.message })),
+    handleCoverLetter(profile, jobDescription, clStyle).catch(e => ({ error: e.message }))
+  ]);
+
+  const errors = [];
+  let resumePdf = null, clPdf = null;
+
+  if (r && !r.error && r.text) {
+    if (useLatex) {
+      chrome.storage.local.set({ lastTailoredLatex: r.text, lastTailoredFormat: 'latex' });
+      await setP('compiling');
+      try { resumePdf = (await handleCompileLatex(r.text)).pdfBase64; }
+      catch (e) { errors.push('resume compile: ' + e.message); }
+    } else {
+      chrome.storage.local.set({ lastTailoredResume: r.text, lastTailoredFormat: 'text' });
+      resumePdf = bgTextToB64(resumeToPdf(r.text));
+    }
+  } else {
+    errors.push('resume: ' + ((r && r.error) || 'generation failed'));
+  }
+
+  if (c && !c.error && c.text) {
+    chrome.storage.local.set({ lastTailorCL: c.text, lastCoverLetterStyle: c.style || clStyle });
+    if (useLatex) {
+      await setP('compiling');
+      try { clPdf = (await handleCompileLatex(clToLatex(c.text, profile))).pdfBase64; }
+      catch (e) { clPdf = bgTextToB64(coverToPdf(c.text)); } // fallback: built-in generator
+    } else {
+      clPdf = bgTextToB64(coverToPdf(c.text));
+    }
+  } else {
+    errors.push('cover letter: ' + ((c && c.error) || 'generation failed'));
+  }
+
+  await setP('uploading');
+  let resumeUploaded = false, clUploaded = false;
+  if (resumePdf) resumeUploaded = await bgInjectWithRetry(tabId, injectPdfIntoFileInput, [resumePdf, bgFileSafeName(profile.fullName, 'Resume.pdf')]);
+  if (clPdf)     clUploaded     = await bgInjectWithRetry(tabId, injectCoverPdfIntoFileInput, [clPdf, bgFileSafeName(profile.fullName, 'Cover_Letter.pdf')]);
+
+  // Save this version to the resume history
+  try {
+    const s = await new Promise(res => chrome.storage.local.get(['lastTailorScores', 'tailoredHistory'], res));
+    const info = s.lastTailorScores || {};
+    let hist = s.tailoredHistory || [];
+    hist.unshift({
+      id: Date.now().toString(36),
+      company: info.company || '',
+      jobTitle: info.jobTitle || '',
+      date: new Date().toISOString().slice(0, 10),
+      scoreBefore: info.before ?? null,
+      scoreAfter: info.after ?? null,
+      resumeText: (r && r.text) || '',
+      coverLetter: (c && c.text) || ''
+    });
+    if (hist.length > 50) hist = hist.slice(0, 50);
+    chrome.storage.local.set({ tailoredHistory: hist });
+  } catch (_) {}
+
+  await setP('done', { resumeUploaded, clUploaded, errors });
 }
 
 // ── JOB ANALYSIS: Match Score + ATS Keywords + Salary ─────────────────────────

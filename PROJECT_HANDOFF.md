@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.13.0
+## Version: 1.14.0
 
 ## File Map
 
@@ -168,6 +168,12 @@ tracker.js      — Tracker logic
   - Custom checkbox support: `collectFormFields` now also collects `[role="checkbox"]` non-input elements (idx `cbx:<order-index>`, labels from aria-label/labelledby/closest label/parent text); `applyFills` clicks them. Fixes "Acknowledge Disclosure"-type widgets that aren't real checkboxes
   - Prompt rule 18 updated (required strict-date end date with no "current" checkbox → today's date as last resort) + new rules 20 (Referral Source never skipped — "Job Board"/"Indeed"/closest select option) and 21 (Job Duties never skipped — summarize from resume)
   - **Post-fill report**: after filling, `reportEmptyRequired` runs in all frames and lists required-but-still-empty fields (inputs/textareas/selects/radio groups/custom checkboxes) in the status bar: "⚠️ Still needs you: X · Y · Z" — tells the user exactly what to finish by hand and gives concrete debugging info for future fixes
+- **v1.14.0 — Smart Apply hardened (runs in background) + CL compile everywhere:**
+  - **Critical fix:** the v1.13 pipeline ran in the popup, which Chrome closes on any page click — killing tailor/compile/upload mid-flight (user saw missing uploads). SMART_APPLY message now runs the whole pipeline in the service worker (`handleSmartApply` in background.js); progress is written to `smartApplyStatus` in storage and the popup renders it live via storage.onChanged if still open ("you can close this popup")
+  - `bg-lib.js` (new, loaded via `importScripts`): copies of coverToPdf/resumeToPdf/clToLatex/injectPdfIntoFileInput/injectCoverPdfIntoFileInput so the worker is self-sufficient — KEEP IN SYNC with popup.js copies
+  - Uploads retry up to 3× with 1.5s delays (SPA render timing); history saved by the worker
+  - CL injector fallback: if no cover/letter-keyword input exists but the page has multiple file inputs, use a non-resume input that doesn't already hold a file
+  - CL panel ⬇️ .pdf and ⬆️ Upload buttons now use `clPdfBase64()` — LaTeX-compiled (matching the resume's typography) whenever `baseResumeTex` is saved, falling back to the built-in generator
 - **v1.13.0 — 🚀 Smart Apply (one-click apply flow):**
   - Toggle under the Fill button (`smartApplyToggle`, persisted `smartApplyEnabled`, default ON). Workflow: grab job description once on the posting page (Tailor section), then on the application page one click of ✨ Fill does EVERYTHING
   - When enabled and `savedTailorDesc` has >50 chars: `smartTailorPipeline()` kicks off IN PARALLEL with the form fill — GENERATE_TAILORED_RESUME (latex if `baseResumeTex` saved, else text) + GENERATE_COVER_LETTER (last used style)
