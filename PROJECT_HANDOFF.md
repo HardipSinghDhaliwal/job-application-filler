@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.15.0
+## Version: 1.16.0
 
 ## File Map
 
@@ -168,6 +168,11 @@ tracker.js      — Tracker logic
   - Custom checkbox support: `collectFormFields` now also collects `[role="checkbox"]` non-input elements (idx `cbx:<order-index>`, labels from aria-label/labelledby/closest label/parent text); `applyFills` clicks them. Fixes "Acknowledge Disclosure"-type widgets that aren't real checkboxes
   - Prompt rule 18 updated (required strict-date end date with no "current" checkbox → today's date as last resort) + new rules 20 (Referral Source never skipped — "Job Board"/"Indeed"/closest select option) and 21 (Job Duties never skipped — summarize from resume)
   - **Post-fill report**: after filling, `reportEmptyRequired` runs in all frames and lists required-but-still-empty fields (inputs/textareas/selects/radio groups/custom checkboxes) in the status bar: "⚠️ Still needs you: X · Y · Z" — tells the user exactly what to finish by hand and gives concrete debugging info for future fixes
+- **v1.16.0 — LaTeX-ONLY (user decision — no fallbacks, no plain mode):**
+  - Hardip has NOT saved `baseResumeTex` yet, so fresh-LaTeX generation is the active path; when he pastes his Overleaf source, template-editing takes over automatically
+  - Format toggle hidden (ab-row display:none, listeners dormant); `tailorFormat` hard-set to 'latex'; ATS scoring + fix-gaps now run on the LaTeX source (fix-gaps sends format:'latex')
+  - ALL fallbacks removed: Smart Apply, email attachments, CL panel buttons error out with a message if COMPILE_LATEX fails ("try again") instead of silently using resumeToPdf/coverToPdf. Those generators remain in the codebase (bg-lib.js/popup.js) but are only reachable from the legacy Cover Letter section
+  - Email: tailored resume requires `lastTailoredLatex`; CL always attached as compiled PDF (never .txt)
 - **v1.15.0 — LaTeX-compiled is the default EVERYWHERE (when `baseResumeTex` saved):**
   - Popup opens in LaTeX format by default when a template is saved (and no explicit format was chosen yet)
   - Email tailored-resume attachment: compiles `lastTailoredLatex` via COMPILE_LATEX (fallback: plain `resumeToPdf`); CL attaches as a LaTeX-compiled PDF (`clPdfBase64`) via `extraAttachments` instead of .txt when the template is saved
