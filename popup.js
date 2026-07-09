@@ -1905,6 +1905,14 @@ function collectFormFields() {
   inputs.forEach((el, idx) => {
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return;
+    // Skip fields that already have a value — never overwrite entered data
+    if (el.tagName === 'SELECT') {
+      const curText = (el.options[el.selectedIndex]?.text || '').trim();
+      if (el.selectedIndex > 0 && (el.value || '').trim() &&
+          !/^(select|choose|please|pick|none|--)/i.test(curText)) return;
+    } else if ((el.value || '').trim()) {
+      return;
+    }
     const label = getLabel(el, idx);
     const key = label + '|' + el.tagName + '|' + (el.name || el.id || idx);
     if (seen.has(key)) return;
@@ -1927,6 +1935,7 @@ function collectFormFields() {
   });
 
   Object.entries(radioGroupMap).forEach(([name, group]) => {
+    if (group.checked) return; // already answered — skip
     const key = 'radio|' + name;
     if (seen.has(key)) return;
     seen.add(key);
@@ -1970,6 +1979,7 @@ function collectFormFields() {
   document.querySelectorAll('input[type="checkbox"]').forEach((el, idx) => {
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return;
+    if (el.checked) return; // already checked — leave it alone
     const label = getOptionLabel(el) || getLabel(el, idx);
     const key = 'checkbox|' + label + '|' + (el.name || el.id || idx);
     if (seen.has(key)) return;
@@ -2013,6 +2023,8 @@ function applyFills(fillMap) {
     if (style.display === 'none' || style.visibility === 'hidden') return;
     const value = fillMap[String(idx)];
     if (!value || value === '__SKIP__') return;
+    // Never overwrite a field the user (or the site) already filled
+    if (el.tagName !== 'SELECT' && (el.value || '').trim() && !el.dataset.aiFilled) return;
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
     if (setter) setter.call(el, value); else el.value = value;
