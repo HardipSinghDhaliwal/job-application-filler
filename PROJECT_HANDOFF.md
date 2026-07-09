@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.12.1
+## Version: 1.12.2
 
 ## File Map
 
@@ -160,6 +160,10 @@ tracker.js      — Tracker logic
   - Untestable from the Cowork sandbox (texlive.net blocked by its allowlist) — verified against the documented latexcgi API; user-side testing required
 - **v1.12.0:** LaTeX mode also gets "⬆️ Compile & Upload to Page" (`tailorCompileUploadBtn`): COMPILE_LATEX → injects the compiled PDF into the page's resume file input via `injectPdfIntoFileInput` (all frames), saves to resume history on success — full website-application flow without leaving the popup even for LaTeX users
 - **v1.12.1 (bugfix):** "📋 Grab from Page" now runs in ALL frames and picks the frame with the longest description — iCIMS (e.g. careers-cotiviti.icims.com) and similar ATSs render the job description inside an iframe, so the top-frame-only grab returned nothing
+- **v1.12.2 (Paycom fill fixes):** after required-field errors on a Paycom application:
+  - Consent/acknowledgment checkboxes (acknowledge, agree, certify, consent, disclosure, terms, authorize, "i have read", confirm) are auto-checked client-side alongside the eligibility radios — no AI round trip
+  - `applyFills` text/select fills now simulate real typing: focus() + focus event → native setter → `InputEvent('input', {inputType:'insertText'})` (fallback plain Event) → keyup → change → blur — SPA ATS frameworks (Paycom etc.) ignore bare value assignment
+  - FILL_FORM prompt rules 17–19: MM/DD/YYYY date format (match placeholder format if shown), month/year dates → 1st of month, current-job end date → "Present" in text fields / __SKIP__ + "currently employed" checkbox for strict date fields, consent checkboxes always "true"
 - Content rules: no fabricated facts, job keywords mirrored, most relevant experience first, quantified achievements, ~1 page
 - Editable preview auto-saves per format (`lastTailoredResume` for plain, `lastTailoredLatex` for LaTeX)
 - Email integration: checkbox "✨ Use tailored resume instead" in the Email attachments block (with ready/none hint). Send flow reads the PLAIN text from storage (not the preview DOM — it may show LaTeX), converts to PDF, attaches as `resume_tailored.pdf`; warns if no plain version generated yet
