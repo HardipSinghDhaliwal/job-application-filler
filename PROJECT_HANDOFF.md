@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.16.1
+## Version: 1.17.0
 
 ## File Map
 
@@ -168,6 +168,9 @@ tracker.js      — Tracker logic
   - Custom checkbox support: `collectFormFields` now also collects `[role="checkbox"]` non-input elements (idx `cbx:<order-index>`, labels from aria-label/labelledby/closest label/parent text); `applyFills` clicks them. Fixes "Acknowledge Disclosure"-type widgets that aren't real checkboxes
   - Prompt rule 18 updated (required strict-date end date with no "current" checkbox → today's date as last resort) + new rules 20 (Referral Source never skipped — "Job Board"/"Indeed"/closest select option) and 21 (Job Duties never skipped — summarize from resume)
   - **Post-fill report**: after filling, `reportEmptyRequired` runs in all frames and lists required-but-still-empty fields (inputs/textareas/selects/radio groups/custom checkboxes) in the status bar: "⚠️ Still needs you: X · Y · Z" — tells the user exactly what to finish by hand and gives concrete debugging info for future fixes
+- **v1.17.0 — market-aware salary fill (desired salary is now a FLOOR, not the target):**
+  - FILL_FORM rule 5 rewritten: salary/expected-pay/compensation fields no longer just echo `profile.salary`. The AI now targets a fair current-market rate for the specific role + the candidate's location + the seniority the posting asks for, using the Desired Salary ($85k) strictly as a floor (never enter below it). If the posting advertises a range: range top >= floor -> market-aligned number in the upper-middle of the advertised band (never above its top); range top < floor -> enter the floor. No range -> best market estimate, floor-clamped. Handles hourly (/2080, round $0.50), annual (round $1,000), and separate min/max inputs (floor->min, market->max)
+  - `handleFillForm(profile, fields, jobDescription = \'\')` now takes the grabbed job posting; appended to the user message as a "JOB POSTING" section so the AI can read the advertised range. Wired from both popup FILL_FORM senders and the background dispatcher. NOTE: the range signal only works when a description has been grabbed (Tailor -> Grab from Page) or Smart Apply is used; otherwise falls back to the AI\'s own market knowledge, still floor-clamped
 - **v1.16.1 (combobox fix — Greenhouse "typed true into the Privacy Policy dropdown"):**
   - Greenhouse/react-select "dropdowns" are DOM text inputs; the AI treated one as a consent field and typed "true". `collectFormFields` now tags inputs with role=combobox / aria-autocomplete=list / select-ish classes as type "combobox"
   - `applyFills` is now async (executeScript awaits the returned promise): combobox fills type the option text, wait 700ms for the list to filter, then ArrowDown + Enter to select — the standard react-select/select2 keyboard path
@@ -206,7 +209,7 @@ tracker.js      — Tracker logic
 
 | Type | Handler | Description |
 |------|---------|-------------|
-| `FILL_FORM` | handleFillForm | Main form fill — returns JSON fill map |
+| `FILL_FORM` | handleFillForm | Main form fill — returns JSON fill map. Takes optional `jobDescription` (grabbed posting) for the market-aware salary rule |
 | `GENERATE_COVER_LETTER` | handleCoverLetter | Generates cover letter (style A or B) |
 | `GENERATE_EMAIL` | handleGenerateEmail | Generates application email |
 | `SEND_EMAIL` | handleSendEmail | Sends via Gmail API (resume PDF + cover letter text attachments) |
