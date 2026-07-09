@@ -332,10 +332,26 @@ ${contentRules}
 - Properly escape LaTeX special characters in content (%, &, #, _, $)
 Return ONLY the LaTeX source, starting with \\documentclass — no markdown fences, no commentary, no explanation.`;
 
-  const system = format === 'latex' ? systemLatex : systemText;
+  // When the candidate saved their own LaTeX resume source, EDIT it in place
+  // (preserve their template/fonts/layout) instead of generating a fresh design
+  const systemLatexEdit = `You are an expert resume writer, ATS (Applicant Tracking System) optimization specialist, and LaTeX typesetter.
+
+${profileText(profile)}
+
+You are given the candidate's EXISTING LaTeX resume source. Tailor its CONTENT to the job description while preserving the document's design exactly. Guidelines:
+${contentRules}
+- PRESERVE THE TEMPLATE: do NOT change the documentclass, preamble, packages, fonts, colors, custom commands, spacing, or overall layout — edit only the text content within the existing structure
+- You may reorder sections and items, and add/remove bullets, using the document's existing markup patterns
+- Escape LaTeX special characters in any new content (%, &, #, _, $)
+- The result must still compile with pdfLaTeX on Overleaf as a single file
+Return ONLY the complete modified LaTeX source, starting with \\documentclass — no markdown fences, no commentary.`;
+
+  const system = format === 'latex'
+    ? (profile.baseResumeTex ? systemLatexEdit : systemLatex)
+    : systemText;
 
   // Revision pass: work still-missing keywords into an existing draft
-  const user = (fixKeywords && fixKeywords.length && currentDraft)
+  let user = (fixKeywords && fixKeywords.length && currentDraft)
     ? `REVISION PASS. Below is the current tailored resume draft, followed by the job description.
 
 An ATS analysis found these job keywords are still missing from the draft: ${fixKeywords.join(', ')}
@@ -348,6 +364,10 @@ ${currentDraft}
 === JOB DESCRIPTION ===
 ${jobDescription}`
     : `Tailor the resume for this job:\n\n${jobDescription}`;
+
+  if (format === 'latex' && profile.baseResumeTex) {
+    user += `\n\n=== CANDIDATE'S EXISTING LATEX RESUME SOURCE (edit this, preserve its design) ===\n${profile.baseResumeTex}`;
+  }
 
   let result;
   if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);

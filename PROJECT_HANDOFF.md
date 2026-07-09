@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.9.0
+## Version: 1.10.0
 
 ## File Map
 
@@ -149,6 +149,10 @@ tracker.js      — Tracker logic
 - **v1.9.0 — Jobright-style tailoring + skip-filled fields:**
   - Tailoring prompt (`contentRules` in handleTailorResume) rewritten after analyzing a Jobright-tailored resume vs Hardip's own for an MD Anderson IAM job. Now enforces: verbatim keyword lifting from the posting, summary-first strategy (degree + strongest relevant cert + job's domain phrase in sentence one, never lead with unrelated experience), competencies ordered by job relevance, "familiarity with X" framing for adjacent skills, cutting references/irrelevant blocks, CERTIFICATIONS section elevated when posting emphasizes certs. Explicitly HARDENED against Jobright's bad behavior: never alter dates/durations, never invent duties (Jobright stretched a 1-day contract to 2 years — background-check risk)
   - Auto-fill now SKIPS already-filled fields: `collectFormFields` ignores text/textarea with values, selects with a real (non-placeholder) selection, radio groups with a checked option, checked checkboxes. `applyFills` additionally refuses to overwrite non-empty fields it didn't fill itself (`data-ai-filled` marker exempt). Benefits both ✨ Fill and ⚡ Easy Apply
+- **v1.10.0 — Tailor within the user's own LaTeX template:**
+  - New Settings field "Resume LaTeX Source" (`baseResumeTex` in FIELDS/storage) — Hardip pastes his Overleaf .tex there
+  - In LaTeX tailor mode, if `baseResumeTex` exists, `handleTailorResume` uses `systemLatexEdit`: edits the EXISTING source's content (posting-vocabulary tailoring per contentRules) while preserving documentclass/preamble/fonts/layout/custom commands — like Jobright edits the user's own template rather than regenerating. Without a saved source, falls back to fresh-LaTeX generation as before
+  - `baseResumeTex` added to popup tailor PROFILE_KEYS; appended to the user message as "CANDIDATE'S EXISTING LATEX RESUME SOURCE"
 - Content rules: no fabricated facts, job keywords mirrored, most relevant experience first, quantified achievements, ~1 page
 - Editable preview auto-saves per format (`lastTailoredResume` for plain, `lastTailoredLatex` for LaTeX)
 - Email integration: checkbox "✨ Use tailored resume instead" in the Email attachments block (with ready/none hint). Send flow reads the PLAIN text from storage (not the preview DOM — it may show LaTeX), converts to PDF, attaches as `resume_tailored.pdf`; warns if no plain version generated yet
