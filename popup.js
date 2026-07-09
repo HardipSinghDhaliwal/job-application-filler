@@ -1814,6 +1814,12 @@ fillBtn.addEventListener('click', async () => {
     'social security', 'valid driver', 'driver\'s license'
   ];
 
+  // Consent/acknowledgment checkboxes — check them client-side, no AI needed
+  const CONSENT_KEYWORDS = [
+    'acknowledge', 'agree', 'certify', 'consent', 'disclosure',
+    'terms', 'authorize', 'i have read', 'confirm'
+  ];
+
   const eligibilityFields = []; // handled client-side
   const aiFields = [];           // sent to AI
 
@@ -1822,22 +1828,26 @@ fillBtn.addEventListener('click', async () => {
     const isEligibility = field.type === 'radio' &&
       field.options?.some(o => /^yes$/i.test(o.trim())) &&
       ELIGIBILITY_KEYWORDS.some(kw => labelLow.includes(kw));
-    if (isEligibility) {
+    const isConsentCheckbox = field.type === 'checkbox' &&
+      CONSENT_KEYWORDS.some(kw => labelLow.includes(kw));
+    if (isEligibility || isConsentCheckbox) {
       eligibilityFields.push(field);
     } else {
       aiFields.push(field);
     }
   }
 
-  // Apply eligibility answers directly (pick the "Yes" option)
+  // Apply eligibility answers directly (pick the "Yes" option / check the box)
   let autoFilled = 0;
   if (eligibilityFields.length > 0) {
     // Group by frameId
     const eligFrameMap = {};
     for (const field of eligibilityFields) {
       if (!eligFrameMap[field.frameId]) eligFrameMap[field.frameId] = {};
-      const yesOption = field.options.find(o => /^yes$/i.test(o.trim())) || 'Yes';
-      eligFrameMap[field.frameId][String(field.idx)] = yesOption;
+      const value = field.type === 'checkbox'
+        ? 'true'
+        : (field.options.find(o => /^yes$/i.test(o.trim())) || 'Yes');
+      eligFrameMap[field.frameId][String(field.idx)] = value;
     }
     for (const [frameId, fillMap] of Object.entries(eligFrameMap)) {
       try {
@@ -2131,10 +2141,20 @@ function applyFills(fillMap) {
     if (el.tagName !== 'SELECT' && (el.value || '').trim() && !el.dataset.aiFilled) return;
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    // Full event simulation — SPA frameworks (Paycom, Workday, etc.) only
+    // register the value if it arrives like real typing
+    try { el.focus(); } catch (_) {}
+    el.dispatchEvent(new Event('focus', { bubbles: true }));
     if (setter) setter.call(el, value); else el.value = value;
-    el.dispatchEvent(new Event('input',  { bubbles: true }));
+    try {
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertText' }));
+    } catch (_) {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
     el.dispatchEvent(new Event('blur',   { bubbles: true }));
+    try { el.blur(); } catch (_) {}
     el.style.backgroundColor = '#f0fdf4';
     el.dataset.aiFilled = '1';
     count++;

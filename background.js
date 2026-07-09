@@ -244,6 +244,10 @@ RULES:
     - Industry codes, NAICS codes, or similar: look them up from the employer/role
     IMPORTANT: Only infer facts you are reasonably confident about. If you are uncertain (e.g. a small private company's exact address), use the city and state you do know and leave the street blank rather than guessing wrong.
 
+17. DATE FIELDS — use MM/DD/YYYY format unless the field's label or placeholder indicates another format (match it exactly). Derive employment start/end dates from the resume; when the resume only gives a month/year, use the 1st of the month.
+18. CURRENT JOB END DATE — for the candidate's current job (marked "Present" in the resume): if the end-date field is a free-text input, write "Present"; if it strictly requires a date, leave it as __SKIP__ even when marked required, and if there is a "currently employed" / "present" checkbox for that employer, check it instead.
+19. CONSENT / ACKNOWLEDGMENT checkboxes (agree to terms, acknowledge disclosure, certify accuracy, authorize verification) — always return "true".
+
 Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": "Yes", "cb:agreeTerms": "true"}`;
 
   const user = `Fill these form fields:\n\n${JSON.stringify(fields, null, 2)}`;
