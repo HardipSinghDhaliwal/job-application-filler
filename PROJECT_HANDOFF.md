@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.12.0
+## Version: 1.12.1
 
 ## File Map
 
@@ -159,6 +159,7 @@ tracker.js      — Tracker logic
   - host_permissions added: texlive.net, latexonline.cc. NOTE: resume content is sent to these public services when compiling
   - Untestable from the Cowork sandbox (texlive.net blocked by its allowlist) — verified against the documented latexcgi API; user-side testing required
 - **v1.12.0:** LaTeX mode also gets "⬆️ Compile & Upload to Page" (`tailorCompileUploadBtn`): COMPILE_LATEX → injects the compiled PDF into the page's resume file input via `injectPdfIntoFileInput` (all frames), saves to resume history on success — full website-application flow without leaving the popup even for LaTeX users
+- **v1.12.1 (bugfix):** "📋 Grab from Page" now runs in ALL frames and picks the frame with the longest description — iCIMS (e.g. careers-cotiviti.icims.com) and similar ATSs render the job description inside an iframe, so the top-frame-only grab returned nothing
 - Content rules: no fabricated facts, job keywords mirrored, most relevant experience first, quantified achievements, ~1 page
 - Editable preview auto-saves per format (`lastTailoredResume` for plain, `lastTailoredLatex` for LaTeX)
 - Email integration: checkbox "✨ Use tailored resume instead" in the Email attachments block (with ready/none hint). Send flow reads the PLAIN text from storage (not the preview DOM — it may show LaTeX), converts to PDF, attaches as `resume_tailored.pdf`; warns if no plain version generated yet

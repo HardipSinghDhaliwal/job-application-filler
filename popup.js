@@ -207,8 +207,9 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
 
   let result;
   try {
-    const [res] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id, allFrames: false },
+    // Run in ALL frames — sites like iCIMS embed the job description in an iframe
+    const frameResults = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
       func: () => {
         // ── Selectors tried in priority order ──────────────────────────────
         const descSelectors = [
@@ -270,7 +271,17 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
         return { title, description };
       }
     });
-    result = res.result;
+    // Pick the frame with the richest description (top page may be just a wrapper)
+    let best = { title: '', description: '' };
+    for (const fr of frameResults || []) {
+      const d = fr?.result;
+      if (!d) continue;
+      if ((d.description?.length || 0) > (best.description?.length || 0)) {
+        best = { title: d.title || best.title, description: d.description };
+      }
+      if (!best.title && d.title) best.title = d.title;
+    }
+    result = best;
   } catch (e) {
     btnEl.textContent = '❌ Failed';
     btnEl.disabled = false;
