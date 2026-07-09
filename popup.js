@@ -1427,8 +1427,9 @@ document.getElementById('easyApplyBtn').addEventListener('click', async () => {
         'resume','pdfBase64','references','certNames'
       ];
       const data = await chrome.storage.local.get(PROFILE_KEYS);
+      const { savedTailorDesc: jd } = await chrome.storage.local.get('savedTailorDesc');
       const fills = await chrome.runtime.sendMessage({
-        type: 'FILL_FORM', profile: data, fields: fieldsRes.result
+        type: 'FILL_FORM', profile: data, fields: fieldsRes.result, jobDescription: jd || ''
       });
       if (fills.data) {
         const fillMap = {};
@@ -2007,7 +2008,8 @@ fillBtn.addEventListener('click', async () => {
       fills = await chrome.runtime.sendMessage({
         type: 'FILL_FORM',
         profile: data,
-        fields: fieldsForAI
+        fields: fieldsForAI,
+        jobDescription: savedTailorDesc || ''
       });
     } catch (e) {
       setStatus('❌ Error calling AI: ' + e.message, 'error');

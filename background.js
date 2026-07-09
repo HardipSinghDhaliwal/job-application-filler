@@ -3,7 +3,7 @@ importScripts('bg-lib.js'); // shared PDF generators + page injectors (Smart App
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'FILL_FORM') {
-    handleFillForm(msg.profile, msg.fields)
+    handleFillForm(msg.profile, msg.fields, msg.jobDescription)
       .then(result => sendResponse(result))
       .catch(err   => sendResponse({ error: err.message }));
     return true;
@@ -204,7 +204,7 @@ function parseJSON(text) {
 }
 
 // ── FILL FORM ─────────────────────────────────────────────────────────────────
-async function handleFillForm(profile, fields) {
+async function handleFillForm(profile, fields, jobDescription = '') {
   const provider = profile.aiProvider || 'gemini';
 
   const system = `You are an expert job application assistant helping a candidate fill out job application forms.
@@ -216,7 +216,12 @@ RULES:
 2. NEVER use "__SKIP__" for required fields (marked required: true). Always provide an answer.
 3. For open-ended questions where the candidate lacks direct experience, write a 2-3 sentence answer using transferable skills — be honest but frame positively.
 4. For SELECT fields, pick the closest matching option text from the options list.
-5. For salary fields, use the candidate's desired salary.
+5. SALARY / EXPECTED PAY / DESIRED COMPENSATION fields — do NOT blindly enter the candidate's Desired Salary (${profile.salary || 'not set'}). Go by what the MARKET is offering, with the Desired Salary as a hard FLOOR:
+    a. FLOOR: never enter a number below the candidate's Desired Salary (${profile.salary || 'not set'}). It is the minimum, not the target.
+    b. MARKET RATE: estimate a fair current-market annual pay for THIS specific role using the job title, the seniority/years of experience the posting asks for, and the candidate's location (see profile — default Fresno, CA / remote-US unless the posting states elsewhere). Use your own up-to-date knowledge of US compensation.
+    c. IF the posting advertises a pay/salary range (check the JOB POSTING section at the end of the user message): if the range's TOP is AT or ABOVE the floor, enter a market-aligned number inside that range — aim at the upper-middle of what they advertise, but never above the range's top; if the range's TOP is BELOW the floor, enter the floor exactly (${profile.salary || ''}).
+    d. IF no range is advertised, enter your best market estimate for this role + location, never below the floor.
+    e. FORMAT: enter one clean number, no "$" and no range, matching the field's unit — if the field/label asks for hourly, divide the annual figure by 2080 and round to the nearest $0.50; otherwise round annual to the nearest $1,000. If the field explicitly has separate min/max inputs, put the floor in min and your market target in max.
 6. For "why are you pursuing a new opportunity" questions, write a brief professional answer about growth.
 7. Only use "__SKIP__" for optional fields where the candidate truly has nothing relevant.
 8. Keep open-ended answers concise — 2 to 4 sentences max.
@@ -263,7 +268,11 @@ RULES:
 
 Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": "Yes", "cb:agreeTerms": "true"}`;
 
-  const user = `Fill these form fields:\n\n${JSON.stringify(fields, null, 2)}`;
+  const user = `Fill these form fields:\n\n${JSON.stringify(fields, null, 2)}${
+    jobDescription && jobDescription.trim()
+      ? `\n\n=== JOB POSTING (context — use for the salary rule to read any advertised pay range) ===\n${jobDescription.trim().slice(0, 6000)}`
+      : ''
+  }`;
 
   if (provider === 'claude') return callClaude(profile.apiKey, system, user, profile.pdfBase64);
   if (provider === 'groq')   return callGroq(profile.groqKey, system, user);
