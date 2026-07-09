@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.8.0
+## Version: 1.9.0
 
 ## File Map
 
@@ -146,6 +146,9 @@ tracker.js      — Tracker logic
   - Settings card "📜 Certifications & Licenses": multi-file PDF upload (click or drag-drop, 5MB/file, same-name replaces), list with per-file Remove. Stored as `certifications` [{name, base64}]; `certNames` (comma-separated, no .pdf) auto-maintained and fed into `profileText` ("Certifications & Licenses" line) so form-fill AI knows what the candidate holds. Both keys included in backup export/import. Added `unlimitedStorage` permission
   - Popup "📜 Certs" section: lists saved certs with checkboxes → "⬆️ Upload Selected to Page" injects them via `injectCertFiles` (all frames): targets file inputs matching cert/license/credential/qualif/transcript/diploma, falls back to generic non-resume inputs; uses one `multiple` input for all files or distributes across inputs
   - Email attachments: "📜 Certifications" checkbox attaches all saved certs; `handleSendEmail` gained `extraAttachments` [{name, base64, mime}] param (works for SEND_FOLLOWUP too if ever passed)
+- **v1.9.0 — Jobright-style tailoring + skip-filled fields:**
+  - Tailoring prompt (`contentRules` in handleTailorResume) rewritten after analyzing a Jobright-tailored resume vs Hardip's own for an MD Anderson IAM job. Now enforces: verbatim keyword lifting from the posting, summary-first strategy (degree + strongest relevant cert + job's domain phrase in sentence one, never lead with unrelated experience), competencies ordered by job relevance, "familiarity with X" framing for adjacent skills, cutting references/irrelevant blocks, CERTIFICATIONS section elevated when posting emphasizes certs. Explicitly HARDENED against Jobright's bad behavior: never alter dates/durations, never invent duties (Jobright stretched a 1-day contract to 2 years — background-check risk)
+  - Auto-fill now SKIPS already-filled fields: `collectFormFields` ignores text/textarea with values, selects with a real (non-placeholder) selection, radio groups with a checked option, checked checkboxes. `applyFills` additionally refuses to overwrite non-empty fields it didn't fill itself (`data-ai-filled` marker exempt). Benefits both ✨ Fill and ⚡ Easy Apply
 - Content rules: no fabricated facts, job keywords mirrored, most relevant experience first, quantified achievements, ~1 page
 - Editable preview auto-saves per format (`lastTailoredResume` for plain, `lastTailoredLatex` for LaTeX)
 - Email integration: checkbox "✨ Use tailored resume instead" in the Email attachments block (with ready/none hint). Send flow reads the PLAIN text from storage (not the preview DOM — it may show LaTeX), converts to PDF, attaches as `resume_tailored.pdf`; warns if no plain version generated yet

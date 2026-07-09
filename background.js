@@ -298,14 +298,16 @@ Write a warm, story-driven cover letter. Guidelines:
 async function handleTailorResume(profile, jobDescription, format = 'text', fixKeywords = null, currentDraft = null) {
   const provider = profile.aiProvider || 'gemini';
 
-  const contentRules = `- Keep ALL facts truthful — NEVER invent employers, dates, titles, degrees, or skills the candidate does not have
-- Mirror the job description's exact keywords and phrasing wherever the candidate genuinely has that skill or experience
-- Reorder and rephrase experience bullets so the most relevant items for THIS job come first
-- Quantify achievements with numbers (%, scale, time saved) wherever the source resume supports it
-- Standard section headers: SUMMARY, SKILLS, EXPERIENCE, EDUCATION, PROJECTS (include only sections with content)
+  const contentRules = `- Keep ALL facts truthful — NEVER invent employers, titles, degrees, certifications, or skills the candidate does not have, and NEVER alter employment dates or durations
+- MIRROR THE POSTING'S EXACT VOCABULARY: lift key phrases verbatim from the job's responsibilities and requirements (e.g. if it says "joiner/mover/leaver processes", "access reviews", "least privilege" — use those exact words) wherever the candidate truthfully has that experience
+- PROFESSIONAL SUMMARY (3–4 sentences) is the highest-impact section. First sentence = degree + the candidate's strongest job-relevant certification + the job's core domain phrase. Remaining sentences reframe the candidate's REAL experience using the posting's own terminology. NEVER lead with experience unrelated to this job
+- CORE COMPETENCIES: a keyword line ordered by relevance to THIS job — the posting's exact terms first (only ones the candidate truthfully has); unrelated skills go last or are dropped
+- EXPERIENCE: rewrite bullets in the employer's vocabulary where truthful; reorder roles/bullets so the most job-relevant come first; quantify (%, scale, time) wherever the source resume supports it
+- For skills where the candidate has only adjacent or coursework exposure, use honest framing ("familiarity with X", "exposure to X") — never claim hands-on experience they lack
+- CUT what doesn't serve this application (references, low-relevance sub-blocks); keep to one page (~450–550 words)
+- Section order: SUMMARY, CORE COMPETENCIES, EXPERIENCE, EDUCATION, PROJECTS, PUBLICATIONS, CERTIFICATIONS (only sections with content; put CERTIFICATIONS higher if the posting emphasizes them)
 - First lines: full name, then location | phone | email | LinkedIn
-- Bullets lead with strong action verbs
-- Keep to one page of content (roughly 450–550 words)`;
+- Bullets lead with strong action verbs`;
 
   const systemText = `You are an expert resume writer and ATS (Applicant Tracking System) optimization specialist.
 
