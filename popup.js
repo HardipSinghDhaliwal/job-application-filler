@@ -686,9 +686,12 @@ function renderTailorScores(s) {
 }
 
 // Restore state across popup opens
-chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'savedTailorDesc', 'lastTailorCL', 'lastTailorScores'], (d) => {
+chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'savedTailorDesc', 'lastTailorCL', 'lastTailorScores', 'baseResumeTex'], (d) => {
   if (d.savedTailorDesc) document.getElementById('tailorJobDesc').value = d.savedTailorDesc;
-  tailorFormat = d.lastTailoredFormat === 'latex' ? 'latex' : 'text';
+  // LaTeX is the default whenever the user's template is saved
+  tailorFormat = d.lastTailoredFormat
+    ? (d.lastTailoredFormat === 'latex' ? 'latex' : 'text')
+    : ((d.baseResumeTex || '').trim() ? 'latex' : 'text');
   refreshTailorFormatUI();
   const content = tailorFormat === 'latex' ? d.lastTailoredLatex : d.lastTailoredResume;
   if (content) document.getElementById('tailorPanel').style.display = 'block';
@@ -1266,14 +1269,16 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
     return;
   }
 
-  // Tailored resume override — replaces the saved PDF when selected
-  // (read from storage: the preview textarea may currently show the LaTeX version)
-  const useTailored  = document.getElementById('useTailoredResume').checked;
-  const tStore       = await chrome.storage.local.get('lastTailoredResume');
-  const tailoredText = (tStore.lastTailoredResume || '').trim();
+  // Tailored resume override — replaces the saved PDF when selected.
+  // LaTeX-compiled version is preferred whenever it exists.
+  const useTailored   = document.getElementById('useTailoredResume').checked;
+  const tStore        = await chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'baseResumeTex']);
+  const tailoredText  = (tStore.lastTailoredResume || '').trim();
+  const tailoredLatex = (tStore.lastTailoredLatex || '').trim();
+  const preferLatex   = tStore.lastTailoredFormat === 'latex' && tailoredLatex;
 
-  if (useTailored && !tailoredText) {
-    statusEl.textContent = '⚠️ Generate a Plain (ATS) tailored resume first — click ✨ Tailor Resume.';
+  if (useTailored && !tailoredText && !tailoredLatex) {
+    statusEl.textContent = '⚠️ Generate a tailored resume first — click ✨ Tailor Resume.';
     statusEl.style.color = '#92400e';
     sendBtn.disabled = false;
     sendBtn.textContent = '🚀 Send Email';
@@ -1282,10 +1287,43 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
 
   let sendPdfBase64 = attachResume ? (data.pdfBase64 || null) : null;
   let sendPdfName   = attachResume ? (data.pdfName || 'resume.pdf') : null;
-  if (useTailored && tailoredText) {
+  if (useTailored && preferLatex) {
+    statusEl.textContent = '⏳ Compiling resume PDF...';
+    const comp = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source: tailoredLatex }).catch(() => null);
+    if (comp && !comp.error && comp.pdfBase64) {
+      sendPdfBase64 = comp.pdfBase64;
+      sendPdfName   = await candidateFileName('Resume.pdf');
+    } else if (tailoredText) {
+      sendPdfBase64 = btoa(unescape(encodeURIComponent(resumeToPdf(tailoredText))));
+      sendPdfName   = await candidateFileName('Resume.pdf');
+    } else {
+      statusEl.textContent = '❌ Resume compile failed — try again or switch to Plain mode.';
+      statusEl.style.color = '#b91c1c';
+      sendBtn.disabled = false;
+      sendBtn.textContent = '🚀 Send Email';
+      return;
+    }
+  } else if (useTailored && tailoredText) {
     sendPdfBase64 = btoa(unescape(encodeURIComponent(resumeToPdf(tailoredText))));
     sendPdfName   = await candidateFileName('Resume.pdf');
   }
+
+  // Cover letter: attach as a LaTeX-compiled PDF (matching the resume) when the
+  // user's template is saved; otherwise keep the classic .txt attachment
+  let clAttachment  = null;
+  let clTextForSend = coverLetterText;
+  if (coverLetterText && (tStore.baseResumeTex || '').trim()) {
+    statusEl.textContent = '⏳ Compiling cover letter PDF...';
+    const b64 = await clPdfBase64(coverLetterText);
+    clAttachment = { name: await candidateFileName('Cover_Letter.pdf'), base64: b64, mime: 'application/pdf' };
+    clTextForSend = null;
+  }
+
+  const extra = [];
+  if (document.getElementById('popupAttachCerts').checked && popupCerts.length) {
+    popupCerts.forEach(c => extra.push({ name: c.name, base64: c.base64, mime: 'application/pdf' }));
+  }
+  if (clAttachment) extra.push(clAttachment);
 
   let result;
   try {
@@ -1296,11 +1334,9 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
       body:            generatedEmail.body,
       pdfBase64:       sendPdfBase64,
       pdfName:         sendPdfName,
-      coverLetterText: coverLetterText,
-      coverLetterName: coverLetterText ? await candidateFileName('Cover_Letter.txt') : null,
-      extraAttachments: document.getElementById('popupAttachCerts').checked && popupCerts.length
-        ? popupCerts.map(c => ({ name: c.name, base64: c.base64, mime: 'application/pdf' }))
-        : null,
+      coverLetterText: clTextForSend,
+      coverLetterName: clTextForSend ? await candidateFileName('Cover_Letter.txt') : null,
+      extraAttachments: extra.length ? extra : null,
       senderName:      data.fullName || '',
       fromEmail:       document.getElementById('fromEmailSelect')?.value || null
     });
