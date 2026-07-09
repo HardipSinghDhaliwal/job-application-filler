@@ -256,9 +256,10 @@ RULES:
 
 17. DATE FIELDS — use MM/DD/YYYY format unless the field's label or placeholder indicates another format (match it exactly). Derive employment start/end dates from the resume; when the resume only gives a month/year, use the 1st of the month.
 18. CURRENT JOB END DATE — for the candidate's current job (marked "Present" in the resume): if the end-date field is a free-text input, write "Present"; if there is a "currently employed" / "present" checkbox for that employer, check it. If the field strictly requires a date AND is required with no such checkbox, use today's date (the candidate reviews everything before submitting).
-19. CONSENT / ACKNOWLEDGMENT checkboxes (agree to terms, acknowledge disclosure, certify accuracy, authorize verification) — always return "true".
+19. CONSENT / ACKNOWLEDGMENT checkboxes (agree to terms, acknowledge disclosure, certify accuracy, authorize verification) — always return "true". IMPORTANT: "true"/"false" are ONLY valid values for checkbox fields (idx starting "cb:" or "cbx:") — NEVER for text, combobox, or select fields.
 20. REFERRAL SOURCE / "How did you hear about us?" — NEVER skip. Use the profile's referral source if set; otherwise answer "Job Board", "Indeed", "Online", or for selects the closest option in the options list (e.g. "Other").
 21. JOB DUTIES / RESPONSIBILITIES for a listed employer — NEVER skip. Summarize 2–4 duties for that employer from the resume in 1–3 sentences. If the field doesn't name which employer, assume the most recent/current one. Fields with idx starting "ce:" are rich-text areas — treat them like textareas and provide full text answers.
+22. COMBOBOX fields (type "combobox") are searchable dropdowns whose options are hidden — answer with the exact SHORT text the matching option most likely shows: "Yes", "No", "I agree", "I acknowledge", a language name, a source like "LinkedIn" or "Indeed", etc. For privacy-policy or acknowledgment dropdowns answer "I agree". Answer affirmatively for standard eligibility questions per rule 15. NEVER answer "true" or "false" for a combobox.
 
 Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": "Yes", "cb:agreeTerms": "true"}`;
 

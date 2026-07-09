@@ -2209,7 +2209,13 @@ function collectFormFields() {
     const key = label + '|' + el.tagName + '|' + (el.name || el.id || idx);
     if (seen.has(key)) return;
     seen.add(key);
-    const field = { idx, label: label.slice(0, 120), type: el.type || el.tagName.toLowerCase(), name: el.name || el.id || '', required: el.required, currentValue: el.value || '' };
+    // Searchable dropdowns (react-select/select2 — Greenhouse etc.) are text
+    // inputs in the DOM; tag them so the AI answers with option text, not free text
+    const isCombo = el.tagName === 'INPUT' && (
+      el.getAttribute('role') === 'combobox' ||
+      el.getAttribute('aria-autocomplete') === 'list' ||
+      /combobox|select__input|select2/i.test(el.className || ''));
+    const field = { idx, label: label.slice(0, 120), type: isCombo ? 'combobox' : (el.type || el.tagName.toLowerCase()), name: el.name || el.id || '', required: el.required, currentValue: el.value || '' };
     if (el.tagName === 'SELECT') field.options = Array.from(el.options).map(o => o.text).slice(0, 20);
     fields.push(field);
   });
@@ -2385,8 +2391,9 @@ function reportEmptyRequired() {
 }
 
 // ── Injected into each frame: apply fills ────────────────────────────────────
-function applyFills(fillMap) {
+async function applyFills(fillMap) {
   let count = 0;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // Helper: get option label text for a radio/checkbox
   function getOptLabel(el) {
@@ -2399,19 +2406,50 @@ function applyFills(fillMap) {
     return el.value || '';
   }
 
-  // ── Text / textarea / select fills ──
-  const inputs = document.querySelectorAll(
+  // ── Text / textarea / select / combobox fills ──
+  const inputs = Array.from(document.querySelectorAll(
     'input:not([type="hidden"]):not([type="submit"]):not([type="button"])' +
     ':not([type="file"]):not([type="image"]):not([type="reset"])' +
     ':not([type="checkbox"]):not([type="radio"]), textarea, select'
-  );
-  inputs.forEach((el, idx) => {
+  ));
+  for (let idx = 0; idx < inputs.length; idx++) {
+    const el = inputs[idx];
     const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') return;
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
     const value = fillMap[String(idx)];
-    if (!value || value === '__SKIP__') return;
+    if (!value || value === '__SKIP__') continue;
     // Never overwrite a field the user (or the site) already filled
-    if (el.tagName !== 'SELECT' && (el.value || '').trim() && !el.dataset.aiFilled) return;
+    if (el.tagName !== 'SELECT' && (el.value || '').trim() && !el.dataset.aiFilled) continue;
+
+    const isCombo = el.tagName === 'INPUT' && (
+      el.getAttribute('role') === 'combobox' ||
+      el.getAttribute('aria-autocomplete') === 'list' ||
+      /combobox|select__input|select2/i.test(el.className || ''));
+
+    if (isCombo) {
+      // Searchable dropdown (react-select / select2 — Greenhouse etc.):
+      // type the option text, wait for the list to filter, pick with ↓ + Enter
+      try { el.focus(); } catch (_) {}
+      el.dispatchEvent(new Event('focus', { bubbles: true }));
+      const cSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      if (cSetter) cSetter.call(el, value); else el.value = value;
+      try {
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertText' }));
+      } catch (_) {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      await sleep(700);
+      const kd = (key, keyCode) => el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, keyCode, which: keyCode }));
+      kd('ArrowDown', 40);
+      await sleep(150);
+      kd('Enter', 13);
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.style.backgroundColor = '#f0fdf4';
+      el.dataset.aiFilled = '1';
+      count++;
+      continue;
+    }
+
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
     // Full event simulation — SPA frameworks (Paycom, Workday, etc.) only
@@ -2431,7 +2469,7 @@ function applyFills(fillMap) {
     el.style.backgroundColor = '#f0fdf4';
     el.dataset.aiFilled = '1';
     count++;
-  });
+  }
 
   // ── Radio button fills (key format: "r:groupName") ──
   Object.entries(fillMap).forEach(([key, value]) => {
