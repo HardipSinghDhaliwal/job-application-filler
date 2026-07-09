@@ -259,13 +259,13 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
           const el = document.querySelector(sel);
           if (el) {
             const text = el.innerText.replace(/\s+/g, ' ').trim();
-            if (text.length > 100) { description = text.slice(0, 4000); break; }
+            if (text.length > 100) { description = text.slice(0, 15000); break; }
           }
         }
 
-        // Last resort: grab body text up to 3000 chars
+        // Last resort: grab body text up to 12000 chars
         if (!description) {
-          description = document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 3000);
+          description = document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 12000);
         }
 
         return { title, description };
