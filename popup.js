@@ -462,6 +462,7 @@ function refreshTailorFormatUI() {
   document.getElementById('tailorPdfBtn').style.display      = isLatex ? 'none' : '';
   document.getElementById('tailorUploadBtn').style.display   = isLatex ? 'none' : '';
   document.getElementById('tailorTexBtn').style.display      = isLatex ? '' : 'none';
+  document.getElementById('tailorCompileBtn').style.display  = isLatex ? '' : 'none';
   document.getElementById('tailorOverleafBtn').style.display = isLatex ? '' : 'none';
   document.getElementById('tailorPanelTitle').textContent    = isLatex
     ? 'Tailored Resume — LaTeX source (editable)'
@@ -988,6 +989,52 @@ document.getElementById('tailorCLUploadBtn').addEventListener('click', async () 
     'application/pdf',
     document.getElementById('tailorCLUploadBtn')
   );
+});
+
+// Binary-safe download from base64 (used for compiled PDFs)
+function downloadBase64(b64, filename, mimeType) {
+  const byteStr = atob(b64);
+  const bytes = new Uint8Array(byteStr.length);
+  for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// Compile the LaTeX source server-side (TeXLive — same engine as Overleaf) and download the PDF
+document.getElementById('tailorCompileBtn').addEventListener('click', async () => {
+  const btn    = document.getElementById('tailorCompileBtn');
+  const source = document.getElementById('tailorPreview').value.trim();
+  if (!source) return;
+
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Compiling...';
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source });
+  } catch (e) {
+    result = { error: e.message };
+  }
+
+  btn.disabled = false;
+  if (result.error) {
+    btn.textContent = '❌ ' + (result.error.length > 40 ? result.error.slice(0, 40) + '…' : result.error);
+    document.getElementById('tailorStatus').textContent = '❌ ' + result.error;
+    document.getElementById('tailorStatus').style.color = '#b91c1c';
+    setTimeout(() => { btn.textContent = orig; }, 4000);
+    return;
+  }
+
+  downloadBase64(result.pdfBase64, await candidateFileName('Resume.pdf'), 'application/pdf');
+  btn.textContent = '✅ PDF downloaded!';
+  setTimeout(() => { btn.textContent = orig; }, 2500);
 });
 
 // Copy LaTeX to clipboard and open Overleaf in a new tab
