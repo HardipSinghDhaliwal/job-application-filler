@@ -461,9 +461,10 @@ function refreshTailorFormatUI() {
   document.getElementById('tailorTxtBtn').style.display      = isLatex ? 'none' : '';
   document.getElementById('tailorPdfBtn').style.display      = isLatex ? 'none' : '';
   document.getElementById('tailorUploadBtn').style.display   = isLatex ? 'none' : '';
-  document.getElementById('tailorTexBtn').style.display      = isLatex ? '' : 'none';
-  document.getElementById('tailorCompileBtn').style.display  = isLatex ? '' : 'none';
-  document.getElementById('tailorOverleafBtn').style.display = isLatex ? '' : 'none';
+  document.getElementById('tailorTexBtn').style.display           = isLatex ? '' : 'none';
+  document.getElementById('tailorCompileBtn').style.display       = isLatex ? '' : 'none';
+  document.getElementById('tailorCompileUploadBtn').style.display = isLatex ? '' : 'none';
+  document.getElementById('tailorOverleafBtn').style.display      = isLatex ? '' : 'none';
   document.getElementById('tailorPanelTitle').textContent    = isLatex
     ? 'Tailored Resume — LaTeX source (editable)'
     : 'Tailored Resume (editable)';
@@ -1035,6 +1036,51 @@ document.getElementById('tailorCompileBtn').addEventListener('click', async () =
   downloadBase64(result.pdfBase64, await candidateFileName('Resume.pdf'), 'application/pdf');
   btn.textContent = '✅ PDF downloaded!';
   setTimeout(() => { btn.textContent = orig; }, 2500);
+});
+
+// Compile the LaTeX source, then inject the resulting PDF into the page's resume upload field
+document.getElementById('tailorCompileUploadBtn').addEventListener('click', async () => {
+  const btn    = document.getElementById('tailorCompileUploadBtn');
+  const source = document.getElementById('tailorPreview').value.trim();
+  if (!source) return;
+
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Compiling...';
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source });
+  } catch (e) {
+    result = { error: e.message };
+  }
+
+  if (result.error) {
+    btn.disabled = false;
+    btn.textContent = '❌ Compile failed';
+    document.getElementById('tailorStatus').textContent = '❌ ' + result.error;
+    document.getElementById('tailorStatus').style.color = '#b91c1c';
+    setTimeout(() => { btn.textContent = orig; }, 3000);
+    return;
+  }
+
+  btn.textContent = '⏳ Uploading...';
+  const pdfName = await candidateFileName('Resume.pdf');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let ok = false;
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      func: injectPdfIntoFileInput,
+      args: [result.pdfBase64, pdfName]
+    });
+    ok = results.some(r => r.result === true);
+  } catch (_) {}
+
+  btn.disabled = false;
+  btn.textContent = ok ? '✅ Uploaded!' : '⚠️ No file input found';
+  setTimeout(() => { btn.textContent = orig; }, 2500);
+  if (ok) saveTailoredHistory();
 });
 
 // Copy LaTeX to clipboard and open Overleaf in a new tab
