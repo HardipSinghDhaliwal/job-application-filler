@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.16.0
+## Version: 1.16.1
 
 ## File Map
 
@@ -168,6 +168,10 @@ tracker.js      — Tracker logic
   - Custom checkbox support: `collectFormFields` now also collects `[role="checkbox"]` non-input elements (idx `cbx:<order-index>`, labels from aria-label/labelledby/closest label/parent text); `applyFills` clicks them. Fixes "Acknowledge Disclosure"-type widgets that aren't real checkboxes
   - Prompt rule 18 updated (required strict-date end date with no "current" checkbox → today's date as last resort) + new rules 20 (Referral Source never skipped — "Job Board"/"Indeed"/closest select option) and 21 (Job Duties never skipped — summarize from resume)
   - **Post-fill report**: after filling, `reportEmptyRequired` runs in all frames and lists required-but-still-empty fields (inputs/textareas/selects/radio groups/custom checkboxes) in the status bar: "⚠️ Still needs you: X · Y · Z" — tells the user exactly what to finish by hand and gives concrete debugging info for future fixes
+- **v1.16.1 (combobox fix — Greenhouse "typed true into the Privacy Policy dropdown"):**
+  - Greenhouse/react-select "dropdowns" are DOM text inputs; the AI treated one as a consent field and typed "true". `collectFormFields` now tags inputs with role=combobox / aria-autocomplete=list / select-ish classes as type "combobox"
+  - `applyFills` is now async (executeScript awaits the returned promise): combobox fills type the option text, wait 700ms for the list to filter, then ArrowDown + Enter to select — the standard react-select/select2 keyboard path
+  - Prompt: rule 19 hardened ("true"/"false" only for cb:/cbx: idx) + new rule 22 (combobox = answer with the exact short option text, "I agree" for policy dropdowns)
 - **v1.16.0 — LaTeX-ONLY (user decision — no fallbacks, no plain mode):**
   - Hardip has NOT saved `baseResumeTex` yet, so fresh-LaTeX generation is the active path; when he pastes his Overleaf source, template-editing takes over automatically
   - Format toggle hidden (ab-row display:none, listeners dormant); `tailorFormat` hard-set to 'latex'; ATS scoring + fix-gaps now run on the LaTeX source (fix-gaps sends format:'latex')
