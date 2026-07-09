@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.12.5
+## Version: 1.13.0
 
 ## File Map
 
@@ -168,6 +168,13 @@ tracker.js      — Tracker logic
   - Custom checkbox support: `collectFormFields` now also collects `[role="checkbox"]` non-input elements (idx `cbx:<order-index>`, labels from aria-label/labelledby/closest label/parent text); `applyFills` clicks them. Fixes "Acknowledge Disclosure"-type widgets that aren't real checkboxes
   - Prompt rule 18 updated (required strict-date end date with no "current" checkbox → today's date as last resort) + new rules 20 (Referral Source never skipped — "Job Board"/"Indeed"/closest select option) and 21 (Job Duties never skipped — summarize from resume)
   - **Post-fill report**: after filling, `reportEmptyRequired` runs in all frames and lists required-but-still-empty fields (inputs/textareas/selects/radio groups/custom checkboxes) in the status bar: "⚠️ Still needs you: X · Y · Z" — tells the user exactly what to finish by hand and gives concrete debugging info for future fixes
+- **v1.13.0 — 🚀 Smart Apply (one-click apply flow):**
+  - Toggle under the Fill button (`smartApplyToggle`, persisted `smartApplyEnabled`, default ON). Workflow: grab job description once on the posting page (Tailor section), then on the application page one click of ✨ Fill does EVERYTHING
+  - When enabled and `savedTailorDesc` has >50 chars: `smartTailorPipeline()` kicks off IN PARALLEL with the form fill — GENERATE_TAILORED_RESUME (latex if `baseResumeTex` saved, else text) + GENERATE_COVER_LETTER (last used style)
+  - Resume PDF: LaTeX → COMPILE_LATEX server-side; plain → `resumeToPdf`. Cover letter PDF: LaTeX mode wraps CL text via `clToLatex()` (article/11pt/1in margins + name header — matching typography family) and compiles it, falling back to `coverToPdf`; plain mode uses `coverToPdf`
+  - The normal stored-PDF injection is SKIPPED in Smart Apply; after the fill + post-fill report, the pipeline's PDFs are injected: resume via `injectPdfIntoFileInput`, CL via `injectCoverPdfIntoFileInput` (keyword-matched cover-letter inputs only, no generic fallback)
+  - Results persist to the tailor panels (lastTailoredLatex/lastTailoredResume/lastTailorCL) and resume history; status line summarizes: filled count · uploads · errors · still-needs-you list
+  - If toggle on but nothing grabbed → fill proceeds normally with an info notice
 - **v1.12.5:** Grab from Page description cap raised 4000 → 15000 chars (body-text fallback 3000 → 12000) — long postings (e.g. Greenhouse/SPINS) were truncated mid-sentence
 - **v1.12.4 (Paycom round 3):** contenteditable/rich-text field support — Paycom's "Job Duties" is a contenteditable div, invisible to input/textarea collection. `collectFormFields` now collects empty `[contenteditable]` elements (idx `ce:<order-index>`, type reported as textarea, labels from aria-label/labelledby/placeholder/parent text); `applyFills` fills via innerText + full typing-event simulation; `reportEmptyRequired` covers aria-required contenteditables; prompt rule 21 notes "ce:" fields are rich-text areas
 - Content rules: no fabricated facts, job keywords mirrored, most relevant experience first, quantified achievements, ~1 page
