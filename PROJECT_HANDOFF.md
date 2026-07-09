@@ -321,6 +321,18 @@ Tags so far: v1.7.0 (first commit — full extension as of ATS scoring/gap-fix/h
 
 ---
 
+## Session Learnings (July 2026 — read before editing)
+
+- **Folder-sync lag (critical):** after editing files via the file tools, the sandbox mount shows STALE/TRUNCATED copies for several minutes (size-capped at the pre-edit size; tails cut mid-line). NEVER `git add` from the mount right after edits — verify first (`node --check` all JS + manifest JSON parse + html tails = `</html>`). The proven workflow: apply every edit TWICE — once to the real files via Edit/Write, once to `/tmp/jafrepo` via python string-replacement patches with identical old/new strings — then commit/tag/bundle/push from the repo. Re-clone `/tmp/jafrepo` from `version-history.bundle` if the sandbox restarted.
+- **GitHub:** private repo `HardipSinghDhaliwal/job-application-filler`. Push needs a PAT that Hardip pastes in chat (never persist it). `api.github.com` is blocked in the sandbox; git-over-HTTPS to `github.com` works. Auth via `GIT_ASKPASS=/tmp/ap.sh` script.
+- **texlive.net / latexonline.cc are blocked in the sandbox** — compile features can't be tested here; verify against docs and have Hardip test.
+- **bg-lib.js duplication:** coverToPdf/resumeToPdf/clToLatex/injectPdfIntoFileInput/injectCoverPdfIntoFileInput exist in BOTH popup.js and bg-lib.js — any change must be made in both.
+- **Hardip's decisions:** LaTeX-only output (no plain mode, no fallbacks — v1.16.0); professional filenames from fullName; truthful tailoring only (no Jobright-style date fabrication).
+- **Hardip's pending to-dos:** paste his Overleaf .tex into ⚙️ Settings → "Resume LaTeX Source" (until then fresh-LaTeX generation runs); set Referral Source in Settings; combobox fix (v1.16.1) awaiting his re-test on the SPINS Greenhouse application; Smart Apply background flow (v1.14.0) tested once — resume uploaded, CL upload was the open question.
+- **Debug loop that works:** he reports a broken site + field names → the post-fill "⚠️ Still needs you:" status line identifies what the extension couldn't fill → fix per ATS (site-specific fixes so far: iCIMS iframes, Paycom events/rich-text/consent, Greenhouse comboboxes).
+
+---
+
 ## Notes for the Next Agent
 
 - Always edit files directly in the workspace folder — the extension loads from there
