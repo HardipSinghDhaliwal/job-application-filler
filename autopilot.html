@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Autopilot</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f5f7; color: #1a1a1a; }
+    .header { background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 20px 24px; display: flex; align-items: center; gap: 14px; }
+    .header .icon { font-size: 28px; }
+    .header h1 { font-size: 20px; font-weight: 700; color: #fff; }
+    .header p { font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 2px; }
+    .container { max-width: 1040px; margin: 0 auto; padding: 22px 16px 60px; }
+    .card { background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); margin-bottom: 18px; }
+    .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; }
+    .field { flex: 1; min-width: 200px; margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #555; margin-bottom: 5px; }
+    .field input[type=text], .field input[type=number], .field textarea, .field select {
+      width: 100%; padding: 9px 11px; border: 1px solid #e2e2e6; border-radius: 8px; font-size: 13px; font-family: inherit; background: #fafafa; }
+    .field textarea { resize: vertical; min-height: 60px; }
+    .field .hint { font-size: 11px; color: #999; margin-top: 4px; }
+    .checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+    .checks label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    .btn { padding: 10px 16px; border: none; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity .15s, transform .1s; }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+    .btn-ghost { background: #f0f0f3; color: #444; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-red { background: #ef4444; color: #fff; }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 7px; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    /* master switch */
+    .master { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .switch { position: relative; width: 52px; height: 28px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: #ccc; border-radius: 28px; transition: .2s; }
+    .slider::before { content: ""; position: absolute; height: 22px; width: 22px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+    .switch input:checked + .slider { background: #16a34a; }
+    .switch input:checked + .slider::before { transform: translateX(24px); }
+    .statgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .stat { background: #fafafa; border: 1px solid #eee; border-radius: 10px; padding: 12px; text-align: center; }
+    .stat .n { font-size: 22px; font-weight: 800; }
+    .stat .l { font-size: 11px; color: #888; margin-top: 2px; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+    .b-ready { background: #dbeafe; color: #1d4ed8; }
+    .b-submitted { background: #dcfce7; color: #166534; }
+    .b-skipped { background: #f3f4f6; color: #6b7280; }
+    .b-failed { background: #fee2e2; color: #991b1b; }
+    .b-ghost { background: #fef3c7; color: #92400e; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #999; }
+    .score-pill { font-weight: 800; padding: 2px 8px; border-radius: 8px; }
+    .warn { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; padding: 10px 14px; border-radius: 9px; font-size: 12.5px; margin-bottom: 14px; }
+    .kill { background: #fef2f2; border: 1px solid #fecaca; }
+    .logbox { max-height: 200px; overflow-y: auto; font-size: 12px; }
+    .logrow { padding: 5px 0; border-bottom: 1px solid #f4f4f4; color: #555; display: flex; gap: 8px; }
+    .logrow .t { color: #aaa; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .comp { display: flex; gap: 10px; align-items: center; }
+    a { color: #6366f1; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .muted { color: #999; font-size: 12px; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+  
+
+
+
+/* === DARK MODE (generated) === */
+/* base scaffolding so dark theme is complete */
+body.dark { background: #17171b !important; color: #e6e6ea !important; }
+body.dark input, body.dark select, body.dark textarea {
+  background: #232329 !important; color: #e6e6ea !important; border-color: #3a3a42 !important;
+}
+body.dark input::placeholder, body.dark textarea::placeholder { color: #7a7a83 !important; }
+body.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
+body.dark ::-webkit-scrollbar-thumb { background: #3a3a42; border-radius: 5px; }
+body.dark ::-webkit-scrollbar-track { background: #1c1c20; }
+body.dark a { color: #8fb0f6 !important; }
+/* floating toggle button */
+.theme-toggle {
+  position: fixed; top: 8px; right: 8px; z-index: 99999;
+  width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(140,140,140,0.22); color: inherit; font-size: 15px; line-height: 1;
+  display: flex; align-items: center; justify-content: center; padding: 0;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+}
+.theme-toggle:hover { background: rgba(140,140,140,0.34); }
+body.dark .theme-toggle { background: rgba(255,255,255,0.14); }
+body.dark .theme-toggle:hover { background: rgba(255,255,255,0.22); }
+.header .theme-toggle { position: static; box-shadow: none; align-self: center; flex-shrink: 0; }
+body.dark body { background: #26262b !important; color: #e8e8ea !important; }
+body.dark .card { background: #1e1e22 !important; }
+body.dark .field label { color: #c2c2ca !important; }
+body.dark .field input[type=text], body.dark .field input[type=number], body.dark .field textarea, body.dark .field select { border: 1px solid #38383f !important; background: #26262b !important; }
+body.dark .field .hint { color: #8e8e98 !important; }
+body.dark .btn-ghost { background: #2c2c31 !important; color: #cfcfd6 !important; }
+body.dark .btn-green { background: #15833f !important; }
+body.dark .btn-red { background: #dc2626 !important; }
+body.dark .slider { background: #3a3a40 !important; }
+body.dark .slider::before { background: #1e1e22 !important; }
+body.dark .switch input:checked + .slider { background: #15833f !important; }
+body.dark .stat { background: #26262b !important; border: 1px solid #33333a !important; }
+body.dark .stat .l { color: #9a9aa4 !important; }
+body.dark .b-ready { background: #1b3350 !important; color: #8fb0f6 !important; }
+body.dark .b-submitted { background: #153a26 !important; color: #63d98c !important; }
+body.dark .b-skipped { background: #2c2c31 !important; color: #a2a6b0 !important; }
+body.dark .b-failed { background: #3a1e1e !important; color: #f0a0a0 !important; }
+body.dark .b-ghost { background: #342a12 !important; color: #f0b673 !important; }
+body.dark th, body.dark td { border-bottom: 1px solid #33333a !important; }
+body.dark th { color: #8e8e98 !important; }
+body.dark .warn { background: #2e2212 !important; border: 1px solid #5a3a1a !important; color: #f0a879 !important; }
+body.dark .kill { background: #361a1a !important; border: 1px solid #5a2a2a !important; }
+body.dark .logrow { border-bottom: 1px solid #33333a !important; color: #c2c2ca !important; }
+body.dark .logrow .t { color: #86868f !important; }
+body.dark a { color: #a9adf7 !important; }
+body.dark .muted { color: #8e8e98 !important; }
+body.dark .toast { background: #3a3a42 !important; }
+body.dark [style*="background:#f0fdf4"] { background-color: #12281c !important; }
+body.dark [style*="border:1px solid #bbf7d0"] { border-color: 1px solid #2a5a3e !important; }
+body.dark [style*="color:#444"] { color: #cfcfd6 !important; }
+/* === END DARK MODE === */
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="icon">🚀</div>
+    <div style="flex:1">
+      <h1>Job Autopilot</h1>
+      <p>Auto-search · score · tailor · apply — with guardrails</p>
+    </div>
+    <button id="themeToggle" class="theme-toggle" title="Toggle dark mode">🌙</button>
+    <button class="btn btn-ghost" id="trackerLink">📊 Tracker</button>
+  </div>
+
+  <div class="container">
+    <!-- Master control -->
+    <div class="card">
+      <div class="master">
+        <div>
+          <h2 style="margin-bottom:4px">Autopilot</h2>
+          <div class="muted" id="statusLine">Loading…</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:16px">
+          <label class="switch" title="Turn the whole pipeline on/off">
+            <input type="checkbox" id="enabledSwitch" /><span class="slider"></span>
+          </label>
+          <button class="btn btn-primary" id="runNowBtn">▶ Run cycle now</button>
+        </div>
+      </div>
+      <div class="statgrid" style="margin-top:16px">
+        <div class="stat"><div class="n" id="stReady">0</div><div class="l">Ready</div></div>
+        <div class="stat"><div class="n" id="stSubmitted">0</div><div class="l">Submitted</div></div>
+        <div class="stat"><div class="n" id="stGhost">0</div><div class="l">Ghost-flagged</div></div>
+        <div class="stat"><div class="n" id="stToday">0</div><div class="l">Sent today</div></div>
+        <div class="stat"><div class="n" id="stCap">0</div><div class="l">Daily cap</div></div>
+      </div>
+    </div>
+
+    <!-- Auto-submit warning / kill switch -->
+    <div class="warn kill" id="killRow" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <span>⚠️ <b>Auto-submit</b> sends real applications with no click-through. Only jobs at/above your threshold, under the daily cap, and past the ghost filter are sent. Use the kill switch to stop everything instantly.</span>
+      <label class="checks" style="white-space:nowrap"><input type="checkbox" id="killSwitch" /> 🛑 Kill switch</label>
+    </div>
+
+    <!-- Settings -->
+    <div class="card">
+      <h2>⚙️ Settings</h2>
+      <div class="field">
+        <div class="hint" style="font-size:12.5px;color:#444;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px">
+          📋 This build pulls jobs from your <b>JobRight “Recommended”</b> page. Keep that tab open in Chrome (scroll down to load more cards), then click <b>Run cycle now</b>. Autopilot reads the cards, scores &amp; tailors them, and queues them below.
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Auto-submit</label>
+          <select id="autoSubmit"><option value="false">Off — queue for my review</option><option value="true">On — auto-send strong matches</option></select>
+        </div>
+        <div class="field"><label>Auto-submit threshold (0–100)</label><input type="number" id="autoSubmitThreshold" min="0" max="100" /></div>
+        <div class="field"><label>Min score to queue</label><input type="number" id="minScoreToQueue" min="0" max="100" /></div>
+        <div class="field"><label>Daily submit cap</label><input type="number" id="dailyCap" min="1" max="100" /></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Cycle interval (minutes, min 15)</label><input type="number" id="cycleMinutes" min="15" max="1440" /></div>
+        <div class="field"><label>Ghost-job filter</label><select id="ghostJobFilter"><option value="true">On — skip flagged jobs</option><option value="false">Off</option></select></div>
+      </div>
+      <button class="btn btn-primary" id="saveBtn">💾 Save settings</button>
+      <span class="muted" id="saveMsg" style="margin-left:10px"></span>
+    </div>
+
+    <!-- Queue -->
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">📋 Review queue</h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-green btn-sm" id="approveAllBtn">✅ Approve &amp; submit all ready</button>
+          <button class="btn btn-ghost btn-sm" id="clearQueueBtn">🗑️ Clear queue</button>
+        </div>
+      </div>
+      <div id="queueEmpty" class="muted" style="padding:14px 0">Queue is empty. Turn Autopilot on or hit “Run cycle now”.</div>
+      <table id="queueTable" style="display:none">
+        <thead><tr><th>Match</th><th>Job</th><th>Company</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="queueBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Activity log -->
+    <div class="card">
+      <h2>📜 Activity</h2>
+      <div class="logbox" id="logBox"><div class="muted">No activity yet.</div></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="autopilot-ui.js"></script>
+  <script src="theme.js"></script>
+</body>
+</html>

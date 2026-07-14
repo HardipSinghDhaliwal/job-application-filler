@@ -56,7 +56,7 @@ function resumeToPdf(text) {
     .replace(/[“”]/g, '"')
     .replace(/[–—]/g, '-')
     .replace(/[•●·]/g, '-')
-    .replace(/ /g, ' ')
+    .replace(/ /g, ' ')
     .replace(/[^\x0A\x20-\x7E]/g, '');
 
   const chW  = (fs, bold) => fs * (bold ? 0.545 : 0.5);
@@ -202,7 +202,7 @@ function injectPdfIntoFileInput(pdfBase64, pdfName) {
   const file = new File([blob], pdfName || 'resume.pdf', { type: 'application/pdf' });
 
   // Find resume-related file inputs first, then fall back to any file input
-  const allFileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
+  const allFileInputs = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
   const resumeKeywords = ['resume', 'cv', 'curriculum', 'document', 'upload', 'attach', 'file'];
 
   const target =
@@ -236,7 +236,7 @@ function injectCoverPdfIntoFileInput(b64, filename) {
   const file = new File([new Blob([bytes], { type: 'application/pdf' })], filename, { type: 'application/pdf' });
   const kw = ['cover', 'letter', 'motivation', 'statement'];
   const resumeKw = ['resume', 'cv', 'curriculum'];
-  const all = Array.from(document.querySelectorAll('input[type="file"]'));
+  const all = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
   const hint = el => (el.name + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
   let target = all.find(el => kw.some(k => hint(el).includes(k)));
   if (!target && all.length > 1) {

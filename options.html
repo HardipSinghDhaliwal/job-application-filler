@@ -273,9 +273,75 @@
       color: #4338ca;
       margin-left: 6px;
     }
-  </style>
+  
+
+
+
+/* === DARK MODE (generated) === */
+/* base scaffolding so dark theme is complete */
+body.dark { background: #17171b !important; color: #e6e6ea !important; }
+body.dark input, body.dark select, body.dark textarea {
+  background: #232329 !important; color: #e6e6ea !important; border-color: #3a3a42 !important;
+}
+body.dark input::placeholder, body.dark textarea::placeholder { color: #7a7a83 !important; }
+body.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
+body.dark ::-webkit-scrollbar-thumb { background: #3a3a42; border-radius: 5px; }
+body.dark ::-webkit-scrollbar-track { background: #1c1c20; }
+body.dark a { color: #8fb0f6 !important; }
+/* floating toggle button */
+.theme-toggle {
+  position: fixed; top: 8px; right: 8px; z-index: 99999;
+  width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(140,140,140,0.22); color: inherit; font-size: 15px; line-height: 1;
+  display: flex; align-items: center; justify-content: center; padding: 0;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+}
+.theme-toggle:hover { background: rgba(140,140,140,0.34); }
+body.dark .theme-toggle { background: rgba(255,255,255,0.14); }
+body.dark .theme-toggle:hover { background: rgba(255,255,255,0.22); }
+.header .theme-toggle { position: static; box-shadow: none; align-self: center; flex-shrink: 0; }
+body.dark body { background: #26262b !important; color: #e8e8ea !important; }
+body.dark header p { color: #b2b2bb !important; }
+body.dark .card { background: #1e1e22 !important; }
+body.dark .card .hint { color: #9a9aa4 !important; }
+body.dark .card .hint a { color: #a9adf7 !important; }
+body.dark label { color: #cfcfd6 !important; }
+body.dark input[type="password"], body.dark input[type="text"], body.dark textarea, body.dark select { border: 1px solid #38383f !important; color: #e8e8ea !important; background: #26262b !important; }
+body.dark input:focus, body.dark textarea:focus, body.dark select:focus { border-color: #6d70e0 !important; background: #1e1e22 !important; }
+body.dark .btn-secondary { background: #2c2c31 !important; color: #cfcfd6 !important; }
+body.dark .btn-secondary:hover { background: #33333a !important; }
+body.dark .provider-tab { border: 2px solid #38383f !important; background: #26262b !important; color: #cfcfd6 !important; }
+body.dark .provider-tab:hover { border-color: #3a4270 !important; background: #1e2040 !important; }
+body.dark .provider-tab.active { border-color: #6d70e0 !important; background: #1c2340 !important; color: #a3a8f5 !important; }
+body.dark .pdf-upload-area { border: 2px dashed #3a3a42 !important; background: #26262b !important; }
+body.dark .pdf-upload-area:hover, body.dark .pdf-upload-area.drag-over { border-color: #6d70e0 !important; background: #1c2340 !important; }
+body.dark #pdfLabel { color: #cfcfd6 !important; }
+body.dark .pdf-sub { color: #86868f !important; }
+body.dark .pdf-stored { background: #12281c !important; border: 1px solid #2a5a3e !important; color: #63d98c !important; }
+body.dark .ref-card { border: 1px solid #38383f !important; background: #26262b !important; }
+body.dark .ref-card h3 { color: #c2c2ca !important; }
+body.dark .btn-danger-sm { background: #3a1e1e !important; color: #f2a0a0 !important; }
+body.dark .btn-danger-sm:hover { background: #4a2222 !important; }
+body.dark #status.success { color: #5fd07f !important; }
+body.dark #status.error { color: #f28a8a !important; }
+body.dark .badge { background: #22284a !important; color: #a3a8f5 !important; }
+body.dark [style*="background:#d1fae5"] { background-color: #123626 !important; }
+body.dark [style*="background:#fef9c3"] { background-color: #34300f !important; }
+body.dark [style*="background:#fff"] { background-color: #1e1e22 !important; }
+body.dark [style*="border-top:1px solid #f0f0f0"] { border-color: 1px solid #33333a !important; }
+body.dark [style*="border:1px solid #d4a017"] { border-color: 1px solid #8a7020 !important; }
+body.dark [style*="border:1px solid #fde047"] { border-color: 1px solid #6a6020 !important; }
+body.dark [style*="color:#065f46"] { color: #5fe0a2 !important; }
+body.dark [style*="color:#1a1a1a"] { color: #e8e8ea !important; }
+body.dark [style*="color:#1d4ed8"] { color: #8fb0f6 !important; }
+body.dark [style*="color:#555"] { color: #c2c2ca !important; }
+body.dark [style*="color:#713f12"] { color: #e6b277 !important; }
+body.dark [style*="color:#aaa"] { color: #86868f !important; }
+/* === END DARK MODE === */
+</style>
 </head>
 <body>
+<button id="themeToggle" class="theme-toggle" title="Toggle dark mode">🌙</button>
 <div class="container">
   <header>
     <div class="logo">🤖</div>
@@ -937,5 +1003,6 @@
 </div>
 
 <script src="options.js"></script>
+  <script src="theme.js"></script>
 </body>
 </html>

@@ -402,7 +402,107 @@
     }
     #easyApplyConfirm p { font-size: 11px; color: #7c2d12; font-weight: 500; margin-bottom: 8px; }
     .ea-confirm-btns { display: flex; gap: 6px; }
-  </style>
+  
+
+
+
+/* === DARK MODE (generated) === */
+/* base scaffolding so dark theme is complete */
+body.dark { background: #17171b !important; color: #e6e6ea !important; }
+body.dark input, body.dark select, body.dark textarea {
+  background: #232329 !important; color: #e6e6ea !important; border-color: #3a3a42 !important;
+}
+body.dark input::placeholder, body.dark textarea::placeholder { color: #7a7a83 !important; }
+body.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
+body.dark ::-webkit-scrollbar-thumb { background: #3a3a42; border-radius: 5px; }
+body.dark ::-webkit-scrollbar-track { background: #1c1c20; }
+body.dark a { color: #8fb0f6 !important; }
+/* floating toggle button */
+.theme-toggle {
+  position: fixed; top: 8px; right: 8px; z-index: 99999;
+  width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(140,140,140,0.22); color: inherit; font-size: 15px; line-height: 1;
+  display: flex; align-items: center; justify-content: center; padding: 0;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+}
+.theme-toggle:hover { background: rgba(140,140,140,0.34); }
+body.dark .theme-toggle { background: rgba(255,255,255,0.14); }
+body.dark .theme-toggle:hover { background: rgba(255,255,255,0.22); }
+.header .theme-toggle { position: static; box-shadow: none; align-self: center; flex-shrink: 0; }
+body.dark body { background: #1e1e22 !important; color: #e8e8ea !important; }
+body.dark #status.info { background: #16283a !important; color: #8fb0f6 !important; }
+body.dark #status.success { background: #12281c !important; color: #63d98c !important; }
+body.dark #status.error { background: #361a1a !important; color: #f2a0a0 !important; }
+body.dark #status.loading { background: #241a34 !important; color: #c3a6f7 !important; }
+body.dark .spinner { border-top-color: #38383f !important; }
+body.dark .divider { border-top: 1px solid #33333a !important; }
+body.dark .btn-sm { border: 1px solid #38383f !important; background: #26262b !important; color: #cfcfd6 !important; }
+body.dark .btn-sm:hover { background: #2c2c31 !important; }
+body.dark .progress-bar { background: #22284a !important; }
+body.dark .count-badge { color: #b2b2bb !important; }
+body.dark .cover-section textarea { border: 1px solid #38383f !important; color: #dcdce0 !important; background: #26262b !important; }
+body.dark .cover-section textarea:focus { border-color: #6d70e0 !important; background: #1e1e22 !important; }
+body.dark .cover-label { color: #c2c2ca !important; }
+body.dark #coverLetterText { border: 1px solid #2a5a3e !important; color: #e8e8ea !important; background: #12281c !important; }
+body.dark #genCoverBtn { background: #241a34 !important; color: #c3a6f7 !important; border: 1px solid #4a4270 !important; }
+body.dark #genCoverBtn:hover { background: #2a2040 !important; }
+body.dark .email-section textarea, body.dark .email-section input[type="email"] { border: 1px solid #38383f !important; color: #dcdce0 !important; background: #26262b !important; }
+body.dark .email-section input[type="email"]:focus, body.dark .email-section textarea:focus { border-color: #6d70e0 !important; background: #1e1e22 !important; }
+body.dark #emailPreviewBox { background: #1a2030 !important; border: 1px solid #3a4270 !important; }
+body.dark #emailSubjectPreview { color: #a3a8f5 !important; }
+body.dark #emailBodyPreview { color: #dcdce0 !important; }
+body.dark #genEmailBtn { background: #16283a !important; color: #8fb0f6 !important; border: 1px solid #33507a !important; }
+body.dark #genEmailBtn:hover { background: #1b3350 !important; }
+body.dark #tailorResumeBtn { background: #2e2410 !important; color: #f0b673 !important; border: 1px solid #5a4a1a !important; }
+body.dark #tailorResumeBtn:hover { background: #342a12 !important; }
+body.dark #tailorPanel { border: 1px solid #5a4a1a !important; background: #2e2410 !important; }
+body.dark #tailorPreview { border: 1px solid #6a5620 !important; background: #1e1e22 !important; color: #e8e8ea !important; }
+body.dark #tailorPreview:focus { border-color: #8a6a1a !important; }
+body.dark .score-info .level { color: #e8e8ea !important; }
+body.dark .score-info .summary { color: #b2b2bb !important; }
+body.dark .salary-box { background: #12281c !important; border: 1px solid #2a5a3e !important; }
+body.dark .salary-box .title { color: #63d98c !important; }
+body.dark .salary-box .range { color: #5fe0a2 !important; }
+body.dark .salary-box .note { color: #9a9aa4 !important; }
+body.dark .kw-group .kw-label { color: #c2c2ca !important; }
+body.dark .chip-green { background: #153a26 !important; color: #63d98c !important; }
+body.dark .chip-red { background: #3a1e1e !important; color: #f0a0a0 !important; }
+body.dark .ab-btn { border: 1px solid #38383f !important; background: #26262b !important; color: #c2c2ca !important; }
+body.dark .ab-btn.active { background: #2a2040 !important; border-color: #8b6fe0 !important; color: #c3a6f7 !important; }
+body.dark .ab-btn:hover { background: #2c2c31 !important; }
+body.dark /* Easy Apply confirm bar */
+    #easyApplyConfirm { background: #2e2212 !important; border: 1px solid #5a3a1a !important; }
+body.dark #easyApplyConfirm p { color: #f0a879 !important; }
+body.dark [style*="background:#0ea5e9"] { background-color: #0284c7 !important; }
+body.dark [style*="background:#16a34a"] { background-color: #15833f !important; }
+body.dark [style*="background:#ede9fe"] { background-color: #2a2040 !important; }
+body.dark [style*="background:#f0f9ff"] { background-color: #16283a !important; }
+body.dark [style*="background:#f0fdf4"] { background-color: #12281c !important; }
+body.dark [style*="background:#f5f3ff"] { background-color: #241a34 !important; }
+body.dark [style*="background:#fafafa"] { background-color: #26262b !important; }
+body.dark [style*="background:#fff"] { background-color: #1e1e22 !important; }
+body.dark [style*="background:#fffbeb"] { background-color: #2e2410 !important; }
+body.dark [style*="border-top:1px solid #f0f0f0"] { border-color: 1px solid #33333a !important; }
+body.dark [style*="border:1px solid #bae6fd"] { border-color: 1px solid #2a4a66 !important; }
+body.dark [style*="border:1px solid #bbf7d0"] { border-color: 1px solid #2a5a3e !important; }
+body.dark [style*="border:1px solid #c4b5fd"] { border-color: 1px solid #6a5aa0 !important; }
+body.dark [style*="border:1px solid #ddd"] { border-color: 1px solid #38383f !important; }
+body.dark [style*="border:1px solid #ddd6fe"] { border-color: 1px solid #4a4270 !important; }
+body.dark [style*="border:1px solid #e5e5e5"] { border-color: 1px solid #38383f !important; }
+body.dark [style*="border:1px solid #fcd34d"] { border-color: 1px solid #6a5620 !important; }
+body.dark [style*="border:1px solid #fde68a"] { border-color: 1px solid #5a4a1a !important; }
+body.dark [style*="color:#0369a1"] { color: #6cb6ea !important; }
+body.dark [style*="color:#15803d"] { color: #63d98c !important; }
+body.dark [style*="color:#16a34a"] { color: #5fd07f !important; }
+body.dark [style*="color:#1a1a1a"] { color: #e8e8ea !important; }
+body.dark [style*="color:#444"] { color: #cfcfd6 !important; }
+body.dark [style*="color:#555"] { color: #c2c2ca !important; }
+body.dark [style*="color:#6d28d9"] { color: #c3a6f7 !important; }
+body.dark [style*="color:#888"] { color: #9a9aa4 !important; }
+body.dark [style*="color:#92400e"] { color: #f0b673 !important; }
+body.dark [style*="color:#999"] { color: #8e8e98 !important; }
+/* === END DARK MODE === */
+</style>
 </head>
 <body>
   <div class="header">
@@ -411,6 +511,7 @@
       <h1>AI Job Filler</h1>
       <p>Powered by AI</p>
     </div>
+    <button id="themeToggle" class="theme-toggle" title="Toggle dark mode">🌙</button>
     <div id="providerPill" title="Click to switch AI provider" style="
       display:flex;align-items:center;gap:5px;
       background:rgba(255,255,255,0.15);
@@ -427,9 +528,12 @@
   <div class="body">
     <button id="fillBtn">✨ Fill This Application</button>
 
+    <button id="grabJobMainBtn" style="width:100%;margin-top:8px;padding:9px;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">📋 Grab Job from Page</button>
+    <div id="grabMainStatus" style="font-size:10px;color:#16a34a;text-align:center;margin-top:5px;min-height:12px;"></div>
+
     <label style="display:flex;align-items:flex-start;gap:7px;font-size:11px;cursor:pointer;margin-top:8px;color:#444;line-height:1.4;">
       <input type="checkbox" id="smartApplyToggle" checked style="margin-top:1px;" />
-      <span>🚀 <b>Smart Apply</b> — also tailor &amp; upload resume + cover letter for this job (uses the job description you grabbed in ✨ Tailor Resume)</span>
+      <span>🚀 <b>Smart Apply</b> — also tailor &amp; upload resume + cover letter for this job (uses the job description grabbed above or in ✨ Tailor Resume)</span>
     </label>
 
     <div class="progress-bar" id="progressBar">
@@ -666,8 +770,12 @@
         <textarea id="tailorCLPreview" rows="8" placeholder="Your cover letter will appear here..." style="width:100%;padding:7px 10px;border:1px solid #c4b5fd;border-radius:6px;font-size:10.5px;font-family:inherit;background:#fff;box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
         <div class="cover-actions" style="margin-top:6px">
           <button class="btn-sm" id="tailorCLCopyBtn">📋 Copy</button>
-          <button class="btn-sm" id="tailorCLPdfBtn">⬇️ .pdf</button>
-          <button class="btn-sm" id="tailorCLUploadBtn">⬆️ Upload to Page</button>
+          <button class="btn-sm" id="tailorCLTexBtn">⬇️ .tex</button>
+        </div>
+        <div class="cover-actions" style="margin-top:5px">
+          <button class="btn-sm" id="tailorCLPdfBtn">🍃 Compile &amp; Download</button>
+          <button class="btn-sm" id="tailorCLUploadBtn">⬆️ Compile &amp; Upload to Page</button>
+          <button class="btn-sm" id="tailorCLOverleafBtn">Overleaf</button>
         </div>
       </div>
     </div>
@@ -712,5 +820,6 @@
   </div>
 
   <script src="popup.js"></script>
+  <script src="theme.js"></script>
 </body>
 </html>

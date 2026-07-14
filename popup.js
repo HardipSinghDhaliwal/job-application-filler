@@ -52,6 +52,32 @@ function setStatus(msg, type) {
   statusEl.className = type;
 }
 
+// Smart Apply runs in the background worker, so it keeps going after the popup
+// closes. This restores its live status every time the popup is (re)opened, so
+// you can click away and come back and still see "still working" instead of idle.
+(function restoreSmartApplyStatus() {
+  const renderSA = (s) => {
+    if (!s || !s.state) return;
+    const age = Date.now() - (s.ts || 0);
+    if (s.state === 'generating')      setStatus('🧵 Smart Apply: tailoring your resume + cover letter in the background… you can close this popup.', 'loading');
+    else if (s.state === 'compiling')  setStatus('🧵 Smart Apply: compiling PDFs (same engine as Overleaf)…', 'loading');
+    else if (s.state === 'uploading')  setStatus('⬆️ Smart Apply: uploading tailored resume + cover letter to the page…', 'loading');
+    else if (s.state === 'done' && age < 180000) {
+      const notes = [ s.resumeUploaded ? '📄 resume uploaded' : '📄 resume not uploaded',
+                      s.clUploaded ? '✍️ cover letter uploaded' : '✍️ cover letter not uploaded' ];
+      const errNote = s.errors && s.errors.length ? ` (${s.errors.join('; ')})` : '';
+      setStatus(`🚀 Smart Apply done: ${notes.join(' · ')}${errNote}.`,
+        (s.errors && s.errors.length) || !s.resumeUploaded ? 'info' : 'success');
+    } else if (s.state === 'error' && age < 180000) {
+      setStatus('❌ Smart Apply failed: ' + (s.error || 'unknown error'), 'error');
+    }
+  };
+  try {
+    chrome.storage.local.get('smartApplyStatus', (d) => renderSA(d.smartApplyStatus));
+    chrome.storage.onChanged.addListener((changes) => { if (changes.smartApplyStatus) renderSA(changes.smartApplyStatus.newValue); });
+  } catch (_) {}
+})();
+
 function setProgress(pct) {
   progressBar.classList.add('active');
   progressFill.style.width = pct + '%';
@@ -254,18 +280,20 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
           if (el) { title = el.innerText.trim(); break; }
         }
 
+        // Pick the LONGEST matching block, not the first — a short block (e.g. an
+        // AI-usage notice) can match a selector before the real description.
         let description = '';
         for (const sel of descSelectors) {
-          const el = document.querySelector(sel);
-          if (el) {
+          document.querySelectorAll(sel).forEach(el => {
             const text = el.innerText.replace(/\s+/g, ' ').trim();
-            if (text.length > 100) { description = text.slice(0, 15000); break; }
-          }
+            if (text.length > description.length) description = text.slice(0, 15000);
+          });
         }
 
-        // Last resort: grab body text up to 12000 chars
-        if (!description) {
-          description = document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 12000);
+        // If we still didn't find a substantial block, use the whole page body.
+        const bodyText = document.body.innerText.replace(/\s+/g, ' ').trim();
+        if (description.length < 400 && bodyText.length > description.length) {
+          description = bodyText.slice(0, 15000);
         }
 
         return { title, description };
@@ -312,6 +340,24 @@ document.getElementById('grabJobBtn').addEventListener('click', (e) => {
 });
 document.getElementById('grabJobBtnEmail').addEventListener('click', (e) => {
   grabJobFromPage('emailJobDesc', e.currentTarget);
+});
+
+// Main-page grab: pulls the JD and shares it with Smart Apply / Tailor / Email / Job Fit
+document.getElementById('grabJobMainBtn').addEventListener('click', async (e) => {
+  const statusEl = document.getElementById('grabMainStatus');
+  statusEl.textContent = '';
+  await grabJobFromPage('tailorJobDesc', e.currentTarget);   // saves savedTailorDesc (used by Smart Apply)
+  const txt = (document.getElementById('tailorJobDesc').value || '').trim();
+  if (txt.length > 50) {
+    chrome.storage.local.set({ savedJobDesc: txt, savedCoverDesc: txt });
+    const em = document.getElementById('emailJobDesc');   if (em) em.value = txt;
+    const an = document.getElementById('analyzeJobInput'); if (an) an.value = txt;
+    statusEl.style.color = '#16a34a';
+    statusEl.textContent = `✅ Grabbed ${txt.length.toLocaleString()} characters — Smart Apply will use this.`;
+  } else {
+    statusEl.style.color = '#b45309';
+    statusEl.textContent = '⚠️ Couldn\'t find a job description on this page.';
+  }
 });
 
 document.getElementById('coverToggleBtn').addEventListener('click', () => {
@@ -546,7 +592,7 @@ function injectCertFiles(certArr) {
     for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
     return new File([new Blob([bytes], { type: 'application/pdf' })], c.name, { type: 'application/pdf' });
   };
-  const all = Array.from(document.querySelectorAll('input[type="file"]'));
+  const all = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
   if (!all.length) return 0;
   const certKw   = ['cert', 'license', 'licence', 'credential', 'qualif', 'transcript', 'diploma'];
   const genericKw = ['additional', 'other', 'attach', 'document', 'upload', 'file'];
@@ -985,8 +1031,26 @@ document.getElementById('tailorCLPdfBtn').addEventListener('click', async () => 
   const b64 = await clPdfBase64(text);
   if (b64) downloadBase64(b64, await candidateFileName('Cover_Letter.pdf'), 'application/pdf');
   btn.disabled = false;
-  btn.textContent = b64 ? '⬇️ .pdf' : '❌ compile failed';
-  if (!b64) setTimeout(() => { btn.textContent = '⬇️ .pdf'; }, 2500);
+  btn.textContent = b64 ? '🍃 Compile & Download' : '❌ compile failed';
+  if (!b64) setTimeout(() => { btn.textContent = '🍃 Compile & Download'; }, 2500);
+});
+
+// Cover letter → download the LaTeX .tex source (matches the resume's .tex button)
+document.getElementById('tailorCLTexBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorCLPreview').value.trim();
+  if (!text) return;
+  const prof = await chrome.storage.local.get(['fullName', 'location', 'phone', 'email']);
+  downloadFile(clToLatex(text, prof), await candidateFileName('Cover_Letter.tex'), 'application/x-tex');
+});
+
+// Cover letter → copy the LaTeX source and open Overleaf (matches the resume's Overleaf button)
+document.getElementById('tailorCLOverleafBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorCLPreview').value.trim();
+  if (!text) return;
+  const prof = await chrome.storage.local.get(['fullName', 'location', 'phone', 'email']);
+  navigator.clipboard.writeText(clToLatex(text, prof)).then(() => {
+    chrome.tabs.create({ url: 'https://www.overleaf.com/project' });
+  });
 });
 
 // Inject the cover letter as a PDF into the page's cover letter upload field
@@ -1683,7 +1747,7 @@ async function injectCoverFile(content, filename, mimeType, btnEl) {
       for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
       const file = new File([new Blob([bytes], { type: mimeType })], filename, { type: mimeType });
       const kw = ['cover','letter','motivation','statement','message'];
-      const all = Array.from(document.querySelectorAll('input[type="file"]'));
+      const all = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
       const target = all.find(el => { const h=(el.name+el.id+(el.getAttribute('aria-label')||'')).toLowerCase(); return kw.some(k=>h.includes(k)); }) ||
         all.find(el => { const h=(el.name+el.id+(el.getAttribute('aria-label')||'')).toLowerCase(); return !['resume','cv','curriculum'].some(k=>h.includes(k)); }) ||
         all[1] || all[0];
@@ -1812,7 +1876,7 @@ function injectCoverPdfIntoFileInput(b64, filename) {
   const file = new File([new Blob([bytes], { type: 'application/pdf' })], filename, { type: 'application/pdf' });
   const kw = ['cover', 'letter', 'motivation', 'statement'];
   const resumeKw = ['resume', 'cv', 'curriculum'];
-  const all = Array.from(document.querySelectorAll('input[type="file"]'));
+  const all = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
   const hint = el => (el.name + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
   let target = all.find(el => kw.some(k => hint(el).includes(k)));
   if (!target && all.length > 1) {
@@ -2153,21 +2217,41 @@ function collectFormFields() {
   // ── Helper: get best label for an element ──
   function getLabel(el, idx) {
     let label = '';
+    // Search within the element's OWN root (shadow root or document) for label[for]
+    const root = (el.getRootNode && el.getRootNode()) || document;
     if (el.id) {
-      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      const lbl = (root.querySelector ? root.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null)
+               || document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
       if (lbl) label = lbl.innerText.trim();
     }
     if (!label) label = el.getAttribute('aria-label') || '';
-    if (!label) label = el.getAttribute('aria-labelledby')
-      ? document.getElementById(el.getAttribute('aria-labelledby'))?.innerText?.trim() || '' : '';
+    if (!label && el.getAttribute('aria-labelledby')) {
+      const lid = el.getAttribute('aria-labelledby');
+      const lbl = (root.getElementById && root.getElementById(lid)) || document.getElementById(lid);
+      if (lbl) label = lbl.innerText?.trim() || '';
+    }
     if (!label) label = el.getAttribute('placeholder') || '';
     if (!label) label = el.name || '';
+    // Custom / shadow-DOM fields (SmartRecruiters, Paylocity, etc.) put the question
+    // in a sibling or ancestor — often OUTSIDE the field's own shadow root. Walk up,
+    // CROSSING shadow boundaries via the host, checking preceding siblings first.
     if (!label) {
-      let node = el.parentElement;
-      for (let i = 0; i < 4 && node; i++) {
-        const text = node.innerText?.replace(/\s+/g, ' ').trim();
-        if (text && text.length < 80) { label = text; break; }
-        node = node.parentElement;
+      const own = (el.value || el.textContent || '').replace(/\s+/g, ' ').trim();
+      const clean = t => { let s = (t || '').replace(/\s+/g, ' ').trim(); if (own) s = s.replace(own, '').trim(); return s; };
+      let node = el;
+      for (let hop = 0; hop < 8 && node && !label; hop++) {
+        let parent = node.parentElement;
+        if (!parent) { const r = node.getRootNode && node.getRootNode(); parent = (r && r.host) ? r.host : null; }
+        node = parent;
+        if (!node) break;
+        const cands = [];
+        let sib = node.previousElementSibling;
+        for (let i = 0; i < 3 && sib; i++) { cands.push(sib); sib = sib.previousElementSibling; }
+        cands.push(node);
+        for (const c of cands) {
+          const text = clean(c.innerText || c.textContent);
+          if (text && text.length >= 2 && text.length <= 200) { label = text; break; }
+        }
       }
     }
     return label || `field_${idx}`;
@@ -2189,8 +2273,22 @@ function collectFormFields() {
     return el.value || el.id || '';
   }
 
+  // Traverse shadow DOM too — component-based ATS (SmartRecruiters, etc.) render
+  // their native inputs inside custom-element shadow roots that querySelectorAll
+  // can't see. Returns identical results to querySelectorAll on normal pages.
+  function deepQueryAll(sel, root) {
+    const r = root || document; const out = []; const seen = new Set();
+    const visit = (node) => {
+      let m; try { m = node.querySelectorAll(sel); } catch (_) { m = []; }
+      for (const el of m) if (!seen.has(el)) { seen.add(el); out.push(el); }
+      let all; try { all = node.querySelectorAll('*'); } catch (_) { all = []; }
+      for (const el of all) if (el.shadowRoot) visit(el.shadowRoot);
+    };
+    visit(r); return out;
+  }
+
   // ── Text / select inputs ──
-  const inputs = document.querySelectorAll(
+  const inputs = deepQueryAll(
     'input:not([type="hidden"]):not([type="submit"]):not([type="button"])' +
     ':not([type="file"]):not([type="image"]):not([type="reset"])' +
     ':not([type="checkbox"]):not([type="radio"]), textarea, select'
@@ -2219,12 +2317,28 @@ function collectFormFields() {
       /combobox|select__input|select2/i.test(el.className || ''));
     const field = { idx, label: label.slice(0, 120), type: isCombo ? 'combobox' : (el.type || el.tagName.toLowerCase()), name: el.name || el.id || '', required: el.required, currentValue: el.value || '' };
     if (el.tagName === 'SELECT') field.options = Array.from(el.options).map(o => o.text).slice(0, 20);
+    // Length limits: the maxlength attribute + any "max N words/characters" text near the field
+    const mlAttr = parseInt(el.getAttribute('maxlength'));
+    if (!isNaN(mlAttr) && mlAttr > 0) field.maxChars = mlAttr;
+    let limCtx = label + ' ';
+    let ln = el.closest('div, fieldset, li, section') || el.parentElement;
+    for (let i = 0; i < 3 && ln; i++) { limCtx += ' ' + (ln.innerText || ''); ln = ln.parentElement; }
+    limCtx = limCtx.replace(/\s+/g, ' ');
+    const wMatch = limCtx.match(/(?:max(?:imum)?\s*(?:of\s*)?|up to|no more than|within)\s*(\d{2,4})\s*words?/i)
+                || limCtx.match(/(\d{2,4})\s*words?\s*(?:max|maximum|or less|or fewer|limit)/i);
+    if (wMatch) field.wordLimit = parseInt(wMatch[1]);
+    const cMatch = limCtx.match(/(?:max(?:imum)?\s*(?:of\s*)?|up to|no more than|within)\s*(\d{2,5})\s*(?:characters?|chars?)/i)
+                || limCtx.match(/(\d{2,5})\s*(?:characters?|chars?)\s*(?:max|maximum|or less|limit)/i);
+    if (cMatch) field.charLimit = parseInt(cMatch[1]);
+    // Placeholder is a strong format hint (phone masks, date formats, etc.)
+    const ph = (el.getAttribute('placeholder') || '').trim();
+    if (ph && ph !== field.label) field.placeholder = ph.slice(0, 60);
     fields.push(field);
   });
 
   // ── Radio button groups ──
   const radioGroupMap = {};
-  document.querySelectorAll('input[type="radio"]').forEach(el => {
+  deepQueryAll('input[type="radio"]').forEach(el => {
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return;
     const name = el.name || el.id || 'radio_anon';
@@ -2276,7 +2390,7 @@ function collectFormFields() {
   });
 
   // ── Standalone checkboxes ──
-  document.querySelectorAll('input[type="checkbox"]').forEach((el, idx) => {
+  deepQueryAll('input[type="checkbox"]').forEach((el, idx) => {
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return;
     if (el.checked) return; // already checked — leave it alone
@@ -2295,7 +2409,7 @@ function collectFormFields() {
   });
 
   // ── Custom checkboxes (role="checkbox" divs/spans — Paycom & other SPAs) ──
-  document.querySelectorAll('[role="checkbox"]:not(input)').forEach((el, i) => {
+  deepQueryAll('[role="checkbox"]:not(input)').forEach((el, i) => {
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return;
     if (el.getAttribute('aria-checked') === 'true') return; // already checked
@@ -2319,7 +2433,7 @@ function collectFormFields() {
   });
 
   // ── Rich-text / contenteditable fields (Paycom "Job Duties" etc.) ──
-  document.querySelectorAll('[contenteditable="true"], [contenteditable=""]').forEach((el, i) => {
+  deepQueryAll('[contenteditable="true"], [contenteditable=""]').forEach((el, i) => {
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return;
     if ((el.innerText || '').trim()) return; // already has content
@@ -2379,12 +2493,12 @@ function reportEmptyRequired() {
     seen.add(label);
     out.push(label);
   });
-  document.querySelectorAll('[role="checkbox"][aria-required="true"]:not(input)').forEach(el => {
+  deepQueryAll('[role="checkbox"][aria-required="true"]:not(input)').forEach(el => {
     if (el.getAttribute('aria-checked') === 'true') return;
     const label = (el.getAttribute('aria-label') || el.parentElement?.innerText || 'checkbox').replace(/\s+/g, ' ').slice(0, 60);
     if (!seen.has(label)) { seen.add(label); out.push(label); }
   });
-  document.querySelectorAll('[contenteditable="true"][aria-required="true"], [contenteditable=""][aria-required="true"]').forEach(el => {
+  deepQueryAll('[contenteditable="true"][aria-required="true"], [contenteditable=""][aria-required="true"]').forEach(el => {
     if ((el.innerText || '').trim()) return;
     const label = (el.getAttribute('aria-label') || el.parentElement?.innerText || 'text area').replace(/\s+/g, ' ').slice(0, 60);
     if (!seen.has(label)) { seen.add(label); out.push(label); }
@@ -2408,12 +2522,24 @@ async function applyFills(fillMap) {
     return el.value || '';
   }
 
+  // Shadow-DOM-piercing query (matches collectFormFields so field indexes align).
+  function deepQueryAll(sel, root) {
+    const r = root || document; const out = []; const seen = new Set();
+    const visit = (node) => {
+      let m; try { m = node.querySelectorAll(sel); } catch (_) { m = []; }
+      for (const el of m) if (!seen.has(el)) { seen.add(el); out.push(el); }
+      let all; try { all = node.querySelectorAll('*'); } catch (_) { all = []; }
+      for (const el of all) if (el.shadowRoot) visit(el.shadowRoot);
+    };
+    visit(r); return out;
+  }
+
   // ── Text / textarea / select / combobox fills ──
-  const inputs = Array.from(document.querySelectorAll(
+  const inputs = deepQueryAll(
     'input:not([type="hidden"]):not([type="submit"]):not([type="button"])' +
     ':not([type="file"]):not([type="image"]):not([type="reset"])' +
     ':not([type="checkbox"]):not([type="radio"]), textarea, select'
-  ));
+  );
   for (let idx = 0; idx < inputs.length; idx++) {
     const el = inputs[idx];
     const style = window.getComputedStyle(el);
@@ -2429,22 +2555,59 @@ async function applyFills(fillMap) {
       /combobox|select__input|select2/i.test(el.className || ''));
 
     if (isCombo) {
-      // Searchable dropdown (react-select / select2 — Greenhouse etc.):
-      // type the option text, wait for the list to filter, pick with ↓ + Enter
+      // react-select commits ONLY when an option is clicked (mouse events), and its
+      // menu opens from the CONTROL element (not the inner input). So: open on the
+      // control, wait for options to actually render, then click the match. For a
+      // small list (Yes/No) we click directly without typing — react-select's input
+      // is React-controlled, so typing to filter is unreliable.
+      const val = String(value).trim();
+      const lc = val.toLowerCase();
+      const control = el.closest('[class*="control"]') || el.closest('[class*="select__"]') || el.parentElement || el;
+      const mev = type => new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, view: window });
+      const collect = () => {
+        const o = [];
+        const grab = n => {
+          try { n.querySelectorAll('[role="option"], [id*="-option-"], [class*="__option"]').forEach(e => o.push(e)); } catch (_) {}
+          try { n.querySelectorAll('*').forEach(e => { if (e.shadowRoot) grab(e.shadowRoot); }); } catch (_) {}
+        };
+        grab(document);
+        return o.filter(e => e.offsetParent !== null && (e.textContent || '').trim());
+      };
+
       try { el.focus(); } catch (_) {}
       el.dispatchEvent(new Event('focus', { bubbles: true }));
-      const cSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-      if (cSetter) cSetter.call(el, value); else el.value = value;
-      try {
-        el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertText' }));
-      } catch (_) {
-        el.dispatchEvent(new Event('input', { bubbles: true }));
+      try { control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })); } catch (_) {}
+      control.dispatchEvent(mev('mousedown'));
+      control.dispatchEvent(mev('mouseup'));
+      el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown', keyCode: 40, which: 40 }));
+
+      // Wait (poll) for the menu's options to render
+      let vis = [];
+      for (let t = 0; t < 10 && !vis.length; t++) { await sleep(180); vis = collect(); }
+
+      // Large list without our answer visible → type to filter, then re-collect
+      if (vis.length > 6 && !vis.some(o => o.textContent.trim().toLowerCase() === lc)) {
+        const cSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+        if (cSetter) cSetter.call(el, val); else el.value = val;
+        try { el.dispatchEvent(new InputEvent('input', { bubbles: true, data: val, inputType: 'insertText' })); }
+        catch (_) { el.dispatchEvent(new Event('input', { bubbles: true })); }
+        for (let t = 0; t < 8; t++) { await sleep(180); const v = collect(); if (v.length) { vis = v; break; } }
       }
-      await sleep(700);
-      const kd = (key, keyCode) => el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, keyCode, which: keyCode }));
-      kd('ArrowDown', 40);
-      await sleep(150);
-      kd('Enter', 13);
+
+      const match = vis.find(o => o.textContent.trim().toLowerCase() === lc)
+                 || vis.find(o => o.textContent.trim().toLowerCase().includes(lc))
+                 || (vis.length === 1 ? vis[0] : null);
+      if (match) {
+        try { match.scrollIntoView({ block: 'center' }); } catch (_) {}
+        try { match.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })); } catch (_) {}
+        match.dispatchEvent(mev('mousedown'));
+        match.dispatchEvent(mev('mouseup'));
+        match.dispatchEvent(mev('click'));
+      } else {
+        el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown', keyCode: 40, which: 40 }));
+        await sleep(120);
+        el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter', keyCode: 13, which: 13 }));
+      }
       el.dispatchEvent(new Event('change', { bubbles: true }));
       el.style.backgroundColor = '#f0fdf4';
       el.dataset.aiFilled = '1';
@@ -2452,15 +2615,23 @@ async function applyFills(fillMap) {
       continue;
     }
 
+    // intl-tel-input phone widgets re-format on input; setting "+1" + the 10 digits
+    // locks them to US so the number formats correctly instead of being mangled
+    // (e.g. "05 595740950"). Non-phone fields are unaffected.
+    let outValue = value;
+    if (el.type === 'tel' && (/iti__tel-input|intl-tel/i.test(el.className || '') || el.hasAttribute('data-intl-tel-input-id'))) {
+      const digits = String(value).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+      if (digits.length >= 7) outValue = '+1' + digits;
+    }
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
     // Full event simulation — SPA frameworks (Paycom, Workday, etc.) only
     // register the value if it arrives like real typing
     try { el.focus(); } catch (_) {}
     el.dispatchEvent(new Event('focus', { bubbles: true }));
-    if (setter) setter.call(el, value); else el.value = value;
+    if (setter) setter.call(el, outValue); else el.value = outValue;
     try {
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertText' }));
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: outValue, inputType: 'insertText' }));
     } catch (_) {
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }
@@ -2477,7 +2648,7 @@ async function applyFills(fillMap) {
   Object.entries(fillMap).forEach(([key, value]) => {
     if (!key.startsWith('r:') || !value || value === '__SKIP__') return;
     const groupName = key.slice(2);
-    const radios = document.querySelectorAll(`input[type="radio"][name="${CSS.escape(groupName)}"]`);
+    const radios = deepQueryAll(`input[type="radio"][name="${CSS.escape(groupName)}"]`);
     let matched = false;
     radios.forEach(radio => {
       if (matched) return;
@@ -2524,7 +2695,7 @@ async function applyFills(fillMap) {
   Object.entries(fillMap).forEach(([key, value]) => {
     if (!key.startsWith('ce:') || !value || value === '__SKIP__') return;
     const i = parseInt(key.slice(3));
-    const els = document.querySelectorAll('[contenteditable="true"], [contenteditable=""]');
+    const els = deepQueryAll('[contenteditable="true"], [contenteditable=""]');
     const el = els[i];
     if (!el || (el.innerText || '').trim()) return;
     try { el.focus(); } catch (_) {}
@@ -2548,7 +2719,7 @@ async function applyFills(fillMap) {
   Object.entries(fillMap).forEach(([key, value]) => {
     if (!key.startsWith('cbx:') || !/^(true|yes|checked|1)$/i.test(String(value).trim())) return;
     const i = parseInt(key.slice(4));
-    const els = document.querySelectorAll('[role="checkbox"]:not(input)');
+    const els = deepQueryAll('[role="checkbox"]:not(input)');
     const el = els[i];
     if (el && el.getAttribute('aria-checked') !== 'true') {
       el.click();
@@ -2561,7 +2732,7 @@ async function applyFills(fillMap) {
   Object.entries(fillMap).forEach(([key, value]) => {
     if (!key.startsWith('cb:') || !value || value === '__SKIP__') return;
     const cbId = key.slice(3);
-    const cb = document.querySelector(`input[type="checkbox"][name="${CSS.escape(cbId)}"], input[type="checkbox"][id="${CSS.escape(cbId)}"]`);
+    const cb = deepQueryAll(`input[type="checkbox"][name="${CSS.escape(cbId)}"], input[type="checkbox"][id="${CSS.escape(cbId)}"]`)[0];
     if (!cb) return;
     const shouldCheck = /^(true|yes|checked|1)$/i.test(value.trim());
     if (cb.checked !== shouldCheck) {
@@ -2589,7 +2760,7 @@ function injectPdfIntoFileInput(pdfBase64, pdfName) {
   const file = new File([blob], pdfName || 'resume.pdf', { type: 'application/pdf' });
 
   // Find resume-related file inputs first, then fall back to any file input
-  const allFileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
+  const allFileInputs = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
   const resumeKeywords = ['resume', 'cv', 'curriculum', 'document', 'upload', 'attach', 'file'];
 
   const target =
