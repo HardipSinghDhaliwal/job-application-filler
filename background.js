@@ -194,6 +194,37 @@ ${profile.references?.length ? `\n=== REFERENCES ===\n${profile.references.filte
 ).join('\n')}` : ''}`;
 }
 
+// Remove the em-dash (—) / en-dash (–) "AI tells" from written prose and replace
+// with natural punctuation. Only for free text — never touches regular hyphens (-)
+// used in phone numbers, dates, or copied dropdown options.
+function deAiDashes(s) {
+  if (typeof s !== 'string') return s;
+  return s.replace(/\s*[—–]\s*/g, ', ').replace(/ ,/g, ',').replace(/,\s*,/g, ',');
+}
+
+// Hard-enforce a field's length cap so the site can't reject/erase an over-limit
+// answer. Trims to a clean sentence/word boundary. Only for free-text answers.
+function enforceLimit(text, field) {
+  if (typeof text !== 'string' || !field) return text;
+  let t = text.trim();
+  const cutToSentence = (s, floor) => {
+    const p = Math.max(s.lastIndexOf('.'), s.lastIndexOf('!'), s.lastIndexOf('?'));
+    return (p > s.length * floor) ? s.slice(0, p + 1) : s;
+  };
+  if (field.wordLimit > 0) {
+    const words = t.split(/\s+/);
+    if (words.length > field.wordLimit) t = cutToSentence(words.slice(0, field.wordLimit).join(' '), 0.6);
+  }
+  const cl = field.charLimit || field.maxChars;
+  if (cl > 0 && t.length > cl) {
+    t = t.slice(0, cl);
+    const sp = t.lastIndexOf(' ');
+    if (sp > cl * 0.7) t = t.slice(0, sp);
+    t = cutToSentence(t, 0.6);
+  }
+  return t.trim();
+}
+
 // ── Parse JSON from AI response ───────────────────────────────────────────────
 function parseJSON(text) {
   const cleaned = text.replace(/```json?\n?/g, '').replace(/```/g, '').trim();
@@ -263,6 +294,15 @@ RULES:
 20. REFERRAL SOURCE / "How did you hear about us?" — NEVER skip. Use the profile's referral source if set; otherwise answer "Job Board", "Indeed", "Online", or for selects the closest option in the options list (e.g. "Other").
 21. JOB DUTIES / RESPONSIBILITIES for a listed employer — NEVER skip. Summarize 2–4 duties for that employer from the resume in 1–3 sentences. If the field doesn't name which employer, assume the most recent/current one. Fields with idx starting "ce:" are rich-text areas — treat them like textareas and provide full text answers.
 22. COMBOBOX fields (type "combobox") are searchable dropdowns whose options are hidden — answer with the exact SHORT text the matching option most likely shows: "Yes", "No", "I agree", "I acknowledge", a language name, a source like "LinkedIn" or "Indeed", etc. For privacy-policy or acknowledgment dropdowns answer "I agree". Answer affirmatively for standard eligibility questions per rule 15. NEVER answer "true" or "false" for a combobox.
+23. WRITE LIKE A REAL PERSON (open-ended answers only) — for any free-text answer you compose yourself ("why are you a good fit", "tell us about yourself", reasons for leaving, job duties, descriptions, any short-essay question): make it read like the candidate typed it, not like AI generated it. For these written answers:
+    - NEVER use an em-dash (—) or en-dash (–). Use a comma, a period, or the word "and" instead.
+    - Avoid AI-tell words and phrases: "leverage", "passionate", "delve", "robust", "seamless", "spearheaded", "tapestry", "testament", "moreover", "furthermore", "in today's fast-paced", "I am confident that", "excited to contribute", "align with", "thrilled to", "honed".
+    - Use plain, everyday wording. Vary sentence length. Contractions (I'm, I've) are fine. Sound natural and a little direct, not like a polished essay.
+    - This rule does NOT apply when you must copy an exact radio/select/combobox option — copy those verbatim, dashes and all (rules 10 and 22).
+24. LENGTH LIMITS — a field may include "maxChars", "charLimit", or "wordLimit". Your answer for that field MUST stay under the limit, because going over makes many sites (Ashby, Greenhouse, etc.) reject or silently erase it. Aim for about 80% of the cap and finish on a complete sentence. Example: a "Maximum 250 words" question should get roughly 180–210 words, never more than 250. If both a word and character limit exist, respect the stricter one.
+26. PHONE NUMBER fields (type "tel", or label/name containing phone/mobile/cell/tel) — enter the candidate's phone as the NATIONAL number only, formatted to match the field's "placeholder" if one is given: placeholder "(555) 555-5555" → "(559) 574-0950"; "555-555-5555" → "555-010-0199"; "5555555555" → "5550100199"; no hint → "555-010-0199". CRITICAL: do NOT add a country code ("+1" or a leading "1") to the phone box when the form has a separate country / dial-code selector (e.g. a "United States +1" dropdown) — that selector holds the country and the phone box holds only the 10 digits; adding "+1" there makes it "Invalid phone number". Only include "+1" when the phone field is the ONLY phone input AND its placeholder shows a country code. For a separate country-code / dial-code field or dropdown, answer "United States" (or "+1" if it clearly wants just the code).
+27. MATCH THE PLACEHOLDER FORMAT — when a field provides a "placeholder" that shows an example format (phone masks, dates like MM/DD/YYYY, IDs, etc.), format your answer to match it exactly: same separators, same digit count, same order.
+25. OPEN-ENDED / TEXTAREA QUESTIONS — ALWAYS answer these; NEVER leave them blank or return "__SKIP__", even when the field is optional. This covers any large free-text box (type "textarea", or idx starting "ce:") and any question such as: "summarize your special skills and qualifications", "tell us about yourself", "describe your relevant experience", "why do you want to work here / this role", "what makes you a good fit", "additional information / anything else you'd like us to know", motivation or cover-letter-style prompts, and job-duty descriptions. Write a genuine, specific 2–4 sentence answer built from the candidate's resume, skills, education, and work history. If the profile doesn't cover the exact thing asked, use the candidate's real transferable skills and experience — a thoughtful, modest answer ALWAYS beats a blank box. Leave such a box blank ONLY when the question truly does not apply to this candidate (e.g. it asks to describe a license or credential they clearly do not hold).
 
 Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": "Yes", "cb:agreeTerms": "true"}`;
 
@@ -272,9 +312,31 @@ Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": 
       : ''
   }`;
 
-  if (provider === 'claude') return callClaude(profile.apiKey, system, user, profile.pdfBase64);
-  if (provider === 'groq')   return callGroq(profile.groqKey, system, user);
-  return callGemini(profile.geminiKey, system, user, profile.pdfBase64);
+  let result;
+  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64);
+  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user);
+  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64);
+
+  // Safety net: strip AI-style dashes from FREE-TEXT answers only. Never touch
+  // radio/select/combobox values (must match an option exactly) or phone/date fields.
+  try {
+    const freeText = new Set();
+    const fieldByIdx = {};
+    for (const f of (fields || [])) {
+      const idx = String(f.idx);
+      fieldByIdx[idx] = f;
+      const t = (f.type || '').toLowerCase();
+      const choice = /^(r:|cb:|cbx:)/.test(idx) || ['select', 'select-one', 'radio', 'checkbox', 'combobox'].includes(t);
+      const free = /^ce:/.test(idx) || ['text', 'textarea', 'email', 'search', 'input', ''].includes(t);
+      if (free && !choice) freeText.add(idx);
+    }
+    if (result && result.data) {
+      for (const k of Object.keys(result.data)) {
+        if (freeText.has(k)) result.data[k] = enforceLimit(deAiDashes(result.data[k]), fieldByIdx[k]);
+      }
+    }
+  } catch (_) {}
+  return result;
 }
 
 // ── COVER LETTER ──────────────────────────────────────────────────────────────
@@ -293,6 +355,7 @@ Write a professional, achievement-focused cover letter. Guidelines:
 - Closing: confident, direct call-to-action — no begging or over-thanking
 - Tone: direct and confident, like talking to a hiring manager over coffee
 - BANNED: "leverage", "passionate", "results-driven", "proven track record", "seamless", "I'm a strong fit"
+- NEVER use em-dashes or en-dashes (the "—" and "–" characters); recruiters read them as AI-written. Use commas or periods instead, and write plainly like a real person, not a polished AI essay.
 - Do NOT use placeholder text — infer company name from the job description
 - Start with "Dear Hiring Team," if no specific name`;
 
@@ -308,6 +371,7 @@ Write a warm, story-driven cover letter. Guidelines:
 - Closing: express genuine enthusiasm for a conversation, not desperation
 - Tone: warm, personal, and natural — write like a smart human, not a resume with punctuation
 - BANNED: "leverage", "passionate", "results-driven", "proven track record", "seamless", "I'm a strong fit"
+- NEVER use em-dashes or en-dashes (the "—" and "–" characters); recruiters read them as AI-written. Use commas or periods instead, and write plainly like a real person, not a polished AI essay.
 - Do NOT use placeholder text — infer company name from the job description
 - Start with "Dear Hiring Team," if no specific name`;
 
@@ -322,7 +386,7 @@ Write a warm, story-driven cover letter. Guidelines:
   else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
   else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
 
-  return { text: result.text, style };
+  return { text: deAiDashes(result.text), style };
 }
 
 // ── TAILORED RESUME (ATS-optimized rewrite for a specific job) ────────────────
@@ -618,7 +682,7 @@ Return ONLY a JSON object: { "subject": "...", "body": "..." }`;
 
   try {
     const parsed = parseJSON(result.text);
-    return { subject: parsed.subject, body: parsed.body };
+    return { subject: parsed.subject, body: deAiDashes(parsed.body) };
   } catch (_) {
     throw new Error('Could not generate follow-up. Try again.');
   }
@@ -854,12 +918,12 @@ Example: {"subject": "Application for Software Engineer – Hardip Singh", "body
 
   try {
     const parsed = JSON.parse(result.text.replace(/```json?\n?/g, '').replace(/```/g, '').trim());
-    return { subject: parsed.subject, body: parsed.body };
+    return { subject: parsed.subject, body: deAiDashes(parsed.body) };
   } catch (_) {
     const subjectMatch = result.text.match(/"subject"\s*:\s*"([^"]+)"/);
     const bodyMatch    = result.text.match(/"body"\s*:\s*"([\s\S]+?)(?:"\s*\}|"$)/);
     if (subjectMatch && bodyMatch) {
-      return { subject: subjectMatch[1], body: bodyMatch[1].replace(/\\n/g, '\n') };
+      return { subject: subjectMatch[1], body: deAiDashes(bodyMatch[1].replace(/\\n/g, '\n')) };
     }
     throw new Error('Could not parse email response. Try again.');
   }

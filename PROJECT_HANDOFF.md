@@ -7,7 +7,7 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.18.0
+## Version: 1.19.0
 
 ## File Map
 
@@ -168,6 +168,10 @@ tracker.js      — Tracker logic
   - Custom checkbox support: `collectFormFields` now also collects `[role="checkbox"]` non-input elements (idx `cbx:<order-index>`, labels from aria-label/labelledby/closest label/parent text); `applyFills` clicks them. Fixes "Acknowledge Disclosure"-type widgets that aren't real checkboxes
   - Prompt rule 18 updated (required strict-date end date with no "current" checkbox → today's date as last resort) + new rules 20 (Referral Source never skipped — "Job Board"/"Indeed"/closest select option) and 21 (Job Duties never skipped — summarize from resume)
   - **Post-fill report**: after filling, `reportEmptyRequired` runs in all frames and lists required-but-still-empty fields (inputs/textareas/selects/radio groups/custom checkboxes) in the status bar: "⚠️ Still needs you: X · Y · Z" — tells the user exactly what to finish by hand and gives concrete debugging info for future fixes
+- **v1.19.0 — Dark mode (all pages):**
+  - New shared `theme.js` (loaded on popup/options/tracker/autopilot): persists choice in `chrome.storage.local` key `theme` ('dark'|'light'), defaults to the OS `prefers-color-scheme`, applies a `dark` class to `<html>`+`<body>`, syncs every open page via `storage.onChanged`, and drives a `#themeToggle` button (🌙/☀️)
+  - Toggle button: inline in the header for popup (before the provider pill) and autopilot (before the Tracker link) to avoid covering existing controls; floating top-right on options/tracker. Neutral translucent style so it shows on light and dark headers
+  - Dark CSS is GENERATED, not hand-written: `/tmp/darkgen.py` parses each page's `<style>` block (depth-aware; handles `@media`/`@keyframes`) plus inline `style=` attributes, and emits `body.dark ...` overrides using property-aware light->dark maps (BG/TEXT/BORDER). Brand gradients and white button text are left intact. Delimited by `/* === DARK MODE (generated) === */ ... /* === END DARK MODE === */` and the script is idempotent (safe to re-run to regenerate). NOTE: darkgen.py lives in /tmp (sandbox) — if the palette/UI changes, re-derive it or edit the generated block directly
 - **v1.18.0 — salary fill: AI decides fair pay per job (NO fixed floor):**
   - Supersedes v1.17.0's $85k-floor logic. Rule 5 now: determine a smart, fair number for the specific job — ignore any "desired salary" in the profile. If the posting states pay (JOB POSTING section or the field's own label), base the answer on it (upper-middle of a range; match/slightly-above a single "from" figure). If no pay is stated, estimate fair current-market pay from title + seniority + location. Same formatting handling (hourly ÷2080 @ $0.50, annual @ $1,000, separate min/max inputs). The `jobDescription` wiring from v1.17.0 is unchanged and still feeds the posting in
   - Hardip's decision: no personal salary floor at all — the AI is trusted to price each role
