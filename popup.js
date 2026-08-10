@@ -398,7 +398,7 @@ document.getElementById('genCoverBtn').addEventListener('click', async () => {
 
   const genBtn = document.getElementById('genCoverBtn');
   genBtn.disabled = true;
-  genBtn.innerHTML = '<div class="spinner" style="border-color:rgba(109,40,217,.3);border-top-color:#6d28d9;display:inline-block;width:12px;height:12px;border-width:2px;border-radius:50%;animation:spin .7s linear infinite;margin-right:6px"></div> Generating...';
+  genBtn.innerHTML = '<div class="spinner" style="border-color:rgba(109,40,217,.3);border-top-color:#6d28d9;display:inline-block;width:12px;height:12px;border-width:2px;border-radius:50%;animation:spin .7s linear infinite;margin-right: var(--sp-2)"></div> Generating...';
 
   const jobDesc = document.getElementById('jobDescInput').value.trim();
 
@@ -546,7 +546,7 @@ function renderPopupCerts() {
   const lbl  = document.getElementById('popupCertsLabel');
   if (lbl) lbl.textContent = popupCerts.length ? `(${popupCerts.length} saved)` : '(none saved)';
   if (!popupCerts.length) {
-    list.innerHTML = '<p style="font-size:11px;color:var(--ink-secondary);margin:0;">No certifications saved — add them in ⚙️ Settings.</p>';
+    list.innerHTML = '<p style="font-size:11px;color:var(--ink-secondary);margin: 0;">No certifications saved — add them in ⚙️ Settings.</p>';
     btn.disabled = true;
     return;
   }
@@ -554,7 +554,7 @@ function renderPopupCerts() {
   list.innerHTML = '';
   popupCerts.forEach((c, i) => {
     const label = document.createElement('label');
-    label.style.cssText = 'display:flex;align-items:center;gap:7px;font-size:11px;cursor:pointer;background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-sm);padding:6px 9px;';
+    label.style.cssText = 'display:flex;align-items:center;gap: var(--sp-2);font-size:11px;cursor:pointer;background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-sm);padding: var(--sp-2) var(--sp-3);';
     const cb = document.createElement('input');
     cb.type = 'checkbox'; cb.checked = true; cb.dataset.idx = i;
     const span = document.createElement('span');
