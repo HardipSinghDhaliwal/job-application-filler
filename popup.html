@@ -57,7 +57,9 @@
       transition: opacity 0.2s, transform 0.1s;
     }
 
-    #fillBtn:hover { opacity: 0.9; }
+    @media (hover: hover) and (pointer: fine) {
+      #fillBtn:hover { opacity: 0.9; }
+    }
     #fillBtn:active { transform: scale(0.97); }
     #fillBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -112,7 +114,9 @@
       transition: background 0.15s;
     }
 
-    .btn-sm:hover { background: #f0f0f0; }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-sm:hover { background: #f0f0f0; }
+    }
 
     .progress-bar {
       height: 4px;
@@ -214,7 +218,9 @@
       transition: background 0.15s;
     }
 
-    #genCoverBtn:hover { background: var(--surface-sunk); }
+    @media (hover: hover) and (pointer: fine) {
+      #genCoverBtn:hover { background: var(--surface-sunk); }
+    }
     #genCoverBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     /* ── Email section ── */
@@ -276,7 +282,9 @@
       transition: opacity 0.2s;
     }
 
-    #sendEmailBtn:hover { opacity: 0.9; }
+    @media (hover: hover) and (pointer: fine) {
+      #sendEmailBtn:hover { opacity: 0.9; }
+    }
     #sendEmailBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     #genEmailBtn {
@@ -293,7 +301,9 @@
       transition: background 0.15s;
     }
 
-    #genEmailBtn:hover { background: #dbeafe; }
+    @media (hover: hover) and (pointer: fine) {
+      #genEmailBtn:hover { background: #dbeafe; }
+    }
     #genEmailBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     /* ── Tailor Resume ── */
@@ -322,7 +332,9 @@
       transition: background 0.15s;
     }
 
-    #tailorResumeBtn:hover { background: var(--surface-sunk); }
+    @media (hover: hover) and (pointer: fine) {
+      #tailorResumeBtn:hover { background: var(--surface-sunk); }
+    }
     #tailorResumeBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     #tailorPanel {
@@ -392,7 +404,9 @@
       cursor: pointer; color: var(--ink-secondary); transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
     }
     .ab-btn.active { background: var(--surface-sunk); border-color: #a78bfa; color: var(--ink); }
-    .ab-btn:hover { background: #f0f0f0; }
+    @media (hover: hover) and (pointer: fine) {
+      .ab-btn:hover { background: #f0f0f0; }
+    }
 
     /* ── Easy Apply ── */
     #easyApplyBtn {
@@ -401,7 +415,9 @@
       background: var(--accent);
       transition: opacity 0.2s; display: none;
     }
-    #easyApplyBtn:hover { opacity: 0.9; }
+    @media (hover: hover) and (pointer: fine) {
+      #easyApplyBtn:hover { opacity: 0.9; }
+    }
 
     /* Easy Apply confirm bar */
     #easyApplyConfirm {
