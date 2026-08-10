@@ -144,14 +144,18 @@
       color: var(--accent-ink);
     }
 
-    .btn-primary:hover { background-color: var(--accent-hover); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover { background-color: var(--accent-hover); }
+    }
 
     .btn-secondary {
       background: #f0f0f0;
       color: var(--ink-secondary);
     }
 
-    .btn-secondary:hover { background: #e5e5e5; }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-secondary:hover { background: #e5e5e5; }
+    }
 
     .provider-tabs {
       display: flex;
@@ -175,7 +179,9 @@
       transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
     }
 
-    .provider-tab:hover { border-color: #c7d2fe; background: #f0f0ff; }
+    @media (hover: hover) and (pointer: fine) {
+      .provider-tab:hover { border-color: #c7d2fe; background: #f0f0ff; }
+    }
 
     .provider-tab.active {
       border-color: var(--accent);
@@ -195,9 +201,9 @@
       background: var(--surface-sunk);
     }
 
-    .pdf-upload-area:hover, .pdf-upload-area.drag-over {
-      border-color: var(--accent);
-      background: var(--surface-sunk);
+    @media (hover: hover) and (pointer: fine) {
+      .pdf-upload-area:hover, .pdf-upload-area.drag-over { border-color: var(--accent);
+      background: var(--surface-sunk); }
     }
 
     .pdf-icon { font-size: 28px; margin-bottom: var(--sp-2); }
@@ -250,7 +256,9 @@
       cursor: pointer;
     }
 
-    .btn-danger-sm:hover { background: #fecaca; }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-danger-sm:hover { background: #fecaca; }
+    }
 
     .save-row {
       display: flex;
