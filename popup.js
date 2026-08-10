@@ -398,7 +398,7 @@ document.getElementById('genCoverBtn').addEventListener('click', async () => {
 
   const genBtn = document.getElementById('genCoverBtn');
   genBtn.disabled = true;
-  genBtn.innerHTML = '<div class="spinner" style="border-color:rgba(109,40,217,.3);border-top-color:#6d28d9;display:inline-block;width:12px;height:12px;border-width:2px;border-radius:50%;animation:spin .7s linear infinite;margin-right: var(--sp-2)"></div> Generating...';
+  genBtn.innerHTML = '<div class="spinner spinner-inline"></div> Generating...';
 
   const jobDesc = document.getElementById('jobDescInput').value.trim();
 
