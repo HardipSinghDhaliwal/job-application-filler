@@ -23,7 +23,7 @@
     .field .hint { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: var(--sp-1); }
     .checks { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
     .checks label { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-base); cursor: pointer; }
-    .btn { padding: var(--sp-3) var(--sp-4); border: none; border-radius: var(--r-md); font-size: var(--text-base); font-weight: 700; cursor: pointer; transition: opacity .15s, transform .1s; }
+    .btn { padding: var(--sp-3) var(--sp-4); border: none; border-radius: var(--r-md); font-size: var(--text-base); font-weight: 700; cursor: pointer; transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
     .btn:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: var(--accent-ink); }
     .btn-ghost { background: #f0f0f3; color: var(--ink-secondary); }
@@ -62,8 +62,15 @@
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     .muted { color: var(--ink-secondary); font-size: var(--text-sm); }
-    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: var(--accent-ink); padding: var(--sp-3) var(--sp-6); border-radius: var(--r-md); font-size: var(--text-base); opacity: 0; transition: opacity .2s; pointer-events: none; }
-    .toast.show { opacity: 1; }
+    .toast { position: fixed; bottom: 20px; left: 50%; background: var(--ink); color: var(--accent-ink); padding: var(--sp-3) var(--sp-6); border-radius: var(--r-md); font-size: var(--text-base); opacity: 0; transform: translateX(-50%) translateY(8px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); pointer-events: none; }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      transition-duration: var(--dur-fast);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .toast, .toast.show { transform: translateX(-50%); }
+    }
   
 
 
