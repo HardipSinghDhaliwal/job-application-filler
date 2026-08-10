@@ -1,3 +1,23 @@
+
+// Modal visibility. `open` flips display; `visible` is added on the next
+// animation frame so the CSS transition has a start value to animate from,
+// and removed before `open` on close so the exit transition can play.
+function showModal(el) {
+  if (typeof el === 'string') el = document.getElementById(el);
+  if (!el) return;
+  el.classList.add('open');
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('visible')));
+}
+function hideModal(el) {
+  if (typeof el === 'string') el = document.getElementById(el);
+  if (!el) return;
+  el.classList.remove('visible');
+  const done = () => { el.classList.remove('open'); el.removeEventListener('transitionend', done); };
+  el.addEventListener('transitionend', done);
+  // Fallback: if the transition is suppressed (reduced motion) transitionend
+  // may not fire, so never leave the overlay stuck open.
+  setTimeout(done, 400);
+}
 // Application Tracker logic
 
 let apps = [];
@@ -408,7 +428,7 @@ window.openFollowUp = async function(id) {
     }
   }
 
-  modal.classList.add('open');
+  showModal(modal);
 
   // Generate the follow-up email in the background
   const genBtn = document.getElementById('fuSendBtn');
@@ -508,11 +528,11 @@ async function generateCLPreview() {
 
 // Close modal
 document.getElementById('fuCancelBtn').addEventListener('click', () => {
-  document.getElementById('followUpModal').classList.remove('open');
+  hideModal('followUpModal');
 });
 document.getElementById('followUpModal').addEventListener('click', (e) => {
   if (e.target === document.getElementById('followUpModal')) {
-    document.getElementById('followUpModal').classList.remove('open');
+    hideModal('followUpModal');
   }
 });
 
@@ -595,7 +615,7 @@ document.getElementById('fuSendBtn').addEventListener('click', async () => {
         : `Follow-up sent ${new Date().toLocaleDateString()}`;
       save(); renderAll();
     }
-    setTimeout(() => document.getElementById('followUpModal').classList.remove('open'), 2000);
+    setTimeout(() => hideModal('followUpModal'), 2000);
   }
 });
 
@@ -631,15 +651,15 @@ window.viewResume = function(id) {
     clField.style.display = 'none';
   }
 
-  document.getElementById('resumeModal').classList.add('open');
+  showModal('resumeModal');
 };
 
 document.getElementById('rmCloseBtn')?.addEventListener('click', () => {
-  document.getElementById('resumeModal').classList.remove('open');
+  hideModal('resumeModal');
 });
 document.getElementById('resumeModal')?.addEventListener('click', (e) => {
   if (e.target === document.getElementById('resumeModal')) {
-    document.getElementById('resumeModal').classList.remove('open');
+    hideModal('resumeModal');
   }
 });
 
@@ -761,15 +781,15 @@ document.getElementById('syncGmailBtn')?.addEventListener('click', async () => {
     </div>
   `).join('');
 
-  document.getElementById('gmailSyncModal').style.display = 'block';
+  showModal('gmailSyncModal');
   document.getElementById('gmailSyncModal').scrollIntoView({ behavior: 'smooth' });
 });
 
 document.getElementById('gmailModalClose')?.addEventListener('click', () => {
-  document.getElementById('gmailSyncModal').style.display = 'none';
+  hideModal('gmailSyncModal');
 });
 document.getElementById('gmailCancelBtn')?.addEventListener('click', () => {
-  document.getElementById('gmailSyncModal').style.display = 'none';
+  hideModal('gmailSyncModal');
 });
 
 document.getElementById('gmailImportBtn')?.addEventListener('click', () => {
@@ -792,7 +812,7 @@ document.getElementById('gmailImportBtn')?.addEventListener('click', () => {
   save();
   renderAll();
   updateABAnalytics();
-  document.getElementById('gmailSyncModal').style.display = 'none';
+  hideModal('gmailSyncModal');
   if (imported > 0) {
     const notice = document.createElement('div');
     notice.style.cssText = 'position:fixed;top:16px;right:16px;background:#f0fdf4;border:1px solid var(--hairline);border-radius: var(--r-md);padding: var(--sp-3) var(--sp-4);font-size:13px;font-weight:500;color:#15803d;z-index:999;box-shadow:0 2px 8px rgba(0,0,0,0.1)';
