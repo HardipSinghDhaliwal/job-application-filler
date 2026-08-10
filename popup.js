@@ -148,10 +148,15 @@ document.getElementById('runAnalyzeBtn').addEventListener('click', async () => {
 
   // Score circle colour
   const score = d.score || 0;
-  const color = score >= 75 ? 'linear-gradient(135deg,#10b981,#059669)' :
-                score >= 50 ? 'linear-gradient(135deg,#f59e0b,#d97706)' :
-                              'linear-gradient(135deg,#ef4444,#b91c1c)';
-  document.querySelector('.score-circle').style.background = color;
+  // Thresholds match scoreColor()/scoreText() in autopilot-ui.js — the same
+  // concept was being bucketed at 75/50 here and 82/65 there.
+  const tint = score >= 82 ? 'var(--success-tint)' :
+               score >= 65 ? 'var(--warning-tint)' : 'var(--danger-tint)';
+  const ink  = score >= 82 ? 'var(--success)' :
+               score >= 65 ? 'var(--warning)'      : 'var(--danger)';
+  const circle = document.querySelector('.score-circle');
+  circle.style.background = tint;
+  circle.style.color = ink;
   document.getElementById('analyzeScore').textContent = score;
   document.getElementById('analyzeLevel').textContent = d.match_level || '';
   document.getElementById('analyzeSummary').textContent = d.summary || '';
