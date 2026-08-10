@@ -9,6 +9,21 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ## Version: 1.43.0
 
+- **v1.44.0 — UI/motion pass (design tokens, type scale, contrast, decoration removal):**
+  New `tokens.css` is the single source of colour, type, spacing, radius, depth and motion
+  for all four surfaces. It REPLACED the per-file "DARK MODE (generated)" blocks — 279 lines
+  of `!important` rules that matched on the literal text of inline style attributes and broke
+  silently if a space was added. Dark mode is now a token swap under `:root.dark`; theme.js
+  was not changed. 17 type sizes collapsed to a 5-step scale; secondary text moved off
+  #888/#999/#aaa/#bbb (all failed WCAG AA) onto --ink-secondary #6b7280 (4.83:1). The brand
+  gradient and 11 accent hues collapsed to one accent with four fixed meanings. 120 of 122
+  emoji-as-icons removed from the UI surfaces (emoji in popup.js/background.js LLM prompts
+  and theme.js's toggle glyph deliberately untouched). Motion was mostly deleted, per the
+  frequency gate: the overdue-follow-up infinite pulse, the tracker hover lift, and six
+  `transition: all` sites are gone; the progress bar moved from animating `width` to
+  `scaleX`. One addition: a modal entrance. prefers-reduced-motion and hover gating now
+  exist product-wide (both were entirely absent). See UI_AUDIT_PHASE1_VERIFIED.md.
+
 - **v1.43.0 — "Compile & Upload" retry fix (compile cache + decoupled upload):**
   - ROOT CAUSE: compile and upload were one atomic step — a successful compile was DISCARDED when no upload field was found, so the retry recompiled from scratch. The retry then failed because the popup loses focus when you click the page/file dialog, which kills the popup's in-flight `await sendMessage` and surfaces as "compile failed" (no LaTeX detail in the error confirmed it was the request dying, not a document error). Waiting didn't help, so it was never texlive.net throttling.
   - `handleCompileLatex` now caches compiled PDFs by source hash — in-memory `COMPILE_CACHE` + `chrome.storage.local.compileCache` (last 3, survives worker eviction). Identical source = instant return, no network.
