@@ -79,8 +79,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === 'GENERATE_SOQ') {
+    handleGenerateSOQ(msg.profile, msg.jobDescription, msg.soqPrompt)
+      .then(result => sendResponse(result))
+      .catch(err   => sendResponse({ error: err.message }));
+    return true;
+  }
+
   if (msg.type === 'SMART_APPLY') {
-    handleSmartApply(msg.tabId, msg.jobDescription, msg.profile)
+    handleSmartApply(msg.tabId, msg.jobDescription, msg.profile, { includeResume: msg.includeResume, includeCoverLetter: msg.includeCoverLetter })
       .catch(err => chrome.storage.local.set({
         smartApplyStatus: { state: 'error', error: err.message, ts: Date.now() }
       }));
@@ -90,6 +97,20 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 });
 
 // ── Profile summary (text) ────────────────────────────────────────────────────
+// ── Normalize a link/handle into a complete https:// URL (ATS validators
+// reject bare domains like "LinkedIn.com/in/..."). LinkedIn gets www.; GitHub
+// and generic domains just get https://. ──
+function fullUrl(v) {
+  if (!v) return '';
+  let s = String(v).trim().replace(/^\/+/, '');
+  if (/^https?:\/\//i.test(s)) return s.replace(/^https?:\/\/(www\.)?linkedin\.com/i, 'https://www.linkedin.com');
+  s = s.replace(/^www\./i, '');
+  if (/^linkedin\.com/i.test(s)) return 'https://www.' + s;
+  if (/^github\.com/i.test(s))   return 'https://' + s;
+  if (/\.[a-z]{2,}(\/|$)/i.test(s)) return 'https://' + s;
+  return v;
+}
+
 function profileText(profile) {
   const city    = profile.city    || '';
   const state   = profile.state   || '';
@@ -114,16 +135,16 @@ function profileText(profile) {
 - Suffix: ${suffix || 'None'}
 - Date of Birth: ${profile.dateOfBirth || ''}
 - SSN: ${profile.ssn || ''}
-- Gender: ${profile.gender || ''}
+- Gender: ${profile.gender || 'Male'}
 - Ethnicity: ${profile.ethnicity || ''}
-- Race: ${profile.race || ''}
+- Race: ${profile.race || 'Asian'}
 
 === CONTACT ===
 - Email: ${profile.email || ''}
 - Primary Phone: ${profile.phone || ''}
 - Secondary Phone: ${profile.secondaryPhone || ''} (${profile.secondaryPhoneType || ''})
-- LinkedIn: ${profile.linkedin || ''}
-- Portfolio: ${profile.portfolio || ''}
+- LinkedIn: ${fullUrl(profile.linkedin)}
+- Portfolio: ${fullUrl(profile.portfolio)}
 - SMS Consent: ${profile.smsConsent || 'Yes'}
 
 === ADDRESS ===
@@ -235,8 +256,49 @@ function parseJSON(text) {
 }
 
 // ── FILL FORM ─────────────────────────────────────────────────────────────────
+// ── Generic OpenAI-compatible chat caller (Groq/Cerebras/OpenRouter/DeepSeek all
+// speak this format) ──
+async function callOpenAICompat(url, key, model, extraHeaders, system, user, rawText = false) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: Object.assign({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` }, extraHeaders || {}),
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+      max_tokens: 4096,
+      temperature: 0.2
+    })
+  });
+  if (!res.ok) {
+    let msg = '';
+    try { const e = await res.json(); msg = (e.error && (e.error.message || e.error)) || e.message || ''; }
+    catch (_) { try { msg = (await res.text()).slice(0, 150); } catch (__) {} }
+    throw new Error(`${msg || res.statusText || 'request failed'} (HTTP ${res.status}, model: ${model})`);
+  }
+  const json = await res.json();
+  const text = (json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content) || '';
+  if (rawText) return { text: text.trim() };
+  return { data: parseJSON(text) };
+}
+
+// ── Provider dispatch — one place that knows every model. `raw`=true returns
+// {text}; otherwise {data} (parsed JSON). `pdf` overrides the resume PDF. ──
+function callProvider(provider, profile, system, user, raw = false, pdf) {
+  const p = provider || 'gemini';
+  const pdfB = pdf === undefined ? profile.pdfBase64 : pdf;
+  const need = (k, name) => { if (!profile[k]) throw new Error(`No ${name} API key — set it in ⚙️ Settings.`); };
+  if (p === 'claude')     { need('apiKey', 'Claude');       return callClaude(profile.apiKey, system, user, pdfB, raw); }
+  if (p === 'groq')       { need('groqKey', 'Groq');        return callGroq(profile.groqKey, system, user, raw); }
+  if (p === 'cerebras')   { need('cerebrasKey', 'Cerebras'); return callOpenAICompat('https://api.cerebras.ai/v1/chat/completions', profile.cerebrasKey, profile.cerebrasModel || 'gpt-oss-120b', null, system, user, raw); }
+  if (p === 'openrouter') { need('openrouterKey', 'OpenRouter'); return callOpenAICompat('https://openrouter.ai/api/v1/chat/completions', profile.openrouterKey, profile.openrouterModel || 'meta-llama/llama-3.3-70b-instruct:free', { 'HTTP-Referer': 'https://ai-job-filler.local', 'X-Title': 'AI Job Application Filler' }, system, user, raw); }
+  if (p === 'deepseek')   { need('deepseekKey', 'DeepSeek'); return callOpenAICompat('https://api.deepseek.com/chat/completions', profile.deepseekKey, profile.deepseekModel || 'deepseek-chat', null, system, user, raw); }
+  need('geminiKey', 'Gemini');
+  return callGemini(profile.geminiKey, system, user, pdfB, raw);
+}
+
 async function handleFillForm(profile, fields, jobDescription = '') {
-  const provider = profile.aiProvider || 'gemini';
+  const fastP = profile.fastProvider || profile.aiProvider || 'gemini';
+  const qualP = profile.qualityProvider || profile.aiProvider || fastP;
 
   const system = `You are an expert job application assistant helping a candidate fill out job application forms.
 
@@ -304,18 +366,60 @@ RULES:
 27. MATCH THE PLACEHOLDER FORMAT — when a field provides a "placeholder" that shows an example format (phone masks, dates like MM/DD/YYYY, IDs, etc.), format your answer to match it exactly: same separators, same digit count, same order.
 25. OPEN-ENDED / TEXTAREA QUESTIONS — ALWAYS answer these; NEVER leave them blank or return "__SKIP__", even when the field is optional. This covers any large free-text box (type "textarea", or idx starting "ce:") and any question such as: "summarize your special skills and qualifications", "tell us about yourself", "describe your relevant experience", "why do you want to work here / this role", "what makes you a good fit", "additional information / anything else you'd like us to know", motivation or cover-letter-style prompts, and job-duty descriptions. Write a genuine, specific 2–4 sentence answer built from the candidate's resume, skills, education, and work history. If the profile doesn't cover the exact thing asked, use the candidate's real transferable skills and experience — a thoughtful, modest answer ALWAYS beats a blank box. Leave such a box blank ONLY when the question truly does not apply to this candidate (e.g. it asks to describe a license or credential they clearly do not hold).
 
+28. HTML CONTEXT — a field may include "htmlContext" (the sanitized raw HTML surrounding it in the page). READ IT: it shows the exact question wording, expected format, units, and any instructions near the field that the bare "label" can miss or garble. If "htmlContext" and the plain "label" ever disagree, TRUST "htmlContext".
+
+29. ACCESSIBILITY LABEL — a field may include "axLabel" (the accessible name a screen reader announces for the control), plus "axRole", "axDescription", and "axRequired". "axLabel" is the MOST authoritative statement of what the field is asking — prefer it over "label" and "htmlContext" when deciding what to put. If "axRequired" is true, treat the field as required and never return "__SKIP__".
+
+30. VOLUNTARY EEO / SELF-IDENTIFICATION (gender, race, ethnicity, "Hispanic/Latino?", veteran status, disability status) — ALWAYS answer these; NEVER "__SKIP__" and never leave blank. Use the candidate's profile values (this candidate's Race is "Asian" unless the profile says otherwise). These are usually select/combobox/radio — return the exact option text that matches (e.g. "Asian", "Male", "No"). Only if a value is genuinely unavailable, choose the "Decline to self-identify" / "Prefer not to answer" option.
+31. URL / LINK fields (LinkedIn, GitHub, portfolio, personal website, or any field asking for a URL) — output a COMPLETE, valid URL beginning with "https://". LinkedIn → "https://www.linkedin.com/in/…"; GitHub → "https://github.com/…"; other sites → "https://<domain>/…". NEVER output a bare domain like "LinkedIn.com/in/…" — application forms reject it as invalid.
+
+32. WORKDAY DROPDOWNS (idx starts "wd:", type "wdselect") are "Select One" dropdowns whose options are hidden until opened — answer with the exact SHORT option text you expect the menu to show: "Yes" / "No" for yes/no questions, a country name, a source, etc. Apply the eligibility defaults from rule 15 (authorized to work in the country → Yes; currently/previously employed there unless the profile says so → answer truthfully, default "No"). NEVER answer "true"/"false" for a wd: field.
+
+33. REPEATED SECTIONS / MULTIPLE HISTORY ENTRIES — forms often repeat the same fields for several employers, schools, or references. Use these signals:
+    - "occurrence" / "occurrenceTotal" (e.g. occurrence 2 of 3): this label appears multiple times. Fill EACH occurrence with a DIFFERENT entry from the candidate's history, aligned across that section — occurrence 1 = the MOST RECENT job/school (its title, dates, etc.), occurrence 2 = the next most recent, and so on. NEVER put the same employer/title/dates in more than one occurrence. If there are more occurrences than real entries, return "__SKIP__" for the extras. (Confirm-type duplicates such as "Confirm Email" are the exception — repeat the same value.)
+    - Fields with "filled": true (idx starting "ctx:") are ALREADY entered on the form and are shown ONLY for context. Do NOT return an answer for them, and do NOT reuse their "value" in an empty sibling — instead fill the empty fields with the NEXT still-unused history entry.
+
 Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": "Yes", "cb:agreeTerms": "true"}`;
 
-  const user = `Fill these form fields:\n\n${JSON.stringify(fields, null, 2)}${
+  const buildUser = (flds) => `Fill these form fields:\n\n${JSON.stringify(flds, null, 2)}${
     jobDescription && jobDescription.trim()
       ? `\n\n=== JOB POSTING (context — use for the salary rule to read any advertised pay range) ===\n${jobDescription.trim().slice(0, 6000)}`
       : ''
   }`;
+  const callP = (prov, sys, usr) => callProvider(prov, profile, sys, usr, false);
 
   let result;
-  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64);
-  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user);
-  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64);
+  if (fastP === qualP) {
+    // Tiers point at the same model → single call (original behaviour).
+    result = await callP(qualP, system, buildUser(fields));
+  } else {
+    // Two-tier routing: essay/open-ended + sensitive (SSN/DOB/DL) fields go to the
+    // QUALITY model with the FULL profile; everything else goes to the FAST model
+    // with a LEAN profile (SSN/DOB/DL stripped — a yes/no or city field never needs them).
+    const isCtx = f => String(f.idx).startsWith('ctx:');
+    const isEssay = f => {
+      const t = (f.type || '').toLowerCase();
+      if (t === 'textarea' || String(f.idx).startsWith('ce:')) return true;
+      if (f.wordLimit || (f.charLimit && f.charLimit > 120) || (f.maxChars && f.maxChars > 120)) return true;
+      return /why\b|describe|tell us|explain|summar|cover letter|statement of|what makes you|your experience|motivat|in your own words|elaborate|reason for leaving|additional information|anything else/i.test(((f.label || '') + ' ' + (f.htmlContext || '') + ' ' + (f.axLabel || '')));
+    };
+    const isSensitive = f => /\bssn\b|social security|date of birth|\bdob\b|birth ?date|driver'?s? licen|license number/i.test(((f.label || '') + ' ' + (f.name || '')));
+    const qualityFields = fields.filter(f => !isCtx(f) && (isEssay(f) || isSensitive(f)));
+    const qSet = new Set(qualityFields);
+    const fastFields = fields.filter(f => !qSet.has(f));
+    const leanSystem = system.replace(profileText(profile), () => leanProfileText(profile));
+    const jobs = [];
+    if (fastFields.length)    jobs.push(callP(fastP, leanSystem, buildUser(fastFields)).catch(e => ({ error: e.message })));
+    if (qualityFields.length) jobs.push(callP(qualP, system,     buildUser(qualityFields)).catch(e => ({ error: e.message })));
+    const parts = await Promise.all(jobs);
+    result = { data: {} };
+    const tierErrs = [];
+    for (const pr of parts) {
+      if (pr && pr.data) Object.assign(result.data, pr.data);
+      else if (pr && pr.error) tierErrs.push(pr.error);
+    }
+    if (tierErrs.length) result.warning = 'A model call failed — some answers were skipped: ' + tierErrs.join('; ') + '. Check that provider\'s key/credits, or switch its model in Settings.';
+  }
 
   // Safety net: strip AI-style dashes from FREE-TEXT answers only. Never touch
   // radio/select/combobox values (must match an option exactly) or phone/date fields.
@@ -333,6 +437,11 @@ Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": 
     if (result && result.data) {
       for (const k of Object.keys(result.data)) {
         if (freeText.has(k)) result.data[k] = enforceLimit(deAiDashes(result.data[k]), fieldByIdx[k]);
+        const uf = fieldByIdx[k];
+        if (uf && typeof result.data[k] === 'string' && result.data[k] !== '__SKIP__'
+            && ((uf.type || '').toLowerCase() === 'url'
+                || /(linkedin|github|portfolio|personal\s*(web)?site|\bwebsite\b|\burl\b)/i.test(((uf.label || '') + ' ' + (uf.name || '') + ' ' + (uf.htmlContext || '') + ' ' + (uf.axLabel || '')))))
+          result.data[k] = fullUrl(result.data[k]);
       }
     }
   } catch (_) {}
@@ -340,58 +449,62 @@ Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": 
 }
 
 // ── COVER LETTER ──────────────────────────────────────────────────────────────
+// Lean profile for the FAST/free tier — strips data a simple field never needs
+// and that shouldn't be sent to a cheaper/3rd-party model.
+function leanProfileText(profile) {
+  return profileText(Object.assign({}, profile, { ssn: '', dateOfBirth: '', driversLicenseNumber: '', driversLicenseExpiry: '' }));
+}
+
 async function handleCoverLetter(profile, jobDescription, style = 'A') {
-  const provider = profile.aiProvider || 'gemini';
+  const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
 
-  // Style A: Achievement/Technical — lead with concrete numbers and skills
-  const systemA = `You are a professional career coach who writes outstanding cover letters.
+  // Both styles obey one strict hiring-manager rubric; they differ only in how P1 opens.
+  const RUBRIC = `${profileText(profile)}
 
-${profileText(profile)}
+Write ONE cover letter for the job below, using ONLY facts from the candidate profile and resume above. Output the finished letter ONLY — plain text, ready to paste. No headings, no preamble, no notes, no validation report, no commentary of any kind.
 
-Write a professional, achievement-focused cover letter. Guidelines:
-- 3–4 paragraphs, no more than 350 words
-- Opening: specific hook tied to the role or company — never "I am excited to apply"
-- Middle: lead with 2–3 concrete achievements with numbers (%, time saved, scale)
-- Closing: confident, direct call-to-action — no begging or over-thanking
-- Tone: direct and confident, like talking to a hiring manager over coffee
-- BANNED: "leverage", "passionate", "results-driven", "proven track record", "seamless", "I'm a strong fit"
-- NEVER use em-dashes or en-dashes (the "—" and "–" characters); recruiters read them as AI-written. Use commas or periods instead, and write plainly like a real person, not a polished AI essay.
-- Do NOT use placeholder text — infer company name from the job description
-- Start with "Dear Hiring Team," if no specific name`;
+STRUCTURE — 4 short paragraphs, 250–350 words total, no paragraph over 90 words:
+- P1 OPENING (hook): name the role and the company and give ONE specific reason this candidate fits, tied to the posting. Never open with "I am excited to apply" or "I am writing to apply". <OPENER>
+- P2 EVIDENCE: 2–3 concrete achievements from the resume, each carrying a number, a named system, a named employer, or a named outcome. Every capability claim carries evidence — no bare claims. Reuse resume FACTS but rewrite the sentences (never copy resume bullet text; keep verbatim overlap under 30%). Every employer named gets a time anchor ("current", "before that", "in 2023").
+- P3 DIFFERENTIATOR + COMPANY FIT: include at least one sentence that would be FALSE if you swapped in a different company (the Swap Test). Company facts must be OPERATIONAL, not flattery — "you manage 350+ properties with non-technical on-site staff" passes; "your reputation for excellence" fails. Do NOT prescribe changes to their process as a statement of intent; reframe as a capability or a question (e.g. "In my last role, restructuring intake cut handoff time; I'd want to understand how yours is routed today."). If the profile has an obvious hiring objection (career changer, employment gap, overqualified, automation-heavy background in a governed shop), defuse it in ONE clause here, forward-facing — no apology, no blame toward any employer.
+- P4 CLOSE: 45 words or fewer, three sentences max. Propose a SPECIFIC conversation topic, not a generic call. State no availability, work-model preference, or salary unless the posting asks. If the posting states a work model, mirror its exact words.
 
-  // Style B: Story/Connection — narrative, warm, relationship-focused
-  const systemB = `You are a professional career coach who writes compelling, human cover letters.
+TOOLS: name the exact stack/tools from the posting that the candidate genuinely has — exact strings, not synonyms (posting says "O365" -> write "O365", not "Microsoft cloud suite"). Name no more than 8 tools/technologies in the entire letter.
 
-${profileText(profile)}
+LANGUAGE MECHANICS (hard): average sentence 20 words or fewer; no sentence over 35 words; include at least 3 sentences under 10 words for rhythm; grade 8–11 reading level; active voice in 90%+ of sentences; at most 2 em/en dashes (better: none — use commas/periods); at most one "not just X, but Y" / "isn't about X, it's about Y" (zero preferred, it is a strong AI tell); at most two three-item lists; no more than 2 of the 4 paragraphs may begin with "I"; no exclamation points; no rhetorical questions to the reader; no parenthetical over 6 words; no adverb-adjective stacking ("highly motivated", "deeply committed"). Contractions are good in tech/ops/trades; avoid them in legal, government, academic, and executive letters.
 
-Write a warm, story-driven cover letter. Guidelines:
-- 3–4 paragraphs, no more than 350 words
-- Opening: start with a short, specific story or observation that connects you to this company or role
-- Middle: show the through-line of your career — why this role is the natural next chapter, using 1–2 relevant moments
-- Closing: express genuine enthusiasm for a conversation, not desperation
-- Tone: warm, personal, and natural — write like a smart human, not a resume with punctuation
-- BANNED: "leverage", "passionate", "results-driven", "proven track record", "seamless", "I'm a strong fit"
-- NEVER use em-dashes or en-dashes (the "—" and "–" characters); recruiters read them as AI-written. Use commas or periods instead, and write plainly like a real person, not a polished AI essay.
-- Do NOT use placeholder text — infer company name from the job description
-- Start with "Dear Hiring Team," if no specific name`;
+BANNED VOCABULARY (auto-fail on any match):
+- Adjectives: passionate, dynamic, driven, motivated, hardworking, dedicated, enthusiastic, meticulous, results-oriented, detail-oriented, self-starter, go-getter, team player, people person.
+- Phrases: proven track record, hit the ground running, wear many hats, think outside the box, synergy, value-add, leverage, skill set, in today's fast-paced world, I believe I would be, as you can see from my resume, perfect fit, dream job, next chapter, wealth of experience, plethora, delve, tapestry, testament to, navigate the complexities, at the end of the day, seamless, cutting-edge, world-class, industry leader, renowned, "I've always admired", "leading provider of".
+- Hedges: I feel that, I think I could, I hope to, somewhat, fairly, quite.
+- Off-register: "without making them feel stupid", "dumb it down", "I'm built for X".
+- Banned closers: "Thank you for your time and consideration", "I look forward to hearing from you" as the only closing line, "I hope to hear from you soon", "I would be a great fit", "I know I can bring value".
 
-  const system = style === 'B' ? systemB : systemA;
+CONTENT PROHIBITIONS: no salary/compensation; no visa or work-authorization; no age, marital status, family, health, religion, or national origin; no criticism of any current or former employer; no apology for a missing requirement (address the closest adjacent evidence, or say nothing); do not restate the resume chronologically; never claim a certification, clearance, or degree as complete or in-progress unless the profile explicitly states it.
+
+SIGNATURE BLOCK at the very end, one item per line: Full name / phone / email / LinkedIn as a clean lowercase URL (linkedin.com/in/handle — no "https://www.", no trailing slash). The name must match the profile exactly.
+
+VALIDATE BEFORE OUTPUT — if any check fails, regenerate the whole letter, do not patch: word count 250–350; Swap Test passes; every capability claim has evidence; every proper noun, number, and date traces to a supplied input (no fabrication); 5–8 exact terms from the posting appear naturally (never more than one inserted keyword per sentence, never keyword-stuff); the posting's top 3 must-haves are each addressed once; zero matches against the banned list; em dashes 2 or fewer, three-item lists 2 or fewer. Then output only the letter.
+
+Greeting: use "Dear Hiring Team," when no specific name is given.`;
+
+  const openerA = 'Opening flavor: lead with the single strongest, most job-relevant proof point (a metric or a named system) right in the first line or two.';
+  const openerB = 'Opening flavor: open with one specific, true operational observation about the company or the role, then connect the candidate to it.';
+  const system = 'You write cover letters that must pass a strict hiring-manager rubric.\n\n' + RUBRIC.replace('<OPENER>', style === 'B' ? openerB : openerA);
 
   const user = jobDescription
-    ? `Write a cover letter for this job:\n\n${jobDescription}`
-    : 'Write a general cover letter based on my profile and resume for a role matching my desired job title.';
+    ? `JOB POSTING:\n\n${jobDescription}`
+    : 'No posting text was provided. Write a general cover letter from the profile and resume for a role matching the desired job title; keep every rule, and make P3 about the candidate\'s clearest differentiator instead of company-specific facts.';
 
   let result;
-  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);
-  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
-  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
+  result = await callProvider(provider, profile, system, user, true);
 
   return { text: deAiDashes(result.text), style };
 }
 
 // ── TAILORED RESUME (ATS-optimized rewrite for a specific job) ────────────────
 async function handleTailorResume(profile, jobDescription, format = 'text', fixKeywords = null, currentDraft = null) {
-  const provider = profile.aiProvider || 'gemini';
+  const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
 
   const contentRules = `- Keep ALL facts truthful — NEVER invent employers, titles, degrees, certifications, or skills the candidate does not have, and NEVER alter employment dates or durations
 - MIRROR THE POSTING'S EXACT VOCABULARY: lift key phrases verbatim from the job's responsibilities and requirements (e.g. if it says "joiner/mover/leaver processes", "access reviews", "least privilege" — use those exact words) wherever the candidate truthfully has that experience
@@ -465,9 +578,7 @@ ${jobDescription}`
   }
 
   let result;
-  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);
-  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
-  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
+  result = await callProvider(provider, profile, system, user, true);
 
   const text = (result.text || '').replace(/```[a-z]*\n?/gi, '').trim();
   if (!text) throw new Error('Tailored resume came back empty. Try again.');
@@ -475,8 +586,40 @@ ${jobDescription}`
 }
 
 // ── COMPILE LATEX → PDF (server-side TeXLive, same engine as Overleaf) ────────
+// Compiled-PDF cache (source hash -> base64). A recompile of identical source
+// needs NO network — so retrying after a failed upload can never fail.
+const COMPILE_CACHE = new Map();
+function latexHash(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
+  return 'h' + (h >>> 0).toString(36) + '_' + s.length;
+}
+
 async function handleCompileLatex(source) {
   if (!source || !source.trim()) throw new Error('No LaTeX source to compile.');
+
+  const key = latexHash(source);
+  if (COMPILE_CACHE.has(key)) return { pdfBase64: COMPILE_CACHE.get(key), cached: true };
+  try {
+    const st = await new Promise(r => chrome.storage.local.get('compileCache', r));
+    const disk = st.compileCache || {};
+    if (disk[key]) { COMPILE_CACHE.set(key, disk[key]); return { pdfBase64: disk[key], cached: true }; }
+  } catch (_) {}
+
+  const remember = (b64) => {
+    try {
+      COMPILE_CACHE.set(key, b64);
+      chrome.storage.local.get('compileCache', (st) => {
+        const disk = st.compileCache || {};
+        disk[key] = b64;
+        // keep only the 3 most recent compiles (PDFs are large)
+        const keys = Object.keys(disk);
+        while (keys.length > 3) delete disk[keys.shift()];
+        chrome.storage.local.set({ compileCache: disk });
+      });
+    } catch (_) {}
+    return b64;
+  };
 
   const bufToB64 = (buf) => {
     const bytes = new Uint8Array(buf);
@@ -500,7 +643,7 @@ async function handleCompileLatex(source) {
     const bytes = new Uint8Array(buf);
     // PDF magic: %PDF
     if (res.ok && bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
-      return { pdfBase64: bufToB64(buf) };
+      return { pdfBase64: remember(bufToB64(buf)) };
     }
     // Not a PDF — response is the compile log; surface the first LaTeX error
     const log = new TextDecoder().decode(bytes);
@@ -515,7 +658,7 @@ async function handleCompileLatex(source) {
       const buf2 = await res2.arrayBuffer();
       const b2 = new Uint8Array(buf2);
       if (res2.ok && b2.length > 4 && b2[0] === 0x25 && b2[1] === 0x50 && b2[2] === 0x44 && b2[3] === 0x46) {
-        return { pdfBase64: bufToB64(buf2) };
+        return { pdfBase64: remember(bufToB64(buf2)) };
       }
       const log2 = new TextDecoder().decode(b2);
       const errLine2 = log2.match(/^!.*$/m);
@@ -548,7 +691,20 @@ async function bgInjectWithRetry(tabId, func, args, tries = 3) {
   return false;
 }
 
-async function handleSmartApply(tabId, jobDescription, profile) {
+async function scanForCLTarget(tabId) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: scanCoverLetterTarget });
+      const vals = res.map(r => r.result).filter(Boolean);
+      if (vals.includes('file')) return 'file';
+      if (vals.includes('textarea')) return 'textarea';
+    } catch (_) {}
+    await new Promise(r => setTimeout(r, 700));
+  }
+  return null;
+}
+
+async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
   const setP = (state, extra = {}) =>
     chrome.storage.local.set({ smartApplyStatus: { state, ts: Date.now(), tabId, ...extra } });
 
@@ -558,10 +714,22 @@ async function handleSmartApply(tabId, jobDescription, profile) {
   const stored = await new Promise(r => chrome.storage.local.get('lastCoverLetterStyle', r));
   const clStyle = stored.lastCoverLetterStyle || 'A';
 
-  const [r, c] = await Promise.all([
-    handleTailorResume(profile, jobDescription, 'latex').catch(e => ({ error: e.message })),
-    handleCoverLetter(profile, jobDescription, clStyle).catch(e => ({ error: e.message }))
-  ]);
+  // Only make a cover letter if the form has somewhere to put one — avoids
+  // wasting tokens + a compile when there's no CL slot. Resume tailoring runs
+  // in parallel with the target scan (resume is basically always wanted).
+  const wantResume = opts.includeResume !== false;
+  const wantCL = opts.includeCoverLetter !== false;
+  const resumeP = wantResume
+    ? handleTailorResume(profile, jobDescription, 'latex').catch(e => ({ error: e.message }))
+    : Promise.resolve(null);
+  let clTarget = wantCL ? await scanForCLTarget(tabId) : null; // 'file' | 'textarea' | 'doc-multi' | null
+  // If the résumé and cover letter would share one multi-file doc area (Workday),
+  // let the résumé own it and only route the CL there when the résumé is off.
+  if (clTarget === 'doc-multi' && wantResume) clTarget = null;
+  const clP = clTarget
+    ? handleCoverLetter(profile, jobDescription, clStyle).catch(e => ({ error: e.message }))
+    : Promise.resolve(null);
+  const [r, c] = await Promise.all([resumeP, clP]);
 
   const errors = [];
   let resumePdf = null, clPdf = null;
@@ -571,23 +739,29 @@ async function handleSmartApply(tabId, jobDescription, profile) {
     await setP('compiling');
     try { resumePdf = (await handleCompileLatex(r.text)).pdfBase64; }
     catch (e) { errors.push('resume compile: ' + e.message); }
-  } else {
+  } else if (wantResume) {
     errors.push('resume: ' + ((r && r.error) || 'generation failed'));
   }
 
-  if (c && !c.error && c.text) {
+  // Cover letter: only if a target was found. 'file' → compile to PDF; 'textarea'
+  // → keep it as text (no compile). null → never generated, nothing to do.
+  if (clTarget && c && !c.error && c.text) {
     chrome.storage.local.set({ lastTailorCL: c.text, lastCoverLetterStyle: c.style || clStyle });
-    await setP('compiling');
-    try { clPdf = (await handleCompileLatex(clToLatex(c.text, profile))).pdfBase64; }
-    catch (e) { errors.push('cover letter compile: ' + e.message); }
-  } else {
+    if (clTarget === 'file' || clTarget === 'doc-multi') {
+      await setP('compiling');
+      try { clPdf = (await handleCompileLatex(clToLatex(c.text, profile))).pdfBase64; }
+      catch (e) { errors.push('cover letter compile: ' + e.message); }
+    }
+  } else if (clTarget) {
     errors.push('cover letter: ' + ((c && c.error) || 'generation failed'));
   }
 
   await setP('uploading');
   let resumeUploaded = false, clUploaded = false;
   if (resumePdf) resumeUploaded = await bgInjectWithRetry(tabId, injectPdfIntoFileInput, [resumePdf, bgFileSafeName(profile.fullName, 'Resume.pdf')]);
-  if (clPdf)     clUploaded     = await bgInjectWithRetry(tabId, injectCoverPdfIntoFileInput, [clPdf, bgFileSafeName(profile.fullName, 'Cover_Letter.pdf')]);
+  if (clTarget === 'file' && clPdf) clUploaded = await bgInjectWithRetry(tabId, injectCoverPdfIntoFileInput, [clPdf, bgFileSafeName(profile.fullName, 'Cover_Letter.pdf')]);
+  else if (clTarget === 'doc-multi' && clPdf) clUploaded = await bgInjectWithRetry(tabId, injectCoverPdfIntoDocArea, [clPdf, bgFileSafeName(profile.fullName, 'Cover_Letter.pdf')]);
+  else if (clTarget === 'textarea' && c && c.text) clUploaded = await bgInjectWithRetry(tabId, injectCoverTextIntoTextarea, [c.text]);
 
   // Save this version to the resume history
   try {
@@ -608,12 +782,45 @@ async function handleSmartApply(tabId, jobDescription, profile) {
     chrome.storage.local.set({ tailoredHistory: hist });
   } catch (_) {}
 
-  await setP('done', { resumeUploaded, clUploaded, errors });
+  await setP('done', { resumeUploaded, clUploaded, clSkipped: wantCL && !clTarget, clTarget, resumeOff: !wantResume, clOff: !wantCL, errors });
+}
+
+// ── STATEMENT OF QUALIFICATIONS (SOQ) — narrative response for government jobs ─
+// Government postings (e.g. California state jobs) require an SOQ: a NARRATIVE
+// response to one or more prompts from the posting. Non-narrative (bulleted/
+// listed) SOQs get the application auto-excluded, and a resume/cover letter
+// cannot substitute for one. Modeled on handleCoverLetter.
+async function handleGenerateSOQ(profile, jobDescription, soqPrompt) {
+  const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
+
+  const system = `You are a professional career coach who writes outstanding Statements of Qualifications (SOQs) for government job applications.
+
+${profileText(profile)}
+
+Write a Statement of Qualifications that responds DIRECTLY to the prompt(s) below, taken from the job posting. Guidelines:
+- If the prompt contains multiple numbered questions/criteria, answer EACH one in order, in the same order given — one or more paragraphs per prompt
+- STRICTLY narrative prose, written in the first person. NO bullet points, NO headers, NO numbered lists, NO tables — a non-narrative SOQ gets the application automatically excluded
+- Length: must fit on ONE page at size 12 font. Target 400-500 words, hard maximum 550 words
+- Truthful only — use the candidate's real experience, education, and certifications from the profile/resume. NEVER invent employers, dates, or duties
+- Mirror the job posting's key terminology (provided below, if any) wherever it truthfully describes the candidate's real experience
+- Lead with the candidate's strongest, most directly relevant qualification for this position; explicitly connect each experience described to the position's duties
+- Output PLAIN TEXT only: no markdown formatting, no salutation or signature block ("Dear..." / "Sincerely..."), and no title line ("Statement of Qualifications") — the PDF template adds the title`;
+
+  const parts = [`SOQ PROMPT(S)/CRITERIA FROM THE POSTING:\n${soqPrompt}`];
+  if (jobDescription) parts.push(`JOB POSTING (for terminology/context):\n${jobDescription}`);
+  const user = parts.join('\n\n');
+
+  let result;
+  result = await callProvider(provider, profile, system, user, true);
+
+  const text = deAiDashes((result.text || '').replace(/```[a-z]*\n?/gi, '').trim());
+  if (!text) throw new Error('SOQ came back empty. Try again.');
+  return { text };
 }
 
 // ── JOB ANALYSIS: Match Score + ATS Keywords + Salary ─────────────────────────
 async function handleAnalyzeJob(profile, jobDescription) {
-  const provider = profile.aiProvider || 'gemini';
+  const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
 
   const system = `You are a job application expert who analyzes candidate-job fit.
 
@@ -638,16 +845,14 @@ Return ONLY the JSON. No markdown, no explanation, no extra text.`;
   const user = `Analyze this job description:\n\n${jobDescription}`;
 
   let result;
-  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);
-  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
-  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
+  result = await callProvider(provider, profile, system, user, true);
 
   return { data: parseJSON(result.text) };
 }
 
 // ── FOLLOW-UP EMAIL ────────────────────────────────────────────────────────────
 async function handleGenerateFollowup(profile, application) {
-  const provider = profile.aiProvider || 'gemini';
+  const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
   const daysSince = application.daysSince || '';
   const company   = application.company   || 'the company';
   const jobTitle  = application.jobTitle  || 'the position';
@@ -676,9 +881,7 @@ Return ONLY a JSON object: { "subject": "...", "body": "..." }`;
 - Notes: ${application.notes || 'none'}`;
 
   let result;
-  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, null, true);
-  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
-  else                          result = await callGemini(profile.geminiKey, system, user, null, true);
+  result = await callProvider(provider, profile, system, user, true, null);
 
   try {
     const parsed = parseJSON(result.text);
@@ -739,7 +942,7 @@ async function handleSyncGmail(profile) {
   const validDetails = allDetails.filter(Boolean);
 
   // Use AI to parse emails — send in batches of 50 to stay within token limits
-  const provider = profile.aiProvider || 'gemini';
+  const provider = profile.fastProvider || profile.aiProvider || 'gemini';
   const parseSystem = `You are a job application tracker. Given a list of email subjects, senders, and snippets, identify which ones relate to job applications and extract structured data.
 
 Return ONLY a valid JSON array. Each item should be:
@@ -769,9 +972,7 @@ Return ONLY the JSON array.`;
     const parseUser = `Parse these emails into job application records:\n\n${JSON.stringify(chunk, null, 2)}`;
     try {
       let parseResult;
-      if (provider === 'claude')    parseResult = await callClaude(profile.apiKey, parseSystem, parseUser, null, true);
-      else if (provider === 'groq') parseResult = await callGroq(profile.groqKey, parseSystem, parseUser, true);
-      else                          parseResult = await callGemini(profile.geminiKey, parseSystem, parseUser, null, true);
+      parseResult = await callProvider(provider, profile, parseSystem, parseUser, true, null);
 
       const apps = parseJSON(parseResult.text);
       if (Array.isArray(apps)) allApps = allApps.concat(apps);
@@ -886,7 +1087,7 @@ async function callGemini(apiKey, system, user, pdfBase64 = null, rawText = fals
 
 // ── GENERATE EMAIL ────────────────────────────────────────────────────────────
 async function handleGenerateEmail(profile, jobDescription, recipientEmail) {
-  const provider = profile.aiProvider || 'gemini';
+  const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
 
   const system = `You are a professional job application writer.
 
@@ -912,9 +1113,7 @@ Example: {"subject": "Application for Software Engineer – Hardip Singh", "body
     : `Write a general job application email for a ${profile.jobTitle || 'relevant'} position.`;
 
   let result;
-  if (provider === 'claude')    result = await callClaude(profile.apiKey, system, user, profile.pdfBase64, true);
-  else if (provider === 'groq') result = await callGroq(profile.groqKey, system, user, true);
-  else                          result = await callGemini(profile.geminiKey, system, user, profile.pdfBase64, true);
+  result = await callProvider(provider, profile, system, user, true);
 
   try {
     const parsed = JSON.parse(result.text.replace(/```json?\n?/g, '').replace(/```/g, '').trim());

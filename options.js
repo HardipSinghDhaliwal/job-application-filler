@@ -1,5 +1,6 @@
 const FIELDS = [
-  'apiKey', 'geminiKey', 'groqKey', 'aiProvider', 'gmailClientId',
+  'apiKey', 'geminiKey', 'groqKey', 'cerebrasKey', 'openrouterKey', 'deepseekKey',
+  'cerebrasModel', 'openrouterModel', 'deepseekModel', 'aiProvider', 'fastProvider', 'qualityProvider', 'gmailClientId',
 
   // Basic profile
   'fullName','email','phone','linkedin',
@@ -57,9 +58,9 @@ function setProvider(provider) {
   });
 }
 
-document.getElementById('tabGroq').addEventListener('click',   () => setProvider('groq'));
-document.getElementById('tabGemini').addEventListener('click', () => setProvider('gemini'));
-document.getElementById('tabClaude').addEventListener('click', () => setProvider('claude'));
+document.getElementById('tabGroq')?.addEventListener('click',   () => setProvider('groq'));
+document.getElementById('tabGemini')?.addEventListener('click', () => setProvider('gemini'));
+document.getElementById('tabClaude')?.addEventListener('click', () => setProvider('claude'));
 
 // ── Toggle key visibility ─────────────────────────────────────────────────────
 function toggleVisibility(inputId, btnId) {
@@ -73,6 +74,9 @@ function toggleVisibility(inputId, btnId) {
 document.getElementById('toggleKey')?.addEventListener('click',       () => toggleVisibility('apiKey',    'toggleKey'));
 document.getElementById('toggleGeminiKey')?.addEventListener('click', () => toggleVisibility('geminiKey', 'toggleGeminiKey'));
 document.getElementById('toggleGroqKey')?.addEventListener('click',   () => toggleVisibility('groqKey',   'toggleGroqKey'));
+document.getElementById('toggleCerebrasKey')?.addEventListener('click',  () => toggleVisibility('cerebrasKey',  'toggleCerebrasKey'));
+document.getElementById('toggleOpenrouterKey')?.addEventListener('click', () => toggleVisibility('openrouterKey', 'toggleOpenrouterKey'));
+document.getElementById('toggleDeepseekKey')?.addEventListener('click',   () => toggleVisibility('deepseekKey',   'toggleDeepseekKey'));
 
 // ── PDF Upload ────────────────────────────────────────────────────────────────
 const pdfUploadArea = document.getElementById('pdfUploadArea');
@@ -448,28 +452,13 @@ document.getElementById('saveBtn').addEventListener('click', () => {
     if (el) data[id] = el.value.trim();
   });
 
-  const provider = document.getElementById('tabGroq').classList.contains('active') ? 'groq'
-    : document.getElementById('tabGemini').classList.contains('active') ? 'gemini' : 'claude';
-  data.aiProvider = provider;
+  // aiProvider (legacy fallback) mirrors the Quality model pick.
+  data.aiProvider = data.qualityProvider || data.fastProvider || 'gemini';
 
   const status = document.getElementById('status');
+  const KEYNAME = { claude: 'apiKey', gemini: 'geminiKey', groq: 'groqKey', cerebras: 'cerebrasKey', openrouter: 'openrouterKey', deepseek: 'deepseekKey' };
+  const missing = [...new Set([data.fastProvider, data.qualityProvider])].filter(pv => pv && !data[KEYNAME[pv]]);
 
-  if (provider === 'groq' && !data.groqKey?.startsWith('gsk_')) {
-    status.textContent = '❌ Invalid Groq API key — must start with gsk_';
-    status.className = 'error'; return;
-  }
-  if (provider === 'claude' && !data.apiKey.startsWith('sk-ant-')) {
-    status.textContent = '❌ Invalid Claude API key — must start with sk-ant-';
-    status.className = 'error'; return;
-  }
-
-  if (provider === 'gemini' && data.geminiKey.length < 10) {
-    status.textContent = '❌ Please enter your Gemini API key.';
-    status.className = 'error'; return;
-  }
-
-  // Require either PDF or resume text
-  // Save references separately
   data.references = getRefs();
 
   chrome.storage.local.get('pdfBase64', (stored) => {
@@ -477,11 +466,15 @@ document.getElementById('saveBtn').addEventListener('click', () => {
       status.textContent = '❌ Please upload a resume PDF or paste your resume text.';
       status.className = 'error'; return;
     }
-
     chrome.storage.local.set(data, () => {
-      status.textContent = '✅ Saved!';
-      status.className = 'success';
-      setTimeout(() => { status.textContent = ''; }, 3000);
+      if (missing.length) {
+        status.textContent = '✅ Saved — but add an API key for: ' + missing.join(', ');
+        status.className = 'error';
+      } else {
+        status.textContent = '✅ Saved!';
+        status.className = 'success';
+      }
+      setTimeout(() => { status.textContent = ''; }, 4000);
     });
   });
 });

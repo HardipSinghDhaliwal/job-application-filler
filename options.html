@@ -354,49 +354,57 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
   <!-- AI Provider -->
   <div class="card">
     <h2>🤖 AI Provider</h2>
-    <p class="hint">Choose which AI to use. Google Gemini is free (1,500 requests/day). Claude is pay-as-you-go (~$0.001 per fill).</p>
+    <p class="hint">Add an API key for any AI you want, then pick which one does what. Free: Gemini (also reads your résumé PDF), Groq, Cerebras. Claude is paid but the best writer.</p>
 
-    <div class="provider-tabs">
-      <button class="provider-tab" id="tabGroq" data-provider="groq">
-        <span class="tab-icon">⚡</span>
-        <span>Groq <span class="badge" style="background:#d1fae5;color:#065f46">Free</span></span>
-      </button>
-      <button class="provider-tab" id="tabGemini" data-provider="gemini">
-        <span class="tab-icon">🟦</span>
-        <span>Gemini <span class="badge" style="background:#d1fae5;color:#065f46">Free</span></span>
-      </button>
-      <button class="provider-tab" id="tabClaude" data-provider="claude">
-        <span class="tab-icon">🟣</span>
-        <span>Claude</span>
-      </button>
-    </div>
-
-    <div id="groqSection" class="provider-section" style="display:none">
-      <p class="hint" style="margin-bottom:10px">Get a free key at <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a>. No credit card. 30 requests/min — best free option.</p>
-      <label>Groq API Key</label>
-      <div class="api-row">
-        <input type="password" id="groqKey" placeholder="gsk_..." />
-        <button class="btn-secondary" id="toggleGroqKey">Show</button>
+    <div class="row">
+      <div class="field">
+        <label>⚡ Fast model — simple fields (name, yes/no, dropdowns)</label>
+        <select id="fastProvider">
+          <option value="groq">Groq</option>
+          <option value="gemini">Gemini</option>
+          <option value="cerebras">Cerebras</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="claude">Claude</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>🧠 Quality model — essays, cover letter, SOQ, résumé</label>
+        <select id="qualityProvider">
+          <option value="claude">Claude</option>
+          <option value="gemini">Gemini</option>
+          <option value="groq">Groq</option>
+          <option value="cerebras">Cerebras</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
       </div>
     </div>
+    <p class="hint" style="margin-top:6px">Set both the same to use one model for everything. Your SSN/DOB are never sent to the Fast model. If a model gives a 404, paste the exact model ID from its dashboard into its box below.</p>
 
-    <div id="geminiSection" class="provider-section" style="display:none">
-      <p class="hint" style="margin-bottom:10px">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a>. No credit card needed.</p>
-      <label>Gemini API Key</label>
-      <div class="api-row">
-        <input type="password" id="geminiKey" placeholder="Paste your Gemini API key..." />
-        <button class="btn-secondary" id="toggleGeminiKey">Show</button>
-      </div>
-    </div>
+    <hr style="border:none;border-top:1px solid #eee;margin:14px 0" />
+    <p class="hint" style="font-weight:600;color:#555;margin-bottom:8px">API keys — add the ones you'll use</p>
 
-    <div id="claudeSection" class="provider-section" style="display:none">
-      <p class="hint" style="margin-bottom:10px">Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>. ~$0.001/fill.</p>
-      <label>Claude API Key</label>
-      <div class="api-row">
-        <input type="password" id="apiKey" placeholder="sk-ant-..." />
-        <button class="btn-secondary" id="toggleKey">Show</button>
-      </div>
-    </div>
+    <label>Claude API Key <span style="font-weight:400;color:#888;">— paid, best writer, reads your PDF</span></label>
+    <div class="api-row"><input type="password" id="apiKey" placeholder="sk-ant-..." /><button class="btn-secondary" id="toggleKey">Show</button></div>
+
+    <label style="display:block;margin-top:10px;">Gemini API Key <span style="font-weight:400;color:#888;">— free, reads your PDF · aistudio.google.com/apikey</span></label>
+    <div class="api-row"><input type="password" id="geminiKey" placeholder="Paste your Gemini API key..." /><button class="btn-secondary" id="toggleGeminiKey">Show</button></div>
+
+    <label style="display:block;margin-top:10px;">Groq API Key <span style="font-weight:400;color:#888;">— free, fast · console.groq.com/keys</span></label>
+    <div class="api-row"><input type="password" id="groqKey" placeholder="gsk_..." /><button class="btn-secondary" id="toggleGroqKey">Show</button></div>
+
+    <label style="display:block;margin-top:10px;">Cerebras API Key <span style="font-weight:400;color:#888;">— free 1M tokens/day · cloud.cerebras.ai</span></label>
+    <div class="api-row"><input type="password" id="cerebrasKey" placeholder="csk-..." /><button class="btn-secondary" id="toggleCerebrasKey">Show</button></div>
+    <input type="text" id="cerebrasModel" placeholder="Cerebras model (default: gpt-oss-120b · or llama3.1-8b)" style="width:100%;margin-top:4px;font-size:11px;padding:6px 8px;" />
+
+    <label style="display:block;margin-top:10px;">OpenRouter API Key <span style="font-weight:400;color:#888;">— one key, many free models</span></label>
+    <div class="api-row"><input type="password" id="openrouterKey" placeholder="sk-or-..." /><button class="btn-secondary" id="toggleOpenrouterKey">Show</button></div>
+    <input type="text" id="openrouterModel" placeholder="OpenRouter model (default: meta-llama/llama-3.3-70b-instruct:free)" style="width:100%;margin-top:4px;font-size:11px;padding:6px 8px;" />
+
+    <label style="display:block;margin-top:10px;">DeepSeek API Key <span style="font-weight:400;color:#888;">— 5M free tokens; China-hosted (kept off SSN/DOB)</span></label>
+    <div class="api-row"><input type="password" id="deepseekKey" placeholder="sk-..." /><button class="btn-secondary" id="toggleDeepseekKey">Show</button></div>
+    <input type="text" id="deepseekModel" placeholder="DeepSeek model (default: deepseek-chat)" style="width:100%;margin-top:4px;font-size:11px;padding:6px 8px;" />
   </div>
 
   <!-- Profile -->
