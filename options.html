@@ -97,7 +97,7 @@
       font-family: inherit;
       color: var(--ink);
       background: var(--surface-sunk);
-      transition: border-color 0.2s;
+      transition: border-color var(--dur-base) var(--ease-out);
       resize: vertical;
     }
 
@@ -134,10 +134,10 @@
       font-size: var(--text-base);
       font-weight: 600;
       cursor: pointer;
-      transition: background-color var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+      transition: background-color var(--dur-base) var(--ease-out), transform 160ms var(--ease-out);
     }
 
-    button:active { transform: scale(0.97); transition-duration: 0ms; }
+    button:active { transform: scale(0.97); transition-duration: var(--dur-press); }
 
     .btn-primary {
       background: var(--accent);

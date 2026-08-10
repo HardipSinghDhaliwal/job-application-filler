@@ -81,7 +81,9 @@
   --dur-fast: 120ms;
   --dur-base: 180ms;
   --dur-slow: 260ms;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-modal: 220ms; /* modal/drawer budget is 200-500ms; --dur-base undershoots it */
+  --dur-press: 100ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 :root.dark {
