@@ -249,13 +249,13 @@ function buildRefCard(index, data = {}) {
     const wrap = document.createElement('div');
     const lbl = document.createElement('label');
     lbl.textContent = REF_LABELS[field];
-    lbl.style.cssText = 'display:block;font-size:12px;font-weight:500;margin-bottom:4px;color:#555;';
+    lbl.style.cssText = 'display:block;font-size:12px;font-weight:500;margin-bottom:4px;color:var(--ink-secondary);';
     const inp = document.createElement('input');
     inp.type = 'text';
     inp.id = `ref${index}_${field}`;
     inp.placeholder = REF_PLACEHOLDERS[field];
     inp.value = data[field] || '';
-    inp.style.cssText = 'width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:12px;font-family:inherit;background:#fff;box-sizing:border-box;';
+    inp.style.cssText = 'width:100%;padding:8px 10px;border:1px solid var(--hairline);border-radius: var(--r-sm);font-size:12px;font-family:inherit;background:var(--surface);box-sizing:border-box;';
     wrap.appendChild(lbl);
     wrap.appendChild(inp);
 
@@ -304,14 +304,14 @@ function renderConnectedAccounts(accounts) {
 
   noMsg.style.display = 'none';
   list.innerHTML = accounts.map((acc, i) => `
-    <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f8f8f8;border:1px solid #e5e5e5;border-radius:8px;">
+    <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f8f8f8;border:1px solid var(--hairline);border-radius: var(--r-md);">
       <span style="font-size:16px;">📧</span>
       <div style="flex:1;">
         <div style="font-size:13px;font-weight:600;">${acc.email}</div>
         ${acc.name && acc.name !== acc.email ? `<div style="font-size:11px;color:var(--ink-secondary);">${acc.name}</div>` : ''}
       </div>
-      ${acc.isDefault ? '<span style="font-size:10px;background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:20px;font-weight:600;">Default</span>' : `<button class="btn-secondary" onclick="setDefaultAccount(${i})" style="padding:4px 10px;font-size:11px;">Set Default</button>`}
-      <button onclick="removeAccount(${i})" style="padding:4px 8px;background:#fee2e2;color:#b91c1c;border:none;border-radius:6px;font-size:11px;cursor:pointer;">Remove</button>
+      ${acc.isDefault ? '<span style="font-size:10px;background:#d1fae5;color:#065f46;padding:2px 8px;border-radius: var(--r-pill);font-weight:600;">Default</span>' : `<button class="btn-secondary" onclick="setDefaultAccount(${i})" style="padding:4px 10px;font-size:11px;">Set Default</button>`}
+      <button onclick="removeAccount(${i})" style="padding:4px 8px;background:#fee2e2;color:#b91c1c;border:none;border-radius: var(--r-sm);font-size:11px;cursor:pointer;">Remove</button>
     </div>
   `).join('');
 }

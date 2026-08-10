@@ -554,7 +554,7 @@ function renderPopupCerts() {
   list.innerHTML = '';
   popupCerts.forEach((c, i) => {
     const label = document.createElement('label');
-    label.style.cssText = 'display:flex;align-items:center;gap:7px;font-size:11px;cursor:pointer;background:#fafafa;border:1px solid #e5e5e5;border-radius:7px;padding:6px 9px;';
+    label.style.cssText = 'display:flex;align-items:center;gap:7px;font-size:11px;cursor:pointer;background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-sm);padding:6px 9px;';
     const cb = document.createElement('input');
     cb.type = 'checkbox'; cb.checked = true; cb.dataset.idx = i;
     const span = document.createElement('span');

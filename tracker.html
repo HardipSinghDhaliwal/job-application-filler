@@ -10,8 +10,8 @@
 
     body {
       font-family: var(--font-ui);
-      background: #f5f5f5;
-      color: #1a1a1a;
+      background: var(--bg);
+      color: var(--ink);
       min-height: 100vh;
     }
 
@@ -24,7 +24,7 @@
     }
 
     .header h1 {
-      font-size: var(--text-xl); font-weight: 700; color: #fff;
+      font-size: var(--text-xl); font-weight: 700; color: var(--accent-ink);
       line-height: var(--lh-xl); letter-spacing: var(--tr-xl);
       font-optical-sizing: auto;
     }
@@ -36,16 +36,16 @@
     .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px; }
 
     .stat-card {
-      background: #fff;
-      border-radius: 10px;
+      background: var(--surface);
+      border-radius: var(--r-md);
       padding: 14px;
       text-align: center;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      box-shadow: var(--shadow-raised);
       cursor: pointer;
       transition: transform 0.1s, box-shadow 0.1s;
       user-select: none;
     }
-    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.12); }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-overlay); }
     .stat-card.active { outline: 2px solid currentColor; outline-offset: 2px; }
 
     .stat-card .num {
@@ -73,26 +73,26 @@
       flex: 1;
       min-width: 180px;
       padding: 9px 14px;
-      border: 1px solid #ddd;
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
       font-size: var(--text-base);
-      background: #fff;
+      background: var(--surface);
     }
 
     .controls input:focus { outline: none; border-color: #6366f1; }
 
     .controls select {
       padding: 9px 14px;
-      border: 1px solid #ddd;
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
       font-size: var(--text-base);
-      background: #fff;
+      background: var(--surface);
     }
 
     .btn {
       padding: 9px 16px;
       border: none;
-      border-radius: 8px;
+      border-radius: var(--r-md);
       font-size: var(--text-base);
       font-weight: 600;
       cursor: pointer;
@@ -101,17 +101,17 @@
     }
 
     .btn:hover { opacity: 0.85; }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-secondary { background: #f0f0f0; color: #444; }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-secondary { background: #f0f0f0; color: var(--ink-secondary); }
     .btn-danger { background: #fee2e2; color: #b91c1c; }
 
     /* Add Form */
     .add-form {
-      background: #fff;
-      border-radius: 12px;
+      background: var(--surface);
+      border-radius: var(--r-md);
       padding: 20px;
       margin-bottom: 20px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      box-shadow: var(--shadow-raised);
       display: none;
     }
 
@@ -130,7 +130,7 @@
       display: block;
       font-size: var(--text-sm);
       font-weight: 500;
-      color: #555;
+      color: var(--ink-secondary);
       margin-bottom: 4px;
     }
 
@@ -139,24 +139,24 @@
     .form-field textarea {
       width: 100%;
       padding: 9px 12px;
-      border: 1px solid #ddd;
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
       font-size: var(--text-base);
       font-family: inherit;
-      background: #fafafa;
+      background: var(--surface-sunk);
     }
 
     .form-field input:focus,
     .form-field select:focus,
-    .form-field textarea:focus { outline: none; border-color: #6366f1; background: #fff; }
+    .form-field textarea:focus { outline: none; border-color: #6366f1; background: var(--surface); }
 
     .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 
     /* Table */
     .table-wrap {
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      background: var(--surface);
+      border-radius: var(--r-md);
+      box-shadow: var(--shadow-raised);
       overflow: hidden;
     }
 
@@ -177,20 +177,20 @@
       user-select: none;
     }
 
-    th:hover { color: #444; }
+    th:hover { color: var(--ink-secondary); }
 
     td {
       padding: 12px 14px;
       font-size: var(--text-base);
       line-height: var(--lh-base);
-      border-top: 1px solid #f0f0f0;
+      border-top: 1px solid var(--hairline-soft);
       vertical-align: middle;
     }
 
-    tr:hover td { background: #fafafa; }
+    tr:hover td { background: var(--surface-sunk); }
 
     .company { font-weight: 600; line-height: 1.3; }
-    .job-title { color: #555; font-size: var(--text-sm); line-height: 1.35; margin-top: 2px; }
+    .job-title { color: var(--ink-secondary); font-size: var(--text-sm); line-height: 1.35; margin-top: 2px; }
 
     .date { color: var(--ink-secondary); font-size: var(--text-sm); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
@@ -198,7 +198,7 @@
     .badge {
       display: inline-block;
       padding: 3px 10px;
-      border-radius: 20px;
+      border-radius: var(--r-pill);
       font-size: var(--text-xs);
       font-weight: 600;
       white-space: nowrap;
@@ -212,20 +212,20 @@
 
     .status-select {
       padding: 3px 8px;
-      border: 1px solid #ddd;
-      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-sm);
       font-size: var(--text-xs);
       cursor: pointer;
-      background: #fafafa;
+      background: var(--surface-sunk);
     }
 
     .row-actions { display: flex; gap: 6px; }
 
     .btn-icon {
       padding: 5px 8px;
-      border: 1px solid #e5e5e5;
-      background: #fafafa;
-      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      background: var(--surface-sunk);
+      border-radius: var(--r-sm);
       font-size: var(--text-sm);
       cursor: pointer;
     }
@@ -255,8 +255,8 @@
 
     /* Follow-up button — glows when overdue */
     .btn-followup {
-      padding: 5px 8px; border-radius: 6px; font-size: var(--text-sm); cursor: pointer;
-      border: 1px solid #e5e5e5; background: #fafafa; transition: all 0.15s;
+      padding: 5px 8px; border-radius: var(--r-sm); font-size: var(--text-sm); cursor: pointer;
+      border: 1px solid var(--hairline); background: var(--surface-sunk); transition: all 0.15s;
     }
     .btn-followup:hover { background: #f0f0f0; }
     .btn-followup.overdue {
@@ -276,21 +276,21 @@
     }
     .modal-overlay.open { display: flex; }
     .modal-box {
-      background: #fff; border-radius: 14px; padding: 24px;
+      background: var(--surface); border-radius: var(--r-lg); padding: 24px;
       width: 520px; max-width: 95vw; max-height: 90vh;
-      overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+      overflow-y: auto; box-shadow: var(--shadow-modal);
     }
     .modal-box h3 { font-size: var(--text-lg); font-weight: 700; margin-bottom: 4px; }
     .modal-box .sub { font-size: var(--text-sm); color: var(--ink-secondary); margin-bottom: 16px; }
     .modal-field { margin-bottom: 14px; }
-    .modal-field label { display: block; font-size: var(--text-sm); font-weight: 600; color: #555; margin-bottom: 5px; }
+    .modal-field label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--ink-secondary); margin-bottom: 5px; }
     .modal-field input, .modal-field textarea {
-      width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px;
-      font-size: var(--text-base); font-family: inherit; background: #fafafa; box-sizing: border-box;
+      width: 100%; padding: 9px 12px; border: 1px solid var(--hairline); border-radius: var(--r-md);
+      font-size: var(--text-base); font-family: inherit; background: var(--surface-sunk); box-sizing: border-box;
     }
-    .modal-field input:focus, .modal-field textarea:focus { outline: none; border-color: #6366f1; background: #fff; }
+    .modal-field input:focus, .modal-field textarea:focus { outline: none; border-color: #6366f1; background: var(--surface); }
     .email-warning {
-      background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px;
+      background: #fff7ed; border: 1px solid var(--hairline); border-radius: var(--r-md);
       padding: 8px 12px; font-size: var(--text-xs); color: #92400e; margin-bottom: 12px; line-height: 1.5;
     }
     .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
@@ -305,90 +305,6 @@
 
 
 
-/* === DARK MODE (generated) === */
-/* base scaffolding so dark theme is complete */
-body.dark { background: #17171b !important; color: #e6e6ea !important; }
-body.dark input, body.dark select, body.dark textarea {
-  background: #232329 !important; color: #e6e6ea !important; border-color: #3a3a42 !important;
-}
-body.dark input::placeholder, body.dark textarea::placeholder { color: #7a7a83 !important; }
-body.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
-body.dark ::-webkit-scrollbar-thumb { background: #3a3a42; border-radius: 5px; }
-body.dark ::-webkit-scrollbar-track { background: #1c1c20; }
-body.dark a { color: #8fb0f6 !important; }
-/* floating toggle button */
-.theme-toggle {
-  position: fixed; top: 8px; right: 8px; z-index: 99999;
-  width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer;
-  background: rgba(140,140,140,0.22); color: inherit; font-size: var(--text-lg); line-height: 1;
-  display: flex; align-items: center; justify-content: center; padding: 0;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
-}
-.theme-toggle:hover { background: rgba(140,140,140,0.34); }
-body.dark .theme-toggle { background: rgba(255,255,255,0.14); }
-body.dark .theme-toggle:hover { background: rgba(255,255,255,0.22); }
-.header .theme-toggle { position: static; box-shadow: none; align-self: center; flex-shrink: 0; }
-body.dark .stat-card { background: #1e1e22 !important; }
-body.dark .stat-card .lbl { color: #9a9aa4 !important; }
-body.dark .stat-card.total .num { color: #a9adf7 !important; }
-body.dark .stat-card.applied .num { color: #5cc0f0 !important; }
-body.dark .stat-card.interview .num { color: #f5b942 !important; }
-body.dark .stat-card.offer .num { color: #4fd6a0 !important; }
-body.dark .stat-card.rejected .num { color: #f28a8a !important; }
-body.dark .controls input[type="text"] { border: 1px solid #38383f !important; background: #1e1e22 !important; }
-body.dark .controls input:focus { border-color: #6d70e0 !important; }
-body.dark .controls select { border: 1px solid #38383f !important; background: #1e1e22 !important; }
-body.dark .btn-secondary { background: #2c2c31 !important; color: #cfcfd6 !important; }
-body.dark .btn-danger { background: #3a1e1e !important; color: #f2a0a0 !important; }
-body.dark /* Add Form */
-    .add-form { background: #1e1e22 !important; }
-body.dark .form-field label { color: #c2c2ca !important; }
-body.dark .form-field input, body.dark .form-field select, body.dark .form-field textarea { border: 1px solid #38383f !important; background: #26262b !important; }
-body.dark .form-field input:focus, body.dark .form-field select:focus, body.dark .form-field textarea:focus { border-color: #6d70e0 !important; background: #1e1e22 !important; }
-body.dark /* Table */
-    .table-wrap { background: #1e1e22 !important; }
-body.dark thead { background: #26262b !important; }
-body.dark th { color: #9a9aa4 !important; }
-body.dark th:hover { color: #cfcfd6 !important; }
-body.dark td { border-top: 1px solid #33333a !important; }
-body.dark tr:hover td { background: #26262b !important; }
-body.dark .job-title { color: #c2c2ca !important; }
-body.dark .date { color: #9a9aa4 !important; }
-body.dark .badge-applied { background: #16324a !important; color: #6cb6ea !important; }
-body.dark .badge-interview { background: #342a12 !important; color: #f0b673 !important; }
-body.dark .badge-offer { background: #123626 !important; color: #5fe0a2 !important; }
-body.dark .badge-rejected { background: #3a1e1e !important; color: #f0a0a0 !important; }
-body.dark .badge-withdrawn { background: #2c2c31 !important; color: #a2a6b0 !important; }
-body.dark .status-select { border: 1px solid #38383f !important; background: #26262b !important; }
-body.dark .btn-icon { border: 1px solid #38383f !important; background: #26262b !important; }
-body.dark .btn-icon:hover { background: #2c2c31 !important; }
-body.dark .empty-state { color: #86868f !important; }
-body.dark /* Notes tooltip */
-    .notes-cell { color: #9a9aa4 !important; }
-body.dark /* Follow-up button — glows when overdue */
-    .btn-followup { border: 1px solid #38383f !important; background: #26262b !important; }
-body.dark .btn-followup:hover { background: #2c2c31 !important; }
-body.dark .btn-followup.overdue { background: #2e2212 !important; border-color: #5a3a1a !important; color: #f0a879 !important; }
-body.dark .modal-box { background: #1e1e22 !important; }
-body.dark .modal-box .sub { color: #9a9aa4 !important; }
-body.dark .modal-field label { color: #c2c2ca !important; }
-body.dark .modal-field input, body.dark .modal-field textarea { border: 1px solid #38383f !important; background: #26262b !important; }
-body.dark .modal-field input:focus, body.dark .modal-field textarea:focus { border-color: #6d70e0 !important; background: #1e1e22 !important; }
-body.dark .email-warning { background: #2e2212 !important; border: 1px solid #5a3a1a !important; color: #f0b673 !important; }
-body.dark [style*="background:#eef2ff"] { background-color: #1c2340 !important; }
-body.dark [style*="background:#fafafa"] { background-color: #26262b !important; }
-body.dark [style*="background:#fdf4ff"] { background-color: #2c1a34 !important; }
-body.dark [style*="background:#fff"] { background-color: #1e1e22 !important; }
-body.dark [style*="color:#1a1a1a"] { color: #e8e8ea !important; }
-body.dark [style*="color:#4338ca"] { color: #a3a8f5 !important; }
-body.dark [style*="color:#555"] { color: #c2c2ca !important; }
-body.dark [style*="color:#6366f1"] { color: #a9adf7 !important; }
-body.dark [style*="color:#666"] { color: #b2b2bb !important; }
-body.dark [style*="color:#7e22ce"] { color: #cd9cf2 !important; }
-body.dark [style*="color:#888"] { color: #9a9aa4 !important; }
-body.dark [style*="color:#9333ea"] { color: #d09cf2 !important; }
-body.dark [style*="color:#aaa"] { color: #86868f !important; }
-/* === END DARK MODE === */
 </style>
 </head>
 <body>
@@ -444,12 +360,12 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
   </div>
 
   <!-- Gmail Sync Preview Modal -->
-  <div id="gmailSyncModal" style="display:none;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+  <div id="gmailSyncModal" style="display:none;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-md);padding:20px;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
       <h3 style="font-size: var(--text-lg);font-weight:600;">📧 Gmail Applications Found</h3>
       <button id="gmailModalClose" style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--ink-secondary);">✕</button>
     </div>
-    <p style="font-size: var(--text-sm);color:#666;margin-bottom:12px;">Review before importing. Uncheck any you don't want to add.</p>
+    <p style="font-size: var(--text-sm);color:var(--ink-secondary);margin-bottom:12px;">Review before importing. Uncheck any you don't want to add.</p>
     <div id="gmailAppList" style="max-height:300px;overflow-y:auto;margin-bottom:12px;"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button class="btn btn-secondary" id="gmailCancelBtn">Cancel</button>
@@ -458,21 +374,21 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
   </div>
 
   <!-- A/B Analytics -->
-  <div id="abAnalytics" style="display:none;background:#fff;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.07);">
+  <div id="abAnalytics" style="display:none;background:var(--surface);border-radius: var(--r-md);padding:20px;margin-bottom:20px;box-shadow:var(--shadow-raised);">
     <h3 style="font-size: var(--text-lg);font-weight:600;margin-bottom:14px;">📊 Cover Letter A/B Results</h3>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-      <div style="background:#eef2ff;border-radius:8px;padding:12px;text-align:center;">
+      <div style="background:#eef2ff;border-radius: var(--r-md);padding:12px;text-align:center;">
         <div style="font-size: var(--text-xs);font-weight:600;color:#4338ca;margin-bottom:4px;">Style A — Achievement</div>
         <div id="abACount" style="font-size: var(--text-xl);font-weight:800;color:#4338ca;">—</div>
         <div style="font-size: var(--text-xs);color:#6366f1;margin-top:2px;" id="abARate">applications</div>
       </div>
-      <div style="background:#fdf4ff;border-radius:8px;padding:12px;text-align:center;">
+      <div style="background:#fdf4ff;border-radius: var(--r-md);padding:12px;text-align:center;">
         <div style="font-size: var(--text-xs);font-weight:600;color:#7e22ce;margin-bottom:4px;">Style B — Story</div>
         <div id="abBCount" style="font-size: var(--text-xl);font-weight:800;color:#7e22ce;">—</div>
         <div style="font-size: var(--text-xs);color:#9333ea;margin-top:2px;" id="abBRate">applications</div>
       </div>
     </div>
-    <p id="abInsight" style="font-size: var(--text-xs);color:#666;margin-top:10px;text-align:center;"></p>
+    <p id="abInsight" style="font-size: var(--text-xs);color:var(--ink-secondary);margin-top:10px;text-align:center;"></p>
   </div>
 
   <!-- Add Form -->
@@ -572,7 +488,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
 
     <div class="modal-field">
       <label>Send From</label>
-      <select id="fuFromEmail" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size: var(--text-base);font-family:inherit;background:#fafafa;box-sizing:border-box;">
+      <select id="fuFromEmail" style="width:100%;padding:9px 12px;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-base);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;">
         <option value="">Default (will prompt sign-in)</option>
       </select>
     </div>
@@ -598,25 +514,25 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
       <div style="display:flex;flex-direction:column;gap:10px;">
 
         <!-- Resume toggle -->
-        <div style="border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;">
-          <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;background:#fafafa;">
+        <div style="border:1px solid var(--hairline);border-radius: var(--r-md);overflow:hidden;">
+          <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;background:var(--surface-sunk);">
             <input type="checkbox" id="fuAttachResume" />
             <span style="font-size: var(--text-base);font-weight:500;">📎 Attach Resume (PDF)</span>
           </label>
-          <div id="fuResumePreview" style="display:none;padding:8px 12px 10px;border-top:1px solid #f0f0f0;font-size: var(--text-sm);color:#555;">
+          <div id="fuResumePreview" style="display:none;padding:8px 12px 10px;border-top:1px solid var(--hairline-soft);font-size: var(--text-sm);color:var(--ink-secondary);">
             <span id="fuResumeFilename" style="font-style:italic;color:var(--ink-secondary);">No resume saved</span>
           </div>
         </div>
 
         <!-- Cover letter toggle -->
-        <div style="border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;">
-          <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;background:#fafafa;">
+        <div style="border:1px solid var(--hairline);border-radius: var(--r-md);overflow:hidden;">
+          <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;background:var(--surface-sunk);">
             <input type="checkbox" id="fuAttachCoverLetter" />
             <span style="font-size: var(--text-base);font-weight:500;">✍️ Generate &amp; Attach Cover Letter</span>
           </label>
-          <div id="fuCLPanel" style="display:none;padding:10px 12px;border-top:1px solid #f0f0f0;">
+          <div id="fuCLPanel" style="display:none;padding:10px 12px;border-top:1px solid var(--hairline-soft);">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-              <select id="fuCLStyle" style="padding:5px 10px;border:1px solid #ddd;border-radius:6px;font-size: var(--text-sm);background:#fff;">
+              <select id="fuCLStyle" style="padding:5px 10px;border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-sm);background:var(--surface);">
                 <option value="A">Style A — Achievement-focused</option>
                 <option value="B">Style B — Story/narrative</option>
               </select>
@@ -625,7 +541,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
             </div>
             <textarea id="fuCLPreview" rows="8"
               placeholder="Click Generate to preview your cover letter..."
-              style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size: var(--text-sm);font-family:inherit;background:#fafafa;box-sizing:border-box;resize:vertical;line-height:1.5;"></textarea>
+              style="width:100%;padding:9px 12px;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-sm);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:vertical;line-height:1.5;"></textarea>
           </div>
         </div>
 
@@ -645,7 +561,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
   <div class="modal-box">
     <h3>📄 Resume Sent for This Application</h3>
     <p class="sub" id="rmSub"></p>
-    <div id="rmScore" style="font-size: var(--text-base);font-weight:700;color:#1a1a1a;margin-bottom:12px;"></div>
+    <div id="rmScore" style="font-size: var(--text-base);font-weight:700;color:var(--ink);margin-bottom:12px;"></div>
 
     <div class="modal-field">
       <label>Tailored Resume</label>

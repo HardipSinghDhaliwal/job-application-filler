@@ -10,8 +10,8 @@
     body {
       font-family: var(--font-ui);
       width: 300px;
-      background: #fff;
-      color: #1a1a1a;
+      background: var(--surface);
+      color: var(--ink);
     }
 
     .header {
@@ -29,7 +29,7 @@
     .header h1 {
       font-size: var(--text-lg);
       font-weight: 700;
-      color: #fff;
+      color: var(--accent-ink);
     }
 
     .header p {
@@ -43,9 +43,9 @@
       width: 100%;
       padding: 13px;
       background: var(--accent);
-      color: #fff;
+      color: var(--accent-ink);
       border: none;
-      border-radius: 10px;
+      border-radius: var(--r-md);
       font-size: var(--text-lg);
       font-weight: 700;
       cursor: pointer;
@@ -63,7 +63,7 @@
     #status {
       margin-top: 12px;
       padding: 10px 12px;
-      border-radius: 8px;
+      border-radius: var(--r-md);
       font-size: var(--text-sm);
       line-height: 1.5;
       display: none;
@@ -79,7 +79,7 @@
       width: 14px;
       height: 14px;
       border: 2px solid rgba(255,255,255,0.4);
-      border-top-color: #fff;
+      border-top-color: var(--accent-ink);
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
       flex-shrink: 0;
@@ -89,7 +89,7 @@
 
     .divider {
       border: none;
-      border-top: 1px solid #f0f0f0;
+      border-top: 1px solid var(--hairline-soft);
       margin: 14px 0;
     }
 
@@ -101,12 +101,12 @@
     .btn-sm {
       flex: 1;
       padding: 8px;
-      border: 1px solid #e5e5e5;
-      background: #fafafa;
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background: var(--surface-sunk);
+      border-radius: var(--r-md);
       font-size: var(--text-sm);
       cursor: pointer;
-      color: #444;
+      color: var(--ink-secondary);
       font-weight: 500;
       transition: background 0.15s;
     }
@@ -116,7 +116,7 @@
     .progress-bar {
       height: 4px;
       background: #e0e7ff;
-      border-radius: 2px;
+      border-radius: var(--r-sm);
       margin-top: 10px;
       overflow: hidden;
       display: none;
@@ -127,14 +127,14 @@
     .progress-fill {
       height: 100%;
       background: var(--accent);
-      border-radius: 2px;
+      border-radius: var(--r-sm);
       width: 0%;
       transition: width 0.4s ease;
     }
 
     .count-badge {
       font-size: var(--text-xs);
-      color: #666;
+      color: var(--ink-secondary);
       margin-top: 8px;
       text-align: center;
     }
@@ -149,26 +149,26 @@
     .cover-section textarea {
       width: 100%;
       padding: 8px 10px;
-      border: 1px solid #e5e5e5;
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
       font-size: var(--text-xs);
       font-family: inherit;
       resize: none;
       color: #333;
-      background: #fafafa;
+      background: var(--surface-sunk);
       box-sizing: border-box;
     }
 
     .cover-section textarea:focus {
       outline: none;
       border-color: #6366f1;
-      background: #fff;
+      background: var(--surface);
     }
 
     .cover-label {
       font-size: var(--text-xs);
       font-weight: 600;
-      color: #555;
+      color: var(--ink-secondary);
       margin-bottom: 4px;
     }
 
@@ -181,11 +181,11 @@
       width: 100%;
       padding: 8px 10px;
       border: 1px solid #d1fae5;
-      border-radius: 8px;
+      border-radius: var(--r-md);
       font-size: var(--text-xs);
       font-family: inherit;
       resize: vertical;
-      color: #1a1a1a;
+      color: var(--ink);
       background: #f0fdf4;
       box-sizing: border-box;
       min-height: 120px;
@@ -203,7 +203,7 @@
       background: var(--surface-sunk);
       color: var(--ink);
       border: 1px solid var(--hairline);
-      border-radius: 8px;
+      border-radius: var(--r-md);
       font-size: var(--text-sm);
       font-weight: 600;
       cursor: pointer;
@@ -221,25 +221,25 @@
     .email-section textarea, .email-section input[type="email"] {
       width: 100%;
       padding: 8px 10px;
-      border: 1px solid #e5e5e5;
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
       font-size: var(--text-xs);
       font-family: inherit;
       color: #333;
-      background: #fafafa;
+      background: var(--surface-sunk);
       box-sizing: border-box;
       resize: none;
     }
 
     .email-section input[type="email"]:focus,
-    .email-section textarea:focus { outline: none; border-color: #6366f1; background: #fff; }
+    .email-section textarea:focus { outline: none; border-color: #6366f1; background: var(--surface); }
 
     #emailPreviewBox {
       margin-top: 10px;
       display: none;
       background: #f8faff;
-      border: 1px solid #c7d2fe;
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
       padding: 10px;
     }
 
@@ -263,9 +263,9 @@
       width: 100%;
       padding: 10px;
       background: var(--accent);
-      color: #fff;
+      color: var(--accent-ink);
       border: none;
-      border-radius: 8px;
+      border-radius: var(--r-md);
       font-size: var(--text-sm);
       font-weight: 700;
       cursor: pointer;
@@ -282,7 +282,7 @@
       background: var(--surface-sunk);
       color: var(--ink);
       border: 1px solid var(--hairline);
-      border-radius: 8px;
+      border-radius: var(--r-md);
       font-size: var(--text-sm);
       font-weight: 600;
       cursor: pointer;
@@ -311,7 +311,7 @@
       background: var(--surface-sunk);
       color: var(--ink);
       border: 1px solid var(--hairline);
-      border-radius: 8px;
+      border-radius: var(--r-md);
       font-size: var(--text-sm);
       font-weight: 600;
       cursor: pointer;
@@ -325,8 +325,8 @@
     #tailorPanel {
       display: none;
       margin-top: 8px;
-      border: 1px solid #fde68a;
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
       background: #fffbeb;
       padding: 8px 10px;
     }
@@ -334,12 +334,12 @@
     #tailorPreview {
       width: 100%;
       padding: 7px 10px;
-      border: 1px solid #fcd34d;
-      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-sm);
       font-size: var(--text-xs);
       font-family: ui-monospace, Menlo, Consolas, monospace;
-      background: #fff;
-      color: #1a1a1a;
+      background: var(--surface);
+      color: var(--ink);
       box-sizing: border-box;
       resize: vertical;
       line-height: 1.45;
@@ -363,11 +363,11 @@
     .score-circle .num { font-size: var(--text-xl); font-weight: 800; color: inherit; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: var(--tr-xl); }
     .score-circle .lbl { font-size: var(--text-xs); color: inherit; letter-spacing: var(--tr-caps); line-height: 1.1; }
 
-    .score-info .level { font-size: var(--text-sm); font-weight: 700; color: #1a1a1a; }
-    .score-info .summary { font-size: var(--text-xs); color: #666; line-height: 1.4; margin-top: 3px; }
+    .score-info .level { font-size: var(--text-sm); font-weight: 700; color: var(--ink); }
+    .score-info .summary { font-size: var(--text-xs); color: var(--ink-secondary); line-height: 1.4; margin-top: 3px; }
 
     .salary-box {
-      background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;
+      background: #f0fdf4; border: 1px solid var(--hairline); border-radius: var(--r-md);
       padding: 7px 10px; margin-bottom: 10px;
     }
     .salary-box .title { font-size: var(--text-xs); font-weight: 600; color: #15803d; margin-bottom: 2px; }
@@ -375,9 +375,9 @@
     .salary-box .note  { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: 1px; }
 
     .kw-group { margin-bottom: 8px; }
-    .kw-group .kw-label { font-size: var(--text-xs); font-weight: 600; color: #555; margin-bottom: 4px; }
+    .kw-group .kw-label { font-size: var(--text-xs); font-weight: 600; color: var(--ink-secondary); margin-bottom: 4px; }
     .kw-chips { display: flex; flex-wrap: wrap; gap: 3px; }
-    .chip { padding: 2px 7px; border-radius: 20px; font-size: var(--text-xs); font-weight: 500; }
+    .chip { padding: 2px 7px; border-radius: var(--r-pill); font-size: var(--text-xs); font-weight: 500; }
     .chip-green { background: #dcfce7; color: #166534; }
     .chip-red   { background: #fee2e2; color: #991b1b; }
 
@@ -385,16 +385,16 @@
     .ab-row { display: flex; gap: 5px; margin-bottom: 6px; }
     .ab-btn {
       flex: 1; padding: 5px 4px; font-size: var(--text-xs); font-weight: 600;
-      border: 1px solid #e5e5e5; background: #fafafa; border-radius: 6px;
-      cursor: pointer; color: #555; transition: all 0.15s;
+      border: 1px solid var(--hairline); background: var(--surface-sunk); border-radius: var(--r-sm);
+      cursor: pointer; color: var(--ink-secondary); transition: all 0.15s;
     }
     .ab-btn.active { background: #ede9fe; border-color: #a78bfa; color: #6d28d9; }
     .ab-btn:hover { background: #f0f0f0; }
 
     /* ── Easy Apply ── */
     #easyApplyBtn {
-      flex: 1; padding: 8px; border: none; border-radius: 8px; font-size: var(--text-sm);
-      font-weight: 600; cursor: pointer; color: #fff;
+      flex: 1; padding: 8px; border: none; border-radius: var(--r-md); font-size: var(--text-sm);
+      font-weight: 600; cursor: pointer; color: var(--accent-ink);
       background: var(--accent);
       transition: opacity 0.2s; display: none;
     }
@@ -403,7 +403,7 @@
     /* Easy Apply confirm bar */
     #easyApplyConfirm {
       display: none; margin-top: 10px; background: #fff7ed;
-      border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px;
+      border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 10px 12px;
     }
     #easyApplyConfirm p { font-size: var(--text-xs); color: #7c2d12; font-weight: 500; margin-bottom: 8px; }
     .ea-confirm-btns { display: flex; gap: 6px; }
@@ -411,92 +411,6 @@
 
 
 
-/* === DARK MODE (generated) === */
-/* base scaffolding so dark theme is complete */
-body.dark { background: #17171b !important; color: #e6e6ea !important; }
-body.dark input, body.dark select, body.dark textarea {
-  background: #232329 !important; color: #e6e6ea !important; border-color: #3a3a42 !important;
-}
-body.dark input::placeholder, body.dark textarea::placeholder { color: #7a7a83 !important; }
-body.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
-body.dark ::-webkit-scrollbar-thumb { background: #3a3a42; border-radius: 5px; }
-body.dark ::-webkit-scrollbar-track { background: #1c1c20; }
-body.dark a { color: #8fb0f6 !important; }
-/* floating toggle button */
-.theme-toggle {
-  position: fixed; top: 8px; right: 8px; z-index: 99999;
-  width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer;
-  background: rgba(140,140,140,0.22); color: inherit; font-size: var(--text-lg); line-height: 1;
-  display: flex; align-items: center; justify-content: center; padding: 0;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
-}
-.theme-toggle:hover { background: rgba(140,140,140,0.34); }
-body.dark .theme-toggle { background: rgba(255,255,255,0.14); }
-body.dark .theme-toggle:hover { background: rgba(255,255,255,0.22); }
-.header .theme-toggle { position: static; box-shadow: none; align-self: center; flex-shrink: 0; }
-body.dark #status.info { background: #16283a !important; color: #8fb0f6 !important; }
-body.dark #status.success { background: #12281c !important; color: #63d98c !important; }
-body.dark #status.error { background: #361a1a !important; color: #f2a0a0 !important; }
-body.dark #status.loading { background: #241a34 !important; color: #c3a6f7 !important; }
-body.dark .spinner { border-top-color: #38383f !important; }
-body.dark .divider { border-top: 1px solid #33333a !important; }
-body.dark .btn-sm { border: 1px solid #38383f !important; background: #26262b !important; color: #cfcfd6 !important; }
-body.dark .btn-sm:hover { background: #2c2c31 !important; }
-body.dark .progress-bar { background: #22284a !important; }
-body.dark .count-badge { color: #b2b2bb !important; }
-body.dark .cover-section textarea { border: 1px solid #38383f !important; color: #dcdce0 !important; background: #26262b !important; }
-body.dark .cover-section textarea:focus { border-color: #6d70e0 !important; background: #1e1e22 !important; }
-body.dark .cover-label { color: #c2c2ca !important; }
-body.dark #coverLetterText { border: 1px solid #2a5a3e !important; color: #e8e8ea !important; background: #12281c !important; }
-body.dark #genCoverBtn { background: #241a34 !important; color: #c3a6f7 !important; border: 1px solid #4a4270 !important; }
-body.dark #genCoverBtn:hover { background: #2a2040 !important; }
-body.dark .email-section textarea, body.dark .email-section input[type="email"] { border: 1px solid #38383f !important; color: #dcdce0 !important; background: #26262b !important; }
-body.dark .email-section input[type="email"]:focus, body.dark .email-section textarea:focus { border-color: #6d70e0 !important; background: #1e1e22 !important; }
-body.dark #emailPreviewBox { background: #1a2030 !important; border: 1px solid #3a4270 !important; }
-body.dark #emailSubjectPreview { color: #a3a8f5 !important; }
-body.dark #emailBodyPreview { color: #dcdce0 !important; }
-body.dark #genEmailBtn { background: #16283a !important; color: #8fb0f6 !important; border: 1px solid #33507a !important; }
-body.dark #genEmailBtn:hover { background: #1b3350 !important; }
-body.dark #tailorResumeBtn { background: #2e2410 !important; color: #f0b673 !important; border: 1px solid #5a4a1a !important; }
-body.dark #tailorResumeBtn:hover { background: #342a12 !important; }
-body.dark #tailorPanel { border: 1px solid #5a4a1a !important; background: #2e2410 !important; }
-body.dark #tailorPreview { border: 1px solid #6a5620 !important; background: #1e1e22 !important; color: #e8e8ea !important; }
-body.dark #tailorPreview:focus { border-color: #8a6a1a !important; }
-body.dark .score-info .level { color: #e8e8ea !important; }
-body.dark .score-info .summary { color: #b2b2bb !important; }
-body.dark .salary-box { background: #12281c !important; border: 1px solid #2a5a3e !important; }
-body.dark .salary-box .title { color: #63d98c !important; }
-body.dark .salary-box .range { color: #5fe0a2 !important; }
-body.dark .salary-box .note { color: #9a9aa4 !important; }
-body.dark .kw-group .kw-label { color: #c2c2ca !important; }
-body.dark .chip-green { background: #153a26 !important; color: #63d98c !important; }
-body.dark .chip-red { background: #3a1e1e !important; color: #f0a0a0 !important; }
-body.dark .ab-btn { border: 1px solid #38383f !important; background: #26262b !important; color: #c2c2ca !important; }
-body.dark .ab-btn.active { background: #2a2040 !important; border-color: #8b6fe0 !important; color: #c3a6f7 !important; }
-body.dark .ab-btn:hover { background: #2c2c31 !important; }
-body.dark /* Easy Apply confirm bar */
-    #easyApplyConfirm { background: #2e2212 !important; border: 1px solid #5a3a1a !important; }
-body.dark #easyApplyConfirm p { color: #f0a879 !important; }
-body.dark [style*="background:#0ea5e9"] { background-color: #0284c7 !important; }
-body.dark [style*="background:#16a34a"] { background-color: #15833f !important; }
-body.dark [style*="background:#ede9fe"] { background-color: #2a2040 !important; }
-body.dark [style*="background:#f0f9ff"] { background-color: #16283a !important; }
-body.dark [style*="background:#f0fdf4"] { background-color: #12281c !important; }
-body.dark [style*="background:#f5f3ff"] { background-color: #241a34 !important; }
-body.dark [style*="background:#fafafa"] { background-color: #26262b !important; }
-body.dark [style*="background:#fff"] { background-color: #1e1e22 !important; }
-body.dark [style*="background:#fffbeb"] { background-color: #2e2410 !important; }
-body.dark [style*="color:#0369a1"] { color: #6cb6ea !important; }
-body.dark [style*="color:#15803d"] { color: #63d98c !important; }
-body.dark [style*="color:#16a34a"] { color: #5fd07f !important; }
-body.dark [style*="color:#1a1a1a"] { color: #e8e8ea !important; }
-body.dark [style*="color:#444"] { color: #cfcfd6 !important; }
-body.dark [style*="color:#555"] { color: #c2c2ca !important; }
-body.dark [style*="color:#6d28d9"] { color: #c3a6f7 !important; }
-body.dark [style*="color:#888"] { color: #9a9aa4 !important; }
-body.dark [style*="color:#92400e"] { color: #f0b673 !important; }
-body.dark [style*="color:#999"] { color: #8e8e98 !important; }
-/* === END DARK MODE === */
 </style>
 </head>
 <body>
@@ -511,8 +425,8 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       display:flex;align-items:center;gap:5px;
       background:rgba(255,255,255,0.15);
       border:1px solid rgba(255,255,255,0.3);
-      border-radius:20px;padding:4px 10px;
-      cursor:pointer;font-size: var(--text-xs);font-weight:600;color:#fff;
+      border-radius: var(--r-pill);padding:4px 10px;
+      cursor:pointer;font-size: var(--text-xs);font-weight:600;color:var(--accent-ink);
       white-space:nowrap;transition:background 0.15s;flex-shrink:0
     ">
       <span id="providerIcon">🟦</span>
@@ -523,14 +437,14 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
   <div class="body">
     <button id="fillBtn">✨ Fill This Application</button>
 
-    <button id="grabJobMainBtn" style="width:100%;margin-top:8px;padding:9px;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:8px;font-size: var(--text-sm);font-weight:600;cursor:pointer;">📋 Grab Job from Page</button>
+    <button id="grabJobMainBtn" style="width:100%;margin-top:8px;padding:9px;background:#f0f9ff;color:#0369a1;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-sm);font-weight:600;cursor:pointer;">📋 Grab Job from Page</button>
     <div id="grabMainStatus" style="font-size: var(--text-xs);color:#16a34a;text-align:center;margin-top:5px;min-height:12px;"></div>
 
-    <label style="display:flex;align-items:flex-start;gap:7px;font-size: var(--text-xs);cursor:pointer;margin-top:8px;color:#444;line-height:1.4;">
+    <label style="display:flex;align-items:flex-start;gap:7px;font-size: var(--text-xs);cursor:pointer;margin-top:8px;color:var(--ink-secondary);line-height:1.4;">
       <input type="checkbox" id="smartApplyToggle" checked style="margin-top:1px;" />
       <span>🚀 <b>Smart Apply</b> — also tailor &amp; upload resume + cover letter for this job (uses the job description grabbed above or in ✨ Tailor Resume)</span>
     </label>
-    <div id="smartDocs" style="display:flex;gap:14px;align-items:center;margin:6px 0 0 24px;font-size: var(--text-xs);color:#555;">
+    <div id="smartDocs" style="display:flex;gap:14px;align-items:center;margin:6px 0 0 24px;font-size: var(--text-xs);color:var(--ink-secondary);">
       <span style="color:var(--ink-secondary);">Include:</span>
       <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="smartResumeChk" checked /> 📄 Resume</label>
       <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="smartCLChk" checked /> ✍️ Cover letter</label>
@@ -564,9 +478,9 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
     </div>
 
     <!-- Quick log bar — shown after a successful fill -->
-    <div id="logBar" style="display:none;margin-top:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 12px;align-items:center;justify-content:space-between;gap:8px;">
+    <div id="logBar" style="display:none;margin-top:10px;background:#f0fdf4;border:1px solid var(--hairline);border-radius: var(--r-md);padding:8px 12px;align-items:center;justify-content:space-between;gap:8px;">
       <span style="font-size: var(--text-sm);color:#15803d;font-weight:500;">✅ Log this application?</span>
-      <button id="logNowBtn" style="padding:4px 12px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-size: var(--text-sm);font-weight:600;cursor:pointer;">Log It</button>
+      <button id="logNowBtn" style="padding:4px 12px;background:#16a34a;color:var(--accent-ink);border:none;border-radius: var(--r-sm);font-size: var(--text-sm);font-weight:600;cursor:pointer;">Log It</button>
     </div>
 
     <!-- Easy Apply Confirm bar -->
@@ -583,10 +497,10 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       <hr class="divider" style="margin:12px 0" />
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
         <div class="cover-label" style="margin-bottom:0">Job Title &amp; Description</div>
-        <button id="grabJobBtnAnalyze" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+        <button id="grabJobBtnAnalyze" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
       </div>
-      <textarea id="analyzeJobInput" rows="3" style="width:100%;padding:8px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size: var(--text-xs);font-family:inherit;background:#fafafa;box-sizing:border-box;resize:none;" placeholder="Paste a job description or click 'Grab from Page'..."></textarea>
-      <button id="runAnalyzeBtn" style="width:100%;padding:9px;margin-top:6px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size: var(--text-sm);font-weight:600;cursor:pointer;">🎯 Analyze Fit</button>
+      <textarea id="analyzeJobInput" rows="3" style="width:100%;padding:8px 10px;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;" placeholder="Paste a job description or click 'Grab from Page'..."></textarea>
+      <button id="runAnalyzeBtn" style="width:100%;padding:9px;margin-top:6px;background:var(--accent);color:var(--accent-ink);border:none;border-radius: var(--r-md);font-size: var(--text-sm);font-weight:600;cursor:pointer;">🎯 Analyze Fit</button>
 
       <div id="analyzeResult" style="display:none;margin-top:10px;">
         <!-- Score + Summary row -->
@@ -624,7 +538,7 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
         <div style="flex:1">
           <div class="cover-label" style="margin-bottom:3px">From</div>
-          <select id="fromEmailSelect" style="width:100%;padding:7px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size: var(--text-xs);background:#fafafa;">
+          <select id="fromEmailSelect" style="width:100%;padding:7px 10px;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);background:var(--surface-sunk);">
             <option value="">Default (will prompt sign-in)</option>
           </select>
         </div>
@@ -634,7 +548,7 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
 
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
         <div class="cover-label" style="margin-bottom:0">Job Title & Description</div>
-        <button id="grabJobBtnEmail" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+        <button id="grabJobBtnEmail" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
       </div>
       <textarea id="emailJobDesc" rows="4" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
 
@@ -650,52 +564,52 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
 
         <!-- Attachment options -->
         <div style="margin:10px 0 8px;display:flex;flex-direction:column;gap:7px;">
-          <div style="font-size: var(--text-xs);font-weight:600;color:#555;margin-bottom:2px;">Attachments</div>
+          <div style="font-size: var(--text-xs);font-weight:600;color:var(--ink-secondary);margin-bottom:2px;">Attachments</div>
 
           <!-- Resume -->
-          <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:#fafafa;border:1px solid #e5e5e5;border-radius:7px;padding:7px 10px;">
+          <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-sm);padding:7px 10px;">
             <input type="checkbox" id="popupAttachResume" checked />
             <span>📎 Resume (PDF)</span>
             <span id="popupResumeLabel" style="margin-left:auto;font-size: var(--text-xs);color:var(--ink-secondary);font-style:italic;"></span>
           </label>
 
           <!-- Cover Letter -->
-          <div style="border:1px solid #e5e5e5;border-radius:7px;overflow:hidden;">
-            <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:#fafafa;padding:7px 10px;">
+          <div style="border:1px solid var(--hairline);border-radius: var(--r-sm);overflow:hidden;">
+            <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:var(--surface-sunk);padding:7px 10px;">
               <input type="checkbox" id="popupAttachCL" />
               <span>✍️ Cover Letter</span>
             </label>
-            <div id="popupCLPanel" style="display:none;padding:8px 10px;border-top:1px solid #f0f0f0;">
+            <div id="popupCLPanel" style="display:none;padding:8px 10px;border-top:1px solid var(--hairline-soft);">
               <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-                <select id="popupCLStyle" style="flex:1;padding:4px 8px;border:1px solid #ddd;border-radius:6px;font-size: var(--text-xs);background:#fff;">
+                <select id="popupCLStyle" style="flex:1;padding:4px 8px;border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);background:var(--surface);">
                   <option value="A">Style A — Achievement-focused</option>
                   <option value="B">Style B — Story/narrative</option>
                 </select>
-                <button id="popupCLGenBtn" style="padding:4px 10px;font-size: var(--text-xs);font-weight:600;background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe;border-radius:6px;cursor:pointer;white-space:nowrap;">↺ Generate</button>
+                <button id="popupCLGenBtn" style="padding:4px 10px;font-size: var(--text-xs);font-weight:600;background:#ede9fe;color:#6d28d9;border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">↺ Generate</button>
                 <span id="popupCLStatus" style="font-size: var(--text-xs);color:var(--ink-secondary);"></span>
               </div>
               <textarea id="popupCLPreview" rows="6"
                 placeholder="Click Generate to preview your cover letter..."
-                style="width:100%;padding:7px 10px;border:1px solid #ddd;border-radius:6px;font-size: var(--text-xs);font-family:inherit;background:#fafafa;box-sizing:border-box;resize:vertical;line-height:1.5;"></textarea>
+                style="width:100%;padding:7px 10px;border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:vertical;line-height:1.5;"></textarea>
             </div>
           </div>
 
           <!-- Tailored resume override -->
-          <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:7px 10px;">
+          <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:#fffbeb;border:1px solid var(--hairline);border-radius: var(--r-sm);padding:7px 10px;">
             <input type="checkbox" id="useTailoredResume" />
             <span>✨ Use tailored resume instead</span>
             <span id="tailoredHint" style="margin-left:auto;font-size: var(--text-xs);color:var(--ink-secondary);font-style:italic;"></span>
           </label>
 
           <!-- Certifications -->
-          <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:#fafafa;border:1px solid #e5e5e5;border-radius:7px;padding:7px 10px;">
+          <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-sm);padding:7px 10px;">
             <input type="checkbox" id="popupAttachCerts" />
             <span>📜 Certifications</span>
             <span id="popupCertsLabel" style="margin-left:auto;font-size: var(--text-xs);color:var(--ink-secondary);font-style:italic;"></span>
           </label>
 
           <!-- SOQ (Statement of Qualifications) -->
-          <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:#fafafa;border:1px solid #e5e5e5;border-radius:7px;padding:7px 10px;">
+          <label style="display:flex;align-items:center;gap:7px;font-size: var(--text-sm);cursor:pointer;background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-sm);padding:7px 10px;">
             <input type="checkbox" id="popupAttachSOQ" />
             <span>🏛️ SOQ</span>
             <span id="popupSoqLabel" style="margin-left:auto;font-size: var(--text-xs);color:var(--ink-secondary);font-style:italic;"></span>
@@ -712,10 +626,10 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       <hr class="divider" style="margin:12px 0" />
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
         <div class="cover-label" style="margin-bottom:0">Job Title &amp; Description</div>
-        <button id="pasteJobBtnTailor" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:6px;cursor:pointer;white-space:nowrap;margin-right:6px;">📥 Paste</button>
-        <button id="grabJobBtnTailor" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+        <button id="pasteJobBtnTailor" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0fdf4;color:#15803d;border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;margin-right:6px;">📥 Paste</button>
+        <button id="grabJobBtnTailor" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
       </div>
-      <textarea id="tailorJobDesc" rows="4" style="width:100%;padding:8px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size: var(--text-xs);font-family:inherit;background:#fafafa;box-sizing:border-box;resize:none;" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
+      <textarea id="tailorJobDesc" rows="4" style="width:100%;padding:8px 10px;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
 
       <!-- Output format picker (retired — LaTeX-only per user preference) -->
       <div class="ab-row" style="margin-top:6px;display:none">
@@ -724,10 +638,10 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       </div>
 
       <!-- Include cover letter option -->
-      <label style="display:flex;align-items:center;gap:6px;font-size: var(--text-xs);margin-top:6px;cursor:pointer;color:#444;">
+      <label style="display:flex;align-items:center;gap:6px;font-size: var(--text-xs);margin-top:6px;cursor:pointer;color:var(--ink-secondary);">
         <input type="checkbox" id="tailorIncludeCL" checked />
         <span>Also write cover letter</span>
-        <select id="tailorCLStyle" style="margin-left:auto;padding:3px 6px;border:1px solid #ddd;border-radius:6px;font-size: var(--text-xs);background:#fff;">
+        <select id="tailorCLStyle" style="margin-left:auto;padding:3px 6px;border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);background:var(--surface);">
           <option value="A">Style A — Achievement</option>
           <option value="B">Style B — Story</option>
         </select>
@@ -742,14 +656,14 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
         </div>
 
         <!-- Before/after ATS score -->
-        <div id="tailorScoreRow" style="display:none;align-items:center;gap:8px;margin-bottom:6px;background:#fff;border:1px solid #fcd34d;border-radius:6px;padding:6px 8px;">
+        <div id="tailorScoreRow" style="display:none;align-items:center;gap:8px;margin-bottom:6px;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);padding:6px 8px;">
           <span style="font-size: var(--text-xs);font-weight:600;color:#92400e;">🎯 ATS Match</span>
-          <span style="font-size: var(--text-base);font-weight:800;color:#1a1a1a;"><span id="scoreBefore">—</span> <span style="color:var(--ink-secondary);font-weight:400;">→</span> <span id="scoreAfter">—</span></span>
+          <span style="font-size: var(--text-base);font-weight:800;color:var(--ink);"><span id="scoreBefore">—</span> <span style="color:var(--ink-secondary);font-weight:400;">→</span> <span id="scoreAfter">—</span></span>
           <span id="scoreDelta" style="font-size: var(--text-xs);font-weight:700;margin-left:auto;"></span>
         </div>
 
         <!-- Still-missing keywords + fix loop -->
-        <div id="tailorGapsBox" style="display:none;margin-bottom:6px;background:#fff;border:1px solid #fcd34d;border-radius:6px;padding:6px 8px;">
+        <div id="tailorGapsBox" style="display:none;margin-bottom:6px;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);padding:6px 8px;">
           <div style="font-size: var(--text-xs);font-weight:600;color:#92400e;margin-bottom:4px;">⚠️ Keywords still missing</div>
           <div id="tailorGapChips" style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:5px;"></div>
           <button class="btn-sm" id="fixGapsBtn" style="width:100%;">🔧 Work these into my resume</button>
@@ -771,12 +685,12 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       </div>
 
       <!-- Cover letter panel (generated together with the resume) -->
-      <div id="tailorCLPanel" style="display:none;margin-top:8px;border:1px solid #ddd6fe;border-radius:8px;background:#f5f3ff;padding:8px 10px;">
+      <div id="tailorCLPanel" style="display:none;margin-top:8px;border:1px solid var(--hairline);border-radius: var(--r-md);background:#f5f3ff;padding:8px 10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <span style="font-size: var(--text-xs);font-weight:600;color:#6d28d9;">Cover Letter (editable)</span>
           <span id="tailorCLStatus" style="font-size: var(--text-xs);color:var(--ink-secondary);"></span>
         </div>
-        <textarea id="tailorCLPreview" rows="8" placeholder="Your cover letter will appear here..." style="width:100%;padding:7px 10px;border:1px solid #c4b5fd;border-radius:6px;font-size: var(--text-xs);font-family:inherit;background:#fff;box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
+        <textarea id="tailorCLPreview" rows="8" placeholder="Your cover letter will appear here..." style="width:100%;padding:7px 10px;border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface);box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
         <div class="cover-actions" style="margin-top:6px">
           <button class="btn-sm" id="tailorCLCopyBtn">📋 Copy</button>
           <button class="btn-sm" id="tailorCLTexBtn">⬇️ .tex</button>
@@ -795,20 +709,20 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       <div class="cover-label">Certifications &amp; Licenses</div>
       <p style="font-size: var(--text-xs);color:var(--ink-secondary);margin:2px 0 6px;">Select which to upload into this application's certification/license fields.</p>
       <div id="popupCertList" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
-      <button id="certsUploadBtn" style="width:100%;padding:9px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:8px;font-size: var(--text-sm);font-weight:600;cursor:pointer;">⬆️ Upload Selected to Page</button>
+      <button id="certsUploadBtn" style="width:100%;padding:9px;background:#f0fdf4;color:#15803d;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-sm);font-weight:600;cursor:pointer;">⬆️ Upload Selected to Page</button>
     </div>
 
     <!-- SOQ (Statement of Qualifications) Section -->
     <div class="soq-section" id="soqSection">
       <hr class="divider" style="margin:12px 0" />
       <div class="cover-label">SOQ Prompt(s) / Criteria</div>
-      <textarea id="soqPromptInput" rows="4" style="width:100%;padding:8px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size: var(--text-xs);font-family:inherit;background:#fafafa;box-sizing:border-box;resize:none;" placeholder="Paste the SOQ prompt(s)/criteria from the posting…"></textarea>
+      <textarea id="soqPromptInput" rows="4" style="width:100%;padding:8px 10px;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;" placeholder="Paste the SOQ prompt(s)/criteria from the posting…"></textarea>
 
-      <button id="genSoqBtn" style="width:100%;padding:9px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;font-size: var(--text-sm);font-weight:600;cursor:pointer;margin-top:8px;">✨ Generate SOQ</button>
+      <button id="genSoqBtn" style="width:100%;padding:9px;background:#eff6ff;color:#1d4ed8;border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-sm);font-weight:600;cursor:pointer;margin-top:8px;">✨ Generate SOQ</button>
       <div id="soqStatus" style="font-size: var(--text-xs);margin-top:6px;text-align:center;color:var(--ink-secondary);"></div>
 
       <div id="soqPanel" style="display:none;margin-top:8px;">
-        <textarea id="soqPreview" rows="10" placeholder="Your Statement of Qualifications will appear here..." style="width:100%;padding:7px 10px;border:1px solid #bfdbfe;border-radius:6px;font-size: var(--text-xs);font-family:inherit;background:#fff;color:#1a1a1a;box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
+        <textarea id="soqPreview" rows="10" placeholder="Your Statement of Qualifications will appear here..." style="width:100%;padding:7px 10px;border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface);color:var(--ink);box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
         <div id="soqWordCount" style="font-size: var(--text-xs);color:var(--ink-secondary);margin-top:3px;">≈0 words (target ≤550)</div>
         <div class="cover-actions" style="margin-top:6px">
           <button class="btn-sm" id="soqCopyBtn">📋 Copy</button>
@@ -823,7 +737,7 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       <hr class="divider" style="margin: 12px 0" />
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
         <div class="cover-label" style="margin-bottom:0">Job Title & Description</div>
-        <button id="grabJobBtn" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
+        <button id="grabJobBtn" style="padding:3px 8px;font-size: var(--text-xs);font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
       </div>
       <textarea id="jobDescInput" rows="4" placeholder="Paste job description here, or click 'Grab from Page' to extract it automatically..."></textarea>
       <!-- A/B Style Picker -->
