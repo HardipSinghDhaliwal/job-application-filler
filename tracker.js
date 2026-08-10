@@ -749,11 +749,11 @@ document.getElementById('syncGmailBtn')?.addEventListener('click', async () => {
   // Show preview modal
   const list = document.getElementById('gmailAppList');
   list.innerHTML = gmailDetectedApps.map((app, i) => `
-    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f0f0;">
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--hairline-soft);">
       <input type="checkbox" id="ga${i}" checked style="flex-shrink:0" />
       <label for="ga${i}" style="cursor:pointer;flex:1">
         <div style="font-size:13px;font-weight:600;">${esc(app.company)}</div>
-        <div style="font-size:11px;color:#555;">${esc(app.jobTitle || 'Unknown role')} · ${esc(app.date)} · <span style="color:${
+        <div style="font-size:11px;color:var(--ink-secondary);">${esc(app.jobTitle || 'Unknown role')} · ${esc(app.date)} · <span style="color:${
           app.status === 'Rejected' ? '#b91c1c' : app.status === 'Offer' ? '#065f46' :
           app.status === 'Interview' ? '#92400e' : '#0369a1'}">${esc(app.status)}</span></div>
         ${app.notes ? `<div style="font-size:10px;color:var(--ink-secondary);">${esc(app.notes)}</div>` : ''}
@@ -795,7 +795,7 @@ document.getElementById('gmailImportBtn')?.addEventListener('click', () => {
   document.getElementById('gmailSyncModal').style.display = 'none';
   if (imported > 0) {
     const notice = document.createElement('div');
-    notice.style.cssText = 'position:fixed;top:16px;right:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:500;color:#15803d;z-index:999;box-shadow:0 2px 8px rgba(0,0,0,0.1)';
+    notice.style.cssText = 'position:fixed;top:16px;right:16px;background:#f0fdf4;border:1px solid var(--hairline);border-radius: var(--r-md);padding:10px 16px;font-size:13px;font-weight:500;color:#15803d;z-index:999;box-shadow:0 2px 8px rgba(0,0,0,0.1)';
     notice.textContent = `✅ Imported ${imported} application${imported !== 1 ? 's' : ''} from Gmail`;
     document.body.appendChild(notice);
     setTimeout(() => notice.remove(), 3500);
