@@ -749,7 +749,7 @@ document.getElementById('syncGmailBtn')?.addEventListener('click', async () => {
   // Show preview modal
   const list = document.getElementById('gmailAppList');
   list.innerHTML = gmailDetectedApps.map((app, i) => `
-    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--hairline-soft);">
+    <div style="display:flex;align-items:center;gap: var(--sp-3);padding: var(--sp-2) 0;border-bottom:1px solid var(--hairline-soft);">
       <input type="checkbox" id="ga${i}" checked style="flex-shrink:0" />
       <label for="ga${i}" style="cursor:pointer;flex:1">
         <div style="font-size:13px;font-weight:600;">${esc(app.company)}</div>
@@ -795,7 +795,7 @@ document.getElementById('gmailImportBtn')?.addEventListener('click', () => {
   document.getElementById('gmailSyncModal').style.display = 'none';
   if (imported > 0) {
     const notice = document.createElement('div');
-    notice.style.cssText = 'position:fixed;top:16px;right:16px;background:#f0fdf4;border:1px solid var(--hairline);border-radius: var(--r-md);padding:10px 16px;font-size:13px;font-weight:500;color:#15803d;z-index:999;box-shadow:0 2px 8px rgba(0,0,0,0.1)';
+    notice.style.cssText = 'position:fixed;top:16px;right:16px;background:#f0fdf4;border:1px solid var(--hairline);border-radius: var(--r-md);padding: var(--sp-3) var(--sp-4);font-size:13px;font-weight:500;color:#15803d;z-index:999;box-shadow:0 2px 8px rgba(0,0,0,0.1)';
     notice.textContent = `✅ Imported ${imported} application${imported !== 1 ? 's' : ''} from Gmail`;
     document.body.appendChild(notice);
     setTimeout(() => notice.remove(), 3500);

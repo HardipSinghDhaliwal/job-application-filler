@@ -8,62 +8,62 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: var(--font-ui); background: #f5f5f7; color: var(--ink); }
-    .header { background: var(--accent); padding: 20px 24px; display: flex; align-items: center; gap: 14px; }
+    .header { background: var(--accent); padding: var(--sp-6) var(--sp-6); display: flex; align-items: center; gap: var(--sp-4); }
     .header .icon { font-size: 28px; }
     .header h1 { font-size: var(--text-xl); font-weight: 700; color: var(--accent-ink); line-height: var(--lh-xl); letter-spacing: var(--tr-xl); font-optical-sizing: auto; }
-    .header p { font-size: var(--text-sm); color: rgba(255,255,255,0.8); margin-top: 2px; }
+    .header p { font-size: var(--text-sm); color: rgba(255,255,255,0.8); margin-top: var(--sp-1); }
     .container { max-width: 1040px; margin: 0 auto; padding: 22px 16px 60px; }
-    .card { background: var(--surface); border-radius: var(--r-md); padding: 18px 20px; box-shadow: var(--shadow-raised); margin-bottom: 18px; }
-    .card h2 { font-size: var(--text-lg); font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-    .row { display: flex; gap: 14px; flex-wrap: wrap; }
-    .field { flex: 1; min-width: 200px; margin-bottom: 12px; }
-    .field label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--ink-secondary); margin-bottom: 5px; }
+    .card { background: var(--surface); border-radius: var(--r-md); padding: var(--sp-6) var(--sp-6); box-shadow: var(--shadow-raised); margin-bottom: var(--sp-6); }
+    .card h2 { font-size: var(--text-lg); font-weight: 700; margin-bottom: var(--sp-3); display: flex; align-items: center; gap: var(--sp-2); }
+    .row { display: flex; gap: var(--sp-4); flex-wrap: wrap; }
+    .field { flex: 1; min-width: 200px; margin-bottom: var(--sp-3); }
+    .field label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--ink-secondary); margin-bottom: var(--sp-2); }
     .field input[type=text], .field input[type=number], .field textarea, .field select {
-      width: 100%; padding: 9px 11px; border: 1px solid var(--hairline); border-radius: var(--r-md); font-size: var(--text-base); font-family: inherit; background: var(--surface-sunk); }
+      width: 100%; padding: var(--sp-3) var(--sp-3); border: 1px solid var(--hairline); border-radius: var(--r-md); font-size: var(--text-base); font-family: inherit; background: var(--surface-sunk); }
     .field textarea { resize: vertical; min-height: 60px; }
-    .field .hint { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: 4px; }
-    .checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-    .checks label { display: flex; align-items: center; gap: 6px; font-size: var(--text-base); cursor: pointer; }
-    .btn { padding: 10px 16px; border: none; border-radius: var(--r-md); font-size: var(--text-base); font-weight: 700; cursor: pointer; transition: opacity .15s, transform .1s; }
+    .field .hint { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: var(--sp-1); }
+    .checks { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
+    .checks label { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-base); cursor: pointer; }
+    .btn { padding: var(--sp-3) var(--sp-4); border: none; border-radius: var(--r-md); font-size: var(--text-base); font-weight: 700; cursor: pointer; transition: opacity .15s, transform .1s; }
     .btn:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: var(--accent-ink); }
     .btn-ghost { background: #f0f0f3; color: var(--ink-secondary); }
     .btn-green { background: #16a34a; color: var(--accent-ink); }
     .btn-red { background: #ef4444; color: var(--accent-ink); }
-    .btn-sm { padding: 6px 11px; font-size: var(--text-sm); border-radius: var(--r-sm); }
+    .btn-sm { padding: var(--sp-2) var(--sp-3); font-size: var(--text-sm); border-radius: var(--r-sm); }
     .btn:disabled { opacity: .5; cursor: not-allowed; }
     /* master switch */
-    .master { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .master { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }
     .switch { position: relative; width: 52px; height: 28px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider { position: absolute; inset: 0; background: #ccc; border-radius: var(--r-pill); transition: .2s; }
     .slider::before { content: ""; position: absolute; height: 22px; width: 22px; left: 3px; top: 3px; background: var(--surface); border-radius: 50%; transition: .2s; }
     .switch input:checked + .slider { background: #16a34a; }
     .switch input:checked + .slider::before { transform: translateX(24px); }
-    .statgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-    .stat { background: var(--surface-sunk); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 12px; text-align: center; }
+    .statgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-3); }
+    .stat { background: var(--surface-sunk); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: var(--sp-3); text-align: center; }
     .stat .n { font-size: var(--text-xl); font-weight: 800; line-height: var(--lh-xl); letter-spacing: var(--tr-xl); font-optical-sizing: auto; font-variant-numeric: tabular-nums; }
-    .stat .l { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: 2px; }
-    .badge { display: inline-block; padding: 2px 9px; border-radius: var(--r-pill); font-size: var(--text-xs); font-weight: 700; }
+    .stat .l { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: var(--sp-1); }
+    .badge { display: inline-block; padding: var(--sp-1) var(--sp-3); border-radius: var(--r-pill); font-size: var(--text-xs); font-weight: 700; }
     .b-ready { background: #dbeafe; color: #1d4ed8; }
     .b-submitted { background: #dcfce7; color: #166534; }
     .b-skipped { background: #f3f4f6; color: #6b7280; }
     .b-failed { background: #fee2e2; color: #991b1b; }
     .b-ghost { background: #fef3c7; color: #92400e; }
     table { width: 100%; border-collapse: collapse; font-size: var(--text-base); }
-    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--hairline-soft); vertical-align: top; }
+    th, td { text-align: left; padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid var(--hairline-soft); vertical-align: top; }
     th { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: var(--tr-caps); color: var(--ink-secondary); }
-    .score-pill { font-weight: 800; padding: 2px 8px; border-radius: var(--r-md); font-variant-numeric: tabular-nums; }
-    .warn { background: #fff7ed; border: 1px solid var(--hairline); color: #9a3412; padding: 10px 14px; border-radius: var(--r-md); font-size: var(--text-sm); margin-bottom: 14px; }
+    .score-pill { font-weight: 800; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-md); font-variant-numeric: tabular-nums; }
+    .warn { background: #fff7ed; border: 1px solid var(--hairline); color: #9a3412; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-size: var(--text-sm); margin-bottom: var(--sp-4); }
     .kill { background: #fef2f2; border: 1px solid #fecaca; }
     .logbox { max-height: 200px; overflow-y: auto; font-size: var(--text-sm); }
-    .logrow { padding: 5px 0; border-bottom: 1px solid #f4f4f4; color: var(--ink-secondary); display: flex; gap: 8px; }
+    .logrow { padding: var(--sp-2) 0; border-bottom: 1px solid #f4f4f4; color: var(--ink-secondary); display: flex; gap: var(--sp-2); }
     .logrow .t { color: var(--ink-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .comp { display: flex; gap: 10px; align-items: center; }
+    .comp { display: flex; gap: var(--sp-3); align-items: center; }
     a { color: #6366f1; text-decoration: none; }
     a:hover { text-decoration: underline; }
     .muted { color: var(--ink-secondary); font-size: var(--text-sm); }
-    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: var(--accent-ink); padding: 10px 18px; border-radius: var(--r-md); font-size: var(--text-base); opacity: 0; transition: opacity .2s; pointer-events: none; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: var(--accent-ink); padding: var(--sp-3) var(--sp-6); border-radius: var(--r-md); font-size: var(--text-base); opacity: 0; transition: opacity .2s; pointer-events: none; }
     .toast.show { opacity: 1; }
   
 
@@ -87,17 +87,17 @@
     <div class="card">
       <div class="master">
         <div>
-          <h2 style="margin-bottom:4px">Autopilot</h2>
+          <h2 style="margin-bottom: var(--sp-1)">Autopilot</h2>
           <div class="muted" id="statusLine">Loading…</div>
         </div>
-        <div style="display:flex;align-items:center;gap:16px">
+        <div style="display:flex;align-items:center;gap: var(--sp-4)">
           <label class="switch" title="Turn the whole pipeline on/off">
             <input type="checkbox" id="enabledSwitch" /><span class="slider"></span>
           </label>
           <button class="btn btn-primary" id="runNowBtn">▶ Run cycle now</button>
         </div>
       </div>
-      <div class="statgrid" style="margin-top:16px">
+      <div class="statgrid" style="margin-top: var(--sp-4)">
         <div class="stat"><div class="n" id="stReady">0</div><div class="l">Ready</div></div>
         <div class="stat"><div class="n" id="stSubmitted">0</div><div class="l">Submitted</div></div>
         <div class="stat"><div class="n" id="stGhost">0</div><div class="l">Ghost-flagged</div></div>
@@ -107,7 +107,7 @@
     </div>
 
     <!-- Auto-submit warning / kill switch -->
-    <div class="warn kill" id="killRow" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+    <div class="warn kill" id="killRow" style="display:flex;align-items:center;justify-content:space-between;gap: var(--sp-3)">
       <span>⚠️ <b>Auto-submit</b> sends real applications with no click-through. Only jobs at/above your threshold, under the daily cap, and past the ghost filter are sent. Use the kill switch to stop everything instantly.</span>
       <label class="checks" style="white-space:nowrap"><input type="checkbox" id="killSwitch" /> 🛑 Kill switch</label>
     </div>
@@ -116,7 +116,7 @@
     <div class="card">
       <h2>⚙️ Settings</h2>
       <div class="field">
-        <div class="hint" style="font-size: var(--text-sm);color:var(--ink-secondary);background:#f0fdf4;border:1px solid var(--hairline);border-radius: var(--r-md);padding:10px 12px">
+        <div class="hint" style="font-size: var(--text-sm);color:var(--ink-secondary);background:#f0fdf4;border:1px solid var(--hairline);border-radius: var(--r-md);padding: var(--sp-3) var(--sp-3)">
           📋 This build pulls jobs from your <b>JobRight “Recommended”</b> page. Keep that tab open in Chrome (scroll down to load more cards), then click <b>Run cycle now</b>. Autopilot reads the cards, scores &amp; tailors them, and queues them below.
         </div>
       </div>
@@ -133,19 +133,19 @@
         <div class="field"><label>Ghost-job filter</label><select id="ghostJobFilter"><option value="true">On — skip flagged jobs</option><option value="false">Off</option></select></div>
       </div>
       <button class="btn btn-primary" id="saveBtn">💾 Save settings</button>
-      <span class="muted" id="saveMsg" style="margin-left:10px"></span>
+      <span class="muted" id="saveMsg" style="margin-left: var(--sp-3)"></span>
     </div>
 
     <!-- Queue -->
     <div class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">📋 Review queue</h2>
-        <div style="display:flex;gap:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom: var(--sp-3)">
+        <h2 style="margin: 0">📋 Review queue</h2>
+        <div style="display:flex;gap: var(--sp-2)">
           <button class="btn btn-green btn-sm" id="approveAllBtn">✅ Approve &amp; submit all ready</button>
           <button class="btn btn-ghost btn-sm" id="clearQueueBtn">🗑️ Clear queue</button>
         </div>
       </div>
-      <div id="queueEmpty" class="muted" style="padding:14px 0">Queue is empty. Turn Autopilot on or hit “Run cycle now”.</div>
+      <div id="queueEmpty" class="muted" style="padding: var(--sp-4) 0">Queue is empty. Turn Autopilot on or hit “Run cycle now”.</div>
       <table id="queueTable" style="display:none">
         <thead><tr><th>Match</th><th>Job</th><th>Company</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody id="queueBody"></tbody>

@@ -23,8 +23,8 @@
     header {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 32px;
+      gap: var(--sp-3);
+      margin-bottom: var(--sp-8);
     }
 
     header .logo {
@@ -54,21 +54,21 @@
     .card {
       background: var(--surface);
       border-radius: var(--r-md);
-      padding: 24px;
-      margin-bottom: 20px;
+      padding: var(--sp-6);
+      margin-bottom: var(--sp-6);
       box-shadow: var(--shadow-raised);
     }
 
     .card h2 {
       font-size: var(--text-lg);
       font-weight: 600;
-      margin-bottom: 6px;
+      margin-bottom: var(--sp-2);
     }
 
     .card .hint {
       font-size: var(--text-sm);
       color: var(--ink-secondary);
-      margin-bottom: 14px;
+      margin-bottom: var(--sp-4);
       line-height: 1.5;
     }
 
@@ -81,7 +81,7 @@
       display: block;
       font-size: var(--text-base);
       font-weight: 500;
-      margin-bottom: 6px;
+      margin-bottom: var(--sp-2);
       color: var(--ink-secondary);
     }
 
@@ -90,7 +90,7 @@
     textarea,
     select {
       width: 100%;
-      padding: 10px 12px;
+      padding: var(--sp-3) var(--sp-3);
       border: 1px solid var(--hairline);
       border-radius: var(--r-md);
       font-size: var(--text-base);
@@ -110,17 +110,17 @@
     .row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-bottom: 14px;
+      gap: var(--sp-4);
+      margin-bottom: var(--sp-4);
     }
 
     .field {
-      margin-bottom: 14px;
+      margin-bottom: var(--sp-4);
     }
 
     .api-row {
       display: flex;
-      gap: 10px;
+      gap: var(--sp-3);
     }
 
     .api-row input {
@@ -128,7 +128,7 @@
     }
 
     button {
-      padding: 10px 20px;
+      padding: var(--sp-3) var(--sp-6);
       border: none;
       border-radius: var(--r-md);
       font-size: var(--text-base);
@@ -155,13 +155,13 @@
 
     .provider-tabs {
       display: flex;
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: var(--sp-3);
+      margin-bottom: var(--sp-4);
     }
 
     .provider-tab {
       flex: 1;
-      padding: 10px 14px;
+      padding: var(--sp-3) var(--sp-4);
       border: 2px solid var(--hairline);
       border-radius: var(--r-md);
       background: var(--surface-sunk);
@@ -171,7 +171,7 @@
       color: var(--ink-secondary);
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--sp-2);
       transition: all 0.15s;
     }
 
@@ -188,7 +188,7 @@
     .pdf-upload-area {
       border: 2px dashed var(--hairline);
       border-radius: var(--r-md);
-      padding: 24px;
+      padding: var(--sp-6);
       text-align: center;
       cursor: pointer;
       transition: all 0.2s;
@@ -200,18 +200,18 @@
       background: #eef2ff;
     }
 
-    .pdf-icon { font-size: 28px; margin-bottom: 6px; }
+    .pdf-icon { font-size: 28px; margin-bottom: var(--sp-2); }
 
     #pdfLabel { font-size: var(--text-base); font-weight: 600; color: var(--ink-secondary); }
 
-    .pdf-sub { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: 3px; }
+    .pdf-sub { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: var(--sp-1); }
 
     .pdf-stored {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-top: 12px;
-      padding: 10px 14px;
+      gap: var(--sp-3);
+      margin-top: var(--sp-3);
+      padding: var(--sp-3) var(--sp-4);
       background: #f0fdf4;
       border: 1px solid var(--hairline);
       border-radius: var(--r-md);
@@ -227,8 +227,8 @@
     .ref-card {
       border: 1px solid var(--hairline);
       border-radius: var(--r-md);
-      padding: 16px;
-      margin-bottom: 12px;
+      padding: var(--sp-4);
+      margin-bottom: var(--sp-3);
       background: var(--surface-sunk);
     }
 
@@ -236,11 +236,11 @@
       font-size: var(--text-base);
       font-weight: 600;
       color: var(--ink-secondary);
-      margin-bottom: 12px;
+      margin-bottom: var(--sp-3);
     }
 
     .btn-danger-sm {
-      padding: 4px 10px;
+      padding: var(--sp-1) var(--sp-3);
       background: #fee2e2;
       color: #b91c1c;
       border: none;
@@ -255,8 +255,8 @@
     .save-row {
       display: flex;
       align-items: center;
-      gap: 14px;
-      margin-top: 24px;
+      gap: var(--sp-4);
+      margin-top: var(--sp-6);
     }
 
     #status {
@@ -269,13 +269,13 @@
 
     .badge {
       display: inline-block;
-      padding: 2px 8px;
+      padding: var(--sp-1) var(--sp-2);
       border-radius: var(--r-pill);
       font-size: var(--text-xs);
       font-weight: 600;
       background: #e0e7ff;
       color: #4338ca;
-      margin-left: 6px;
+      margin-left: var(--sp-2);
     }
   
 
@@ -323,31 +323,31 @@
         </select>
       </div>
     </div>
-    <p class="hint" style="margin-top:6px">Set both the same to use one model for everything. Your SSN/DOB are never sent to the Fast model. If a model gives a 404, paste the exact model ID from its dashboard into its box below.</p>
+    <p class="hint" style="margin-top: var(--sp-2)">Set both the same to use one model for everything. Your SSN/DOB are never sent to the Fast model. If a model gives a 404, paste the exact model ID from its dashboard into its box below.</p>
 
-    <hr style="border:none;border-top:1px solid var(--hairline);margin:14px 0" />
-    <p class="hint" style="font-weight:600;color:var(--ink-secondary);margin-bottom:8px">API keys — add the ones you'll use</p>
+    <hr style="border:none;border-top:1px solid var(--hairline);margin: var(--sp-4) 0" />
+    <p class="hint" style="font-weight:600;color:var(--ink-secondary);margin-bottom: var(--sp-2)">API keys — add the ones you'll use</p>
 
     <label>Claude API Key <span style="font-weight:400;color:var(--ink-secondary);">— paid, best writer, reads your PDF</span></label>
     <div class="api-row"><input type="password" id="apiKey" placeholder="sk-ant-..." /><button class="btn-secondary" id="toggleKey">Show</button></div>
 
-    <label style="display:block;margin-top:10px;">Gemini API Key <span style="font-weight:400;color:var(--ink-secondary);">— free, reads your PDF · aistudio.google.com/apikey</span></label>
+    <label style="display:block;margin-top: var(--sp-3);">Gemini API Key <span style="font-weight:400;color:var(--ink-secondary);">— free, reads your PDF · aistudio.google.com/apikey</span></label>
     <div class="api-row"><input type="password" id="geminiKey" placeholder="Paste your Gemini API key..." /><button class="btn-secondary" id="toggleGeminiKey">Show</button></div>
 
-    <label style="display:block;margin-top:10px;">Groq API Key <span style="font-weight:400;color:var(--ink-secondary);">— free, fast · console.groq.com/keys</span></label>
+    <label style="display:block;margin-top: var(--sp-3);">Groq API Key <span style="font-weight:400;color:var(--ink-secondary);">— free, fast · console.groq.com/keys</span></label>
     <div class="api-row"><input type="password" id="groqKey" placeholder="gsk_..." /><button class="btn-secondary" id="toggleGroqKey">Show</button></div>
 
-    <label style="display:block;margin-top:10px;">Cerebras API Key <span style="font-weight:400;color:var(--ink-secondary);">— free 1M tokens/day · cloud.cerebras.ai</span></label>
+    <label style="display:block;margin-top: var(--sp-3);">Cerebras API Key <span style="font-weight:400;color:var(--ink-secondary);">— free 1M tokens/day · cloud.cerebras.ai</span></label>
     <div class="api-row"><input type="password" id="cerebrasKey" placeholder="csk-..." /><button class="btn-secondary" id="toggleCerebrasKey">Show</button></div>
-    <input type="text" id="cerebrasModel" placeholder="Cerebras model (default: gpt-oss-120b · or llama3.1-8b)" style="width:100%;margin-top:4px;font-size: var(--text-xs);padding:6px 8px;" />
+    <input type="text" id="cerebrasModel" placeholder="Cerebras model (default: gpt-oss-120b · or llama3.1-8b)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
 
-    <label style="display:block;margin-top:10px;">OpenRouter API Key <span style="font-weight:400;color:var(--ink-secondary);">— one key, many free models</span></label>
+    <label style="display:block;margin-top: var(--sp-3);">OpenRouter API Key <span style="font-weight:400;color:var(--ink-secondary);">— one key, many free models</span></label>
     <div class="api-row"><input type="password" id="openrouterKey" placeholder="sk-or-..." /><button class="btn-secondary" id="toggleOpenrouterKey">Show</button></div>
-    <input type="text" id="openrouterModel" placeholder="OpenRouter model (default: meta-llama/llama-3.3-70b-instruct:free)" style="width:100%;margin-top:4px;font-size: var(--text-xs);padding:6px 8px;" />
+    <input type="text" id="openrouterModel" placeholder="OpenRouter model (default: meta-llama/llama-3.3-70b-instruct:free)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
 
-    <label style="display:block;margin-top:10px;">DeepSeek API Key <span style="font-weight:400;color:var(--ink-secondary);">— 5M free tokens; China-hosted (kept off SSN/DOB)</span></label>
+    <label style="display:block;margin-top: var(--sp-3);">DeepSeek API Key <span style="font-weight:400;color:var(--ink-secondary);">— 5M free tokens; China-hosted (kept off SSN/DOB)</span></label>
     <div class="api-row"><input type="password" id="deepseekKey" placeholder="sk-..." /><button class="btn-secondary" id="toggleDeepseekKey">Show</button></div>
-    <input type="text" id="deepseekModel" placeholder="DeepSeek model (default: deepseek-chat)" style="width:100%;margin-top:4px;font-size: var(--text-xs);padding:6px 8px;" />
+    <input type="text" id="deepseekModel" placeholder="DeepSeek model (default: deepseek-chat)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
   </div>
 
   <!-- Profile -->
@@ -794,8 +794,8 @@
       </div>
     </div>
 
-    <hr style="border:none;border-top:1px solid var(--hairline-soft);margin:16px 0" />
-    <p style="font-size: var(--text-sm);font-weight:600;color:var(--ink-secondary);margin-bottom:12px;">Tax Credit Questionnaire (WOTC) — Voluntary</p>
+    <hr style="border:none;border-top:1px solid var(--hairline-soft);margin: var(--sp-4) 0" />
+    <p style="font-size: var(--text-sm);font-weight:600;color:var(--ink-secondary);margin-bottom: var(--sp-3);">Tax Credit Questionnaire (WOTC) — Voluntary</p>
 
     <div class="row">
       <div class="field">
@@ -858,12 +858,12 @@
       <button class="btn-danger-sm" id="clearPdf">Remove</button>
     </div>
 
-    <div style="margin-top:16px">
+    <div style="margin-top: var(--sp-4)">
       <label>Resume Text <span style="color:var(--ink-secondary);font-weight:400">(optional if PDF uploaded)</span></label>
       <textarea id="resume" rows="8" placeholder="Paste your resume text here as a backup, or leave blank if you uploaded a PDF above..."></textarea>
     </div>
 
-    <div style="margin-top:16px">
+    <div style="margin-top: var(--sp-4)">
       <label>Resume LaTeX Source <span style="color:var(--ink-secondary);font-weight:400">(optional — for Overleaf users)</span></label>
       <textarea id="baseResumeTex" rows="8" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size: var(--text-sm);" placeholder="Paste your Overleaf/LaTeX resume source (.tex) here. When you tailor in LaTeX mode, the AI will edit THIS document's content — keeping your fonts, layout, and style exactly as they are."></textarea>
     </div>
@@ -881,7 +881,7 @@
       <input type="file" id="certFile" accept=".pdf" multiple style="display:none" />
     </div>
 
-    <div id="certList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;"></div>
+    <div id="certList" style="display:flex;flex-direction:column;gap: var(--sp-2);margin-top: var(--sp-3);"></div>
   </div>
 
   <!-- Gmail Email Feature -->
@@ -890,29 +890,29 @@
     <p class="hint">Paste your Google OAuth2 Client ID to enable the email sending feature. You can connect multiple Gmail accounts — useful if you apply from different addresses.</p>
 
     <label>Google OAuth2 Client ID</label>
-    <input type="text" id="gmailClientId" placeholder="123456789-abc...apps.googleusercontent.com" style="margin-bottom:16px" />
+    <input type="text" id="gmailClientId" placeholder="123456789-abc...apps.googleusercontent.com" style="margin-bottom: var(--sp-4)" />
 
     <!-- Connected Accounts -->
-    <div style="margin-bottom:16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <label style="margin-bottom:0">Connected Gmail Accounts</label>
-        <button class="btn-secondary" id="addAccountBtn" style="padding:6px 14px;font-size: var(--text-sm);">+ Connect Account</button>
+    <div style="margin-bottom: var(--sp-4);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom: var(--sp-3);">
+        <label style="margin-bottom: 0">Connected Gmail Accounts</label>
+        <button class="btn-secondary" id="addAccountBtn" style="padding: var(--sp-2) var(--sp-4);font-size: var(--text-sm);">+ Connect Account</button>
       </div>
-      <div id="connectedAccountsList" style="display:flex;flex-direction:column;gap:8px;min-height:36px;">
-        <p id="noAccountsMsg" style="font-size: var(--text-sm);color:var(--ink-secondary);margin:0;">No accounts connected yet. Click "Connect Account" to add one.</p>
+      <div id="connectedAccountsList" style="display:flex;flex-direction:column;gap: var(--sp-2);min-height:36px;">
+        <p id="noAccountsMsg" style="font-size: var(--text-sm);color:var(--ink-secondary);margin: 0;">No accounts connected yet. Click "Connect Account" to add one.</p>
       </div>
-      <div id="addAccountStatus" style="font-size: var(--text-sm);margin-top:8px;font-weight:500;"></div>
+      <div id="addAccountStatus" style="font-size: var(--text-sm);margin-top: var(--sp-2);font-weight:500;"></div>
     </div>
 
-    <div style="background:#fef9c3;border:1px solid var(--hairline);border-radius: var(--r-md);padding:12px 14px;font-size: var(--text-sm);color:#713f12;">
+    <div style="background:#fef9c3;border:1px solid var(--hairline);border-radius: var(--r-md);padding: var(--sp-3) var(--sp-4);font-size: var(--text-sm);color:#713f12;">
       <strong style="font-weight:600;">⚠️ Required step — add this Redirect URI to Google Cloud Console:</strong><br><br>
       1. Go to <a href="https://console.cloud.google.com/" target="_blank" style="color:#1d4ed8">console.cloud.google.com</a> → APIs &amp; Services → Credentials<br>
       2. Click your OAuth 2.0 Client ID → <strong>Edit</strong><br>
       3. Under <strong>Authorized redirect URIs</strong> → click <strong>Add URI</strong><br>
       4. Paste this exact URL:
-      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
-        <code id="redirectUriDisplay" style="flex:1;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);padding:6px 10px;font-size: var(--text-xs);word-break:break-all;color:var(--ink);">Loading...</code>
-        <button onclick="copyRedirectUri()" style="padding:5px 10px;font-size: var(--text-xs);font-weight:600;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;color:#713f12;">Copy</button>
+      <div style="display:flex;align-items:center;gap: var(--sp-2);margin-top: var(--sp-2);">
+        <code id="redirectUriDisplay" style="flex:1;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);padding: var(--sp-2) var(--sp-3);font-size: var(--text-xs);word-break:break-all;color:var(--ink);">Loading...</code>
+        <button onclick="copyRedirectUri()" style="padding: var(--sp-2) var(--sp-3);font-size: var(--text-xs);font-weight:600;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;color:#713f12;">Copy</button>
       </div>
       5. Click <strong>Save</strong> in Google Cloud Console
     </div>
@@ -939,12 +939,12 @@
   <div class="card">
     <h2>🔄 Backup &amp; Restore</h2>
     <p class="hint">Export all your settings to a file so you can restore them on another computer — no re-entering data.</p>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <div style="display:flex; gap: var(--sp-3); flex-wrap:wrap;">
       <button class="btn-primary" id="exportBtn">⬇️ Export My Data</button>
       <button class="btn-secondary" id="importBtn">⬆️ Import Data</button>
       <input type="file" id="importFile" accept=".json" style="display:none" />
     </div>
-    <div id="backupStatus" style="font-size: var(--text-base); margin-top:10px; font-weight:500;"></div>
+    <div id="backupStatus" style="font-size: var(--text-base); margin-top: var(--sp-3); font-weight:500;"></div>
   </div>
 
   <div class="save-row">
