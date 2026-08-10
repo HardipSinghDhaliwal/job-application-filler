@@ -192,40 +192,54 @@ ${header}${body}
 
 // ── Injected into each frame: set PDF on file inputs ──────────────────────────
 function injectPdfIntoFileInput(pdfBase64, pdfName) {
-  // Convert base64 → Uint8Array → Blob → File
   const byteString = atob(pdfBase64);
   const bytes = new Uint8Array(byteString.length);
-  for (let i = 0; i < byteString.length; i++) {
-    bytes[i] = byteString.charCodeAt(i);
-  }
+  for (let i = 0; i < byteString.length; i++) bytes[i] = byteString.charCodeAt(i);
   const blob = new Blob([bytes], { type: 'application/pdf' });
   const file = new File([blob], pdfName || 'resume.pdf', { type: 'application/pdf' });
 
-  // Find resume-related file inputs first, then fall back to any file input
-  const allFileInputs = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
+  const deep = sel => { const o = []; const v = n => { try { n.querySelectorAll(sel).forEach(e => o.push(e)); } catch (_) {} try { n.querySelectorAll('*').forEach(e => { if (e.shadowRoot) v(e.shadowRoot); }); } catch (_) {} }; v(document); return o; };
   const resumeKeywords = ['resume', 'cv', 'curriculum', 'document', 'upload', 'attach', 'file'];
-
+  const allFileInputs = deep('input[type="file"]');
   const target =
-    allFileInputs.find(el => {
-      const hint = (el.name + el.id + (el.getAttribute('aria-label') || '') + (el.getAttribute('accept') || '')).toLowerCase();
-      return resumeKeywords.some(k => hint.includes(k));
-    }) ||
+    allFileInputs.find(el => { const hint = (el.name + el.id + (el.getAttribute('aria-label') || '') + (el.getAttribute('accept') || '')).toLowerCase(); return resumeKeywords.some(k => hint.includes(k)); }) ||
     allFileInputs.find(el => (el.getAttribute('accept') || '').includes('pdf')) ||
     allFileInputs[0];
 
-  if (!target) return false;
-
-  try {
-    const dt = new DataTransfer();
-    dt.items.add(file);
-    target.files = dt.files;
-    target.dispatchEvent(new Event('change', { bubbles: true }));
-    target.dispatchEvent(new Event('input',  { bubbles: true }));
-    target.style.outline = '2px solid #16a34a';
-    return true;
-  } catch (_) {
-    return false;
+  let ok = false;
+  if (target) {
+    try {
+      const dt = new DataTransfer(); dt.items.add(file);
+      target.files = dt.files;
+      try { target.dispatchEvent(new Event('focus', { bubbles: true })); } catch (_) {}
+      target.dispatchEvent(new Event('input',  { bubbles: true }));
+      target.dispatchEvent(new Event('change', { bubbles: true }));
+      try { target.style.outline = '2px solid #16a34a'; } catch (_) {}
+      ok = true;
+    } catch (_) {}
   }
+
+  // Fallback for widget-based uploaders (PCRecruiter AttachmentJabber, plupload,
+  // Dropzone.js, jQuery File Upload): simulate a drag-drop of the file onto the
+  // upload container. Many read the drop's dataTransfer instead of a file input.
+  if (!ok) {
+    const zone = deep('[class*="upload"],[class*="attach"],[class*="drop"],[class*="jabber"],[id*="upload"],[id*="attach"],[id*="resume"]')
+      .filter(z => z && z.offsetParent !== null && !/^(html|body)$/i.test(z.tagName))[0];
+    if (zone) {
+      try {
+        const dt = new DataTransfer(); dt.items.add(file);
+        ['dragenter', 'dragover', 'drop'].forEach(t => {
+          let ev;
+          try { ev = new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }); }
+          catch (_) { ev = new Event(t, { bubbles: true, cancelable: true }); try { Object.defineProperty(ev, 'dataTransfer', { value: dt }); } catch (__) {} }
+          zone.dispatchEvent(ev);
+        });
+        try { zone.style.outline = '2px solid #f59e0b'; } catch (_) {}
+        ok = true;
+      } catch (_) {}
+    }
+  }
+  return ok;
 }
 
 // Injected: place a compiled cover-letter PDF into a cover-letter file input
@@ -238,9 +252,143 @@ function injectCoverPdfIntoFileInput(b64, filename) {
   const resumeKw = ['resume', 'cv', 'curriculum'];
   const all = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
   const hint = el => (el.name + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
-  let target = all.find(el => kw.some(k => hint(el).includes(k)));
+  // Only place the cover letter in an input that is EXPLICITLY a cover-letter
+  // field. No generic fallback — that used to dump the CL into an unrelated file
+  // input (e.g. on Workday). Workday's shared Resume/CV area is handled by
+  // injectCoverPdfIntoDocArea instead.
+  const target = all.find(el => kw.some(k => hint(el).includes(k)) && !resumeKw.some(k => hint(el).includes(k)));
+  if (!target) return false;
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    target.files = dt.files;
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    target.style.outline = '2px solid #16a34a';
+    return true;
+  } catch (_) { return false; }
+}
+
+
+// ── Cover-letter target detection + textarea filler (Smart Apply) ─────────────
+// Returns 'file' if the form has a cover-letter FILE input, 'textarea' if it has
+// an explicit cover-letter TEXTAREA, else null. Lets Smart Apply skip generating
+// a cover letter (and its compile) when there's nowhere to put one.
+function scanCoverLetterTarget() {
+  const clRe = /cover\s*-?\s*letter|motivation letter|covering letter/i;
+  const resumeRe = /resume|\bcv\b|curriculum/i;
+  const gather = (sel) => { const o=[]; const v=n=>{ try{n.querySelectorAll(sel).forEach(e=>o.push(e));}catch(_){} try{n.querySelectorAll('*').forEach(e=>{ if(e.shadowRoot) v(e.shadowRoot); });}catch(_){} }; v(document); return o; };
+  const labelText = (el) => {
+    let t = (el.name||'') + ' ' + (el.id||'') + ' ' + (el.getAttribute('aria-label')||'') + ' ' + (el.getAttribute('placeholder')||'');
+    try { if (el.id) { const esc = (window.CSS && CSS.escape) ? CSS.escape(el.id) : el.id; const l = document.querySelector('label[for="'+esc+'"]'); if (l) t += ' ' + (l.innerText||''); } } catch(_){}
+    const lab = el.closest && el.closest('label'); if (lab) t += ' ' + (lab.innerText||'');
+    const box = el.closest && el.closest('div,fieldset,li,section'); if (box) { const h = box.querySelector('label,legend,h1,h2,h3,h4'); if (h) t += ' ' + (h.innerText||''); }
+    return t.toLowerCase();
+  };
+  for (const el of gather('input[type="file"]')) { const t = labelText(el); if (clRe.test(t) && !resumeRe.test(t)) return 'file'; }
+  for (const el of gather('textarea')) { const t = labelText(el); if (clRe.test(t)) return 'textarea'; }
+  // Workday-style single dropzone that accepts MULTIPLE documents (Resume/CV):
+  // the cover letter can be added there as an extra file alongside the resume.
+  const docRe = /resume|\bcv\b|curriculum|document|attach|upload|file/i;
+  for (const el of gather('input[type="file"]')) { if (el.multiple && docRe.test(labelText(el))) return 'doc-multi'; }
+  return null;
+}
+
+// Types the cover-letter TEXT into an explicit cover-letter textarea (no compile
+// needed). Skips if the box already has substantial content.
+function injectCoverTextIntoTextarea(text) {
+  const clRe = /cover\s*-?\s*letter|motivation letter|covering letter/i;
+  const gather = (sel) => { const o=[]; const v=n=>{ try{n.querySelectorAll(sel).forEach(e=>o.push(e));}catch(_){} try{n.querySelectorAll('*').forEach(e=>{ if(e.shadowRoot) v(e.shadowRoot); });}catch(_){} }; v(document); return o; };
+  const labelText = (el) => {
+    let t = (el.name||'') + ' ' + (el.id||'') + ' ' + (el.getAttribute('aria-label')||'') + ' ' + (el.getAttribute('placeholder')||'');
+    try { if (el.id) { const esc = (window.CSS && CSS.escape) ? CSS.escape(el.id) : el.id; const l = document.querySelector('label[for="'+esc+'"]'); if (l) t += ' ' + (l.innerText||''); } } catch(_){}
+    const lab = el.closest && el.closest('label'); if (lab) t += ' ' + (lab.innerText||'');
+    const box = el.closest && el.closest('div,fieldset,li,section'); if (box) { const h = box.querySelector('label,legend,h1,h2,h3,h4'); if (h) t += ' ' + (h.innerText||''); }
+    return t.toLowerCase();
+  };
+  for (const el of gather('textarea')) {
+    if (!clRe.test(labelText(el))) continue;
+    if (el.value && el.value.trim().length > 40) return true; // already filled
+    try {
+      el.focus();
+      const set = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      set.call(el, text);
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.blur();
+      try { el.style.outline = '2px solid #16a34a'; } catch(_){}
+      return true;
+    } catch (_) {
+      try { el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); return true; } catch(__){}
+    }
+  }
+  return false;
+}
+
+
+// Adds the cover-letter PDF to a MULTIPLE-file document dropzone (Workday's
+// "Resume/CV" area). Workday keeps already-uploaded files in its own state, so
+// setting a new file on the input adds the CL rather than replacing the resume.
+function injectCoverPdfIntoDocArea(b64, filename) {
+  const byteStr = atob(b64);
+  const bytes = new Uint8Array(byteStr.length);
+  for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+  const file = new File([new Blob([bytes], { type: 'application/pdf' })], filename, { type: 'application/pdf' });
+  const docRe = /resume|cv|curriculum|document|attach|upload|file/i;
+  const all = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
+  const hint = el => (el.name + ' ' + el.id + ' ' + (el.getAttribute('aria-label')||'') + ' ' + (el.getAttribute('accept')||'')).toLowerCase();
+  const target = all.find(el => el.multiple && docRe.test(hint(el))) || all.find(el => el.multiple);
+  if (!target) return false;
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    target.files = dt.files;
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    try { target.style.outline = '2px solid #16a34a'; } catch(_){}
+    return true;
+  } catch (_) { return false; }
+}
+
+
+// Wrap an SOQ narrative in a clean 12pt LaTeX document (sibling of clToLatex).
+function soqToLatex(text, fullName, jobTitle) {
+  const esc = s => s
+    .replace(/\\/g, '\\textbackslash{}')
+    .replace(/([&%$#_{}])/g, '\\$1')
+    .replace(/~/g, '\\textasciitilde{}')
+    .replace(/\^/g, '\\textasciicircum{}');
+  const nameLine  = fullName ? `{\\Large \\textbf{${esc(fullName)}}}\\\\[2pt]\n` : '';
+  const titleLine = `{\\large Statement of Qualifications}` + (jobTitle ? `\\\\[2pt]\n${esc(jobTitle)}` : '');
+  const header = `\\begin{center}\n${nameLine}${titleLine}\\\\[16pt]\n\\end{center}\n\n`;
+  const body = text.split(/\n{2,}/).map(p => esc(p.trim()).replace(/\n/g, '\\\\ ')).join('\n\n');
+  return `\\documentclass[12pt]{article}
+\\usepackage[margin=1in]{geometry}
+\\usepackage[T1]{fontenc}
+\\usepackage{parskip}
+\\pagestyle{empty}
+\\pagenumbering{gobble}
+\\begin{document}
+${header}${body}
+\\end{document}`;
+}
+
+// Injected: place a compiled SOQ PDF into a matching file input.
+function injectSoqPdfIntoFileInput(b64, filename) {
+  const byteStr = atob(b64);
+  const bytes = new Uint8Array(byteStr.length);
+  for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+  const file = new File([new Blob([bytes], { type: 'application/pdf' })], filename, { type: 'application/pdf' });
+  const kwRe = /soq|statement.{0,20}qualif|qualif|supplemental|additional.{0,15}(doc|attach)/i;
+  const resumeKw = ['resume', 'cv', 'curriculum', 'cover', 'letter', 'motivation'];
+  const all = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
+  const labelText = el => {
+    if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return l.innerText || ''; }
+    const cl = el.closest('label');
+    return cl ? (cl.innerText || '') : '';
+  };
+  const hint = el => (el.name + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '') + ' ' + labelText(el)).toLowerCase();
+  let target = all.find(el => kwRe.test(hint(el)));
   if (!target && all.length > 1) {
-    // Fallback: a non-resume file input that doesn't already hold a file
     target = all.find(el => !resumeKw.some(k => hint(el).includes(k)) && !(el.files && el.files.length));
   }
   if (!target) return false;

@@ -300,6 +300,10 @@
     .certs-section { margin-top: 12px; display: none; }
     .certs-section.open { display: block; }
 
+    /* ── SOQ (Statement of Qualifications) ── */
+    .soq-section { margin-top: 12px; display: none; }
+    .soq-section.open { display: block; }
+
     #tailorResumeBtn {
       width: 100%;
       padding: 9px;
@@ -535,6 +539,11 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       <input type="checkbox" id="smartApplyToggle" checked style="margin-top:1px;" />
       <span>🚀 <b>Smart Apply</b> — also tailor &amp; upload resume + cover letter for this job (uses the job description grabbed above or in ✨ Tailor Resume)</span>
     </label>
+    <div id="smartDocs" style="display:flex;gap:14px;align-items:center;margin:6px 0 0 24px;font-size:11px;color:#555;">
+      <span style="color:#888;">Include:</span>
+      <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="smartResumeChk" checked /> 📄 Resume</label>
+      <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="smartCLChk" checked /> ✍️ Cover letter</label>
+    </div>
 
     <div class="progress-bar" id="progressBar">
       <div class="progress-fill" id="progressFill"></div>
@@ -559,6 +568,7 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
     <div class="actions" style="margin-top:8px">
       <button class="btn-sm" id="tailorToggleBtn">✨ Tailor Resume</button>
       <button class="btn-sm" id="certsToggleBtn">📜 Certs</button>
+      <button class="btn-sm" id="soqToggleBtn">🏛️ SOQ</button>
       <button id="easyApplyBtn">⚡ Easy Apply</button>
     </div>
 
@@ -692,6 +702,13 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
             <span>📜 Certifications</span>
             <span id="popupCertsLabel" style="margin-left:auto;font-size:10px;color:#888;font-style:italic;"></span>
           </label>
+
+          <!-- SOQ (Statement of Qualifications) -->
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;background:#fafafa;border:1px solid #e5e5e5;border-radius:7px;padding:7px 10px;">
+            <input type="checkbox" id="popupAttachSOQ" />
+            <span>🏛️ SOQ</span>
+            <span id="popupSoqLabel" style="margin-left:auto;font-size:10px;color:#888;font-style:italic;"></span>
+          </label>
         </div>
 
         <button id="sendEmailBtn">🚀 Send Email</button>
@@ -704,6 +721,7 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       <hr class="divider" style="margin:12px 0" />
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
         <div class="cover-label" style="margin-bottom:0">Job Title &amp; Description</div>
+        <button id="pasteJobBtnTailor" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:6px;cursor:pointer;white-space:nowrap;margin-right:6px;">📥 Paste</button>
         <button id="grabJobBtnTailor" style="padding:3px 8px;font-size:10px;font-weight:600;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;border-radius:6px;cursor:pointer;white-space:nowrap;">📋 Grab from Page</button>
       </div>
       <textarea id="tailorJobDesc" rows="4" style="width:100%;padding:8px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size:11px;font-family:inherit;background:#fafafa;box-sizing:border-box;resize:none;" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
@@ -787,6 +805,26 @@ body.dark [style*="color:#999"] { color: #8e8e98 !important; }
       <p style="font-size:10px;color:#888;margin:2px 0 6px;">Select which to upload into this application's certification/license fields.</p>
       <div id="popupCertList" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
       <button id="certsUploadBtn" style="width:100%;padding:9px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">⬆️ Upload Selected to Page</button>
+    </div>
+
+    <!-- SOQ (Statement of Qualifications) Section -->
+    <div class="soq-section" id="soqSection">
+      <hr class="divider" style="margin:12px 0" />
+      <div class="cover-label">SOQ Prompt(s) / Criteria</div>
+      <textarea id="soqPromptInput" rows="4" style="width:100%;padding:8px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size:11px;font-family:inherit;background:#fafafa;box-sizing:border-box;resize:none;" placeholder="Paste the SOQ prompt(s)/criteria from the posting…"></textarea>
+
+      <button id="genSoqBtn" style="width:100%;padding:9px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;margin-top:8px;">✨ Generate SOQ</button>
+      <div id="soqStatus" style="font-size:11px;margin-top:6px;text-align:center;color:#888;"></div>
+
+      <div id="soqPanel" style="display:none;margin-top:8px;">
+        <textarea id="soqPreview" rows="10" placeholder="Your Statement of Qualifications will appear here..." style="width:100%;padding:7px 10px;border:1px solid #bfdbfe;border-radius:6px;font-size:10.5px;font-family:inherit;background:#fff;color:#1a1a1a;box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
+        <div id="soqWordCount" style="font-size:10px;color:#888;margin-top:3px;">≈0 words (target ≤550)</div>
+        <div class="cover-actions" style="margin-top:6px">
+          <button class="btn-sm" id="soqCopyBtn">📋 Copy</button>
+          <button class="btn-sm" id="soqPdfBtn">⬇️ .pdf</button>
+          <button class="btn-sm" id="soqUploadBtn">⬆️ Upload to Page</button>
+        </div>
+      </div>
     </div>
 
     <!-- Cover Letter Section -->
