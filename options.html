@@ -67,7 +67,7 @@
 
     .card .hint {
       font-size: var(--text-sm);
-      color: #888;
+      color: var(--ink-secondary);
       margin-bottom: 14px;
       line-height: 1.5;
     }
@@ -204,7 +204,7 @@
 
     #pdfLabel { font-size: var(--text-base); font-weight: 600; color: #444; }
 
-    .pdf-sub { font-size: var(--text-xs); color: #aaa; margin-top: 3px; }
+    .pdf-sub { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: 3px; }
 
     .pdf-stored {
       display: flex;
@@ -385,24 +385,24 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
     <hr style="border:none;border-top:1px solid #eee;margin:14px 0" />
     <p class="hint" style="font-weight:600;color:#555;margin-bottom:8px">API keys — add the ones you'll use</p>
 
-    <label>Claude API Key <span style="font-weight:400;color:#888;">— paid, best writer, reads your PDF</span></label>
+    <label>Claude API Key <span style="font-weight:400;color:var(--ink-secondary);">— paid, best writer, reads your PDF</span></label>
     <div class="api-row"><input type="password" id="apiKey" placeholder="sk-ant-..." /><button class="btn-secondary" id="toggleKey">Show</button></div>
 
-    <label style="display:block;margin-top:10px;">Gemini API Key <span style="font-weight:400;color:#888;">— free, reads your PDF · aistudio.google.com/apikey</span></label>
+    <label style="display:block;margin-top:10px;">Gemini API Key <span style="font-weight:400;color:var(--ink-secondary);">— free, reads your PDF · aistudio.google.com/apikey</span></label>
     <div class="api-row"><input type="password" id="geminiKey" placeholder="Paste your Gemini API key..." /><button class="btn-secondary" id="toggleGeminiKey">Show</button></div>
 
-    <label style="display:block;margin-top:10px;">Groq API Key <span style="font-weight:400;color:#888;">— free, fast · console.groq.com/keys</span></label>
+    <label style="display:block;margin-top:10px;">Groq API Key <span style="font-weight:400;color:var(--ink-secondary);">— free, fast · console.groq.com/keys</span></label>
     <div class="api-row"><input type="password" id="groqKey" placeholder="gsk_..." /><button class="btn-secondary" id="toggleGroqKey">Show</button></div>
 
-    <label style="display:block;margin-top:10px;">Cerebras API Key <span style="font-weight:400;color:#888;">— free 1M tokens/day · cloud.cerebras.ai</span></label>
+    <label style="display:block;margin-top:10px;">Cerebras API Key <span style="font-weight:400;color:var(--ink-secondary);">— free 1M tokens/day · cloud.cerebras.ai</span></label>
     <div class="api-row"><input type="password" id="cerebrasKey" placeholder="csk-..." /><button class="btn-secondary" id="toggleCerebrasKey">Show</button></div>
     <input type="text" id="cerebrasModel" placeholder="Cerebras model (default: gpt-oss-120b · or llama3.1-8b)" style="width:100%;margin-top:4px;font-size: var(--text-xs);padding:6px 8px;" />
 
-    <label style="display:block;margin-top:10px;">OpenRouter API Key <span style="font-weight:400;color:#888;">— one key, many free models</span></label>
+    <label style="display:block;margin-top:10px;">OpenRouter API Key <span style="font-weight:400;color:var(--ink-secondary);">— one key, many free models</span></label>
     <div class="api-row"><input type="password" id="openrouterKey" placeholder="sk-or-..." /><button class="btn-secondary" id="toggleOpenrouterKey">Show</button></div>
     <input type="text" id="openrouterModel" placeholder="OpenRouter model (default: meta-llama/llama-3.3-70b-instruct:free)" style="width:100%;margin-top:4px;font-size: var(--text-xs);padding:6px 8px;" />
 
-    <label style="display:block;margin-top:10px;">DeepSeek API Key <span style="font-weight:400;color:#888;">— 5M free tokens; China-hosted (kept off SSN/DOB)</span></label>
+    <label style="display:block;margin-top:10px;">DeepSeek API Key <span style="font-weight:400;color:var(--ink-secondary);">— 5M free tokens; China-hosted (kept off SSN/DOB)</span></label>
     <div class="api-row"><input type="password" id="deepseekKey" placeholder="sk-..." /><button class="btn-secondary" id="toggleDeepseekKey">Show</button></div>
     <input type="text" id="deepseekModel" placeholder="DeepSeek model (default: deepseek-chat)" style="width:100%;margin-top:4px;font-size: var(--text-xs);padding:6px 8px;" />
   </div>
@@ -530,7 +530,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
         <input type="text" id="dateOfBirth" placeholder="MM/DD/YYYY" />
       </div>
       <div class="field">
-        <label>Social Security Number <span style="color:#aaa;font-weight:400">(optional)</span></label>
+        <label>Social Security Number <span style="color:var(--ink-secondary);font-weight:400">(optional)</span></label>
         <input type="password" id="ssn" placeholder="XXX-XX-XXXX" autocomplete="off" />
       </div>
     </div>
@@ -578,7 +578,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
         </select>
       </div>
       <div class="field">
-        <label>Referral Name <span style="color:#aaa;font-weight:400">(if applicable)</span></label>
+        <label>Referral Name <span style="color:var(--ink-secondary);font-weight:400">(if applicable)</span></label>
         <input type="text" id="referralName" placeholder="Person who referred you" />
       </div>
     </div>
@@ -653,13 +653,13 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
         <input type="text" id="major" placeholder="Computer Science" />
       </div>
       <div class="field">
-        <label>Minor <span style="color:#aaa;font-weight:400">(if any)</span></label>
+        <label>Minor <span style="color:var(--ink-secondary);font-weight:400">(if any)</span></label>
         <input type="text" id="minor" placeholder="Mathematics" />
       </div>
     </div>
     <div class="row">
       <div class="field">
-        <label>GPA <span style="color:#aaa;font-weight:400">(if you want to share it)</span></label>
+        <label>GPA <span style="color:var(--ink-secondary);font-weight:400">(if you want to share it)</span></label>
         <input type="text" id="gpa" placeholder="3.5 / 4.0" />
       </div>
       <div class="field">
@@ -775,7 +775,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
       </div>
     </div>
     <div class="field">
-      <label>Felony details <span style="color:#aaa;font-weight:400">(only if yes — optional)</span></label>
+      <label>Felony details <span style="color:var(--ink-secondary);font-weight:400">(only if yes — optional)</span></label>
       <input type="text" id="felonyDetails" placeholder="Brief description if applicable..." />
     </div>
     <div class="row">
@@ -916,12 +916,12 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
     </div>
 
     <div style="margin-top:16px">
-      <label>Resume Text <span style="color:#aaa;font-weight:400">(optional if PDF uploaded)</span></label>
+      <label>Resume Text <span style="color:var(--ink-secondary);font-weight:400">(optional if PDF uploaded)</span></label>
       <textarea id="resume" rows="8" placeholder="Paste your resume text here as a backup, or leave blank if you uploaded a PDF above..."></textarea>
     </div>
 
     <div style="margin-top:16px">
-      <label>Resume LaTeX Source <span style="color:#aaa;font-weight:400">(optional — for Overleaf users)</span></label>
+      <label>Resume LaTeX Source <span style="color:var(--ink-secondary);font-weight:400">(optional — for Overleaf users)</span></label>
       <textarea id="baseResumeTex" rows="8" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size: var(--text-sm);" placeholder="Paste your Overleaf/LaTeX resume source (.tex) here. When you tailor in LaTeX mode, the AI will edit THIS document's content — keeping your fonts, layout, and style exactly as they are."></textarea>
     </div>
   </div>
@@ -956,7 +956,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
         <button class="btn-secondary" id="addAccountBtn" style="padding:6px 14px;font-size: var(--text-sm);">+ Connect Account</button>
       </div>
       <div id="connectedAccountsList" style="display:flex;flex-direction:column;gap:8px;min-height:36px;">
-        <p id="noAccountsMsg" style="font-size: var(--text-sm);color:#aaa;margin:0;">No accounts connected yet. Click "Connect Account" to add one.</p>
+        <p id="noAccountsMsg" style="font-size: var(--text-sm);color:var(--ink-secondary);margin:0;">No accounts connected yet. Click "Connect Account" to add one.</p>
       </div>
       <div id="addAccountStatus" style="font-size: var(--text-sm);margin-top:8px;font-weight:500;"></div>
     </div>

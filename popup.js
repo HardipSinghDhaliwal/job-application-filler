@@ -474,7 +474,7 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
 
   genBtn.disabled = true;
   statusEl.textContent = '⏳ Generating...';
-  statusEl.style.color = '#888';
+  statusEl.style.color = 'var(--ink-secondary)';
   previewEl.value = '';
   previewEl.placeholder = 'Generating your cover letter...';
 
@@ -541,7 +541,7 @@ function renderPopupCerts() {
   const lbl  = document.getElementById('popupCertsLabel');
   if (lbl) lbl.textContent = popupCerts.length ? `(${popupCerts.length} saved)` : '(none saved)';
   if (!popupCerts.length) {
-    list.innerHTML = '<p style="font-size:11px;color:#888;margin:0;">No certifications saved — add them in ⚙️ Settings.</p>';
+    list.innerHTML = '<p style="font-size:11px;color:var(--ink-secondary);margin:0;">No certifications saved — add them in ⚙️ Settings.</p>';
     btn.disabled = true;
     return;
   }
@@ -851,11 +851,11 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   btn.textContent = includeCL ? '⏳ Writing resume + cover letter...' : '⏳ Tailoring resume...';
   panel.style.display = 'block';
   statusEl.textContent = '⏳ Working...';
-  statusEl.style.color = '#888';
+  statusEl.style.color = 'var(--ink-secondary)';
   if (includeCL) {
     clPanel.style.display = 'block';
     clStatus.textContent = '⏳ Working...';
-    clStatus.style.color = '#888';
+    clStatus.style.color = 'var(--ink-secondary)';
   }
 
   // Fire the AI calls in parallel: resume + cover letter + baseline ATS score
@@ -1993,7 +1993,7 @@ function updateSoqWordCount() {
   const n = text ? text.split(/\s+/).length : 0;
   const el = document.getElementById('soqWordCount');
   el.textContent = `≈${n} words (target ≤550)`;
-  el.style.color = n > 550 ? '#b91c1c' : '#888';
+  el.style.color = n > 550 ? '#b91c1c' : 'var(--ink-secondary)';
 }
 
 function updateSoqEmailHint(text) {
@@ -2054,7 +2054,7 @@ document.getElementById('genSoqBtn').addEventListener('click', async () => {
   btn.disabled = true;
   btn.textContent = '⏳ Writing SOQ...';
   statusEl.textContent = '⏳ Working...';
-  statusEl.style.color = '#888';
+  statusEl.style.color = 'var(--ink-secondary)';
 
   let result;
   try {

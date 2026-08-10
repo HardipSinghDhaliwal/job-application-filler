@@ -53,7 +53,7 @@
       line-height: var(--lh-xl); letter-spacing: var(--tr-xl);
       font-optical-sizing: auto; font-variant-numeric: tabular-nums;
     }
-    .stat-card .lbl { font-size: var(--text-xs); color: #888; margin-top: 2px; }
+    .stat-card .lbl { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: 2px; }
     .stat-card.total .num { color: #6366f1; }
     .stat-card.applied .num { color: #0ea5e9; }
     .stat-card.interview .num { color: #f59e0b; }
@@ -169,7 +169,7 @@
       text-align: left;
       font-size: var(--text-xs);
       font-weight: 600;
-      color: #888;
+      color: var(--ink-secondary);
       text-transform: uppercase;
       letter-spacing: var(--tr-caps);
       cursor: pointer;
@@ -192,7 +192,7 @@
     .company { font-weight: 600; line-height: 1.3; }
     .job-title { color: #555; font-size: var(--text-sm); line-height: 1.35; margin-top: 2px; }
 
-    .date { color: #888; font-size: var(--text-sm); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .date { color: var(--ink-secondary); font-size: var(--text-sm); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
     /* Status badges */
     .badge {
@@ -235,7 +235,7 @@
     .empty-state {
       text-align: center;
       padding: 48px 24px;
-      color: #aaa;
+      color: var(--ink-secondary);
     }
 
     .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
@@ -247,7 +247,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: #888;
+      color: var(--ink-secondary);
       font-size: var(--text-sm);
     }
 
@@ -281,7 +281,7 @@
       overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.18);
     }
     .modal-box h3 { font-size: var(--text-lg); font-weight: 700; margin-bottom: 4px; }
-    .modal-box .sub { font-size: var(--text-sm); color: #888; margin-bottom: 16px; }
+    .modal-box .sub { font-size: var(--text-sm); color: var(--ink-secondary); margin-bottom: 16px; }
     .modal-field { margin-bottom: 14px; }
     .modal-field label { display: block; font-size: var(--text-sm); font-weight: 600; color: #555; margin-bottom: 5px; }
     .modal-field input, .modal-field textarea {
@@ -447,7 +447,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
   <div id="gmailSyncModal" style="display:none;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
       <h3 style="font-size: var(--text-lg);font-weight:600;">📧 Gmail Applications Found</h3>
-      <button id="gmailModalClose" style="background:none;border:none;font-size:18px;cursor:pointer;color:#888;">✕</button>
+      <button id="gmailModalClose" style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--ink-secondary);">✕</button>
     </div>
     <p style="font-size: var(--text-sm);color:#666;margin-bottom:12px;">Review before importing. Uncheck any you don't want to add.</p>
     <div id="gmailAppList" style="max-height:300px;overflow-y:auto;margin-bottom:12px;"></div>
@@ -579,7 +579,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
     <div class="modal-field">
       <label>Send To *</label>
       <input type="email" id="fuEmail" placeholder="recruiter@company.com" />
-      <p style="font-size: var(--text-xs);color:#888;margin-top:4px;">💡 If the original confirmation was a no-reply, enter the recruiter or careers email here.</p>
+      <p style="font-size: var(--text-xs);color:var(--ink-secondary);margin-top:4px;">💡 If the original confirmation was a no-reply, enter the recruiter or careers email here.</p>
     </div>
 
     <div class="modal-field">
@@ -588,7 +588,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
     </div>
 
     <div class="modal-field">
-      <label>Message <span style="color:#aaa;font-weight:400">(editable)</span></label>
+      <label>Message <span style="color:var(--ink-secondary);font-weight:400">(editable)</span></label>
       <textarea id="fuBody" rows="9" placeholder="Generating your follow-up..."></textarea>
     </div>
 
@@ -604,7 +604,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
             <span style="font-size: var(--text-base);font-weight:500;">📎 Attach Resume (PDF)</span>
           </label>
           <div id="fuResumePreview" style="display:none;padding:8px 12px 10px;border-top:1px solid #f0f0f0;font-size: var(--text-sm);color:#555;">
-            <span id="fuResumeFilename" style="font-style:italic;color:#888;">No resume saved</span>
+            <span id="fuResumeFilename" style="font-style:italic;color:var(--ink-secondary);">No resume saved</span>
           </div>
         </div>
 
@@ -621,7 +621,7 @@ body.dark [style*="color:#aaa"] { color: #86868f !important; }
                 <option value="B">Style B — Story/narrative</option>
               </select>
               <button id="fuCLRegenBtn" class="btn btn-secondary" style="padding:5px 12px;font-size: var(--text-sm);">↺ Generate</button>
-              <span id="fuCLStatus" style="font-size: var(--text-xs);color:#888;"></span>
+              <span id="fuCLStatus" style="font-size: var(--text-xs);color:var(--ink-secondary);"></span>
             </div>
             <textarea id="fuCLPreview" rows="8"
               placeholder="Click Generate to preview your cover letter..."

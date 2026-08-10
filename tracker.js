@@ -112,7 +112,7 @@ function renderTable() {
         <div class="company">${esc(app.company || '—')}</div>
         <div class="job-title">${esc(app.jobTitle || '')}</div>
       </td>
-      <td class="date">${formatDate(app.date)}${daysSince !== null ? `<br><span style="font-size:10px;color:#bbb;">${daysSince}d ago</span>` : ''}</td>
+      <td class="date">${formatDate(app.date)}${daysSince !== null ? `<br><span style="font-size:10px;color:var(--ink-secondary);">${daysSince}d ago</span>` : ''}</td>
       <td>
         <select class="status-select" onchange="changeStatus('${app.id}', this.value)">
           ${['Applied','Interview','Offer','Rejected','Withdrawn'].map(s =>
@@ -756,7 +756,7 @@ document.getElementById('syncGmailBtn')?.addEventListener('click', async () => {
         <div style="font-size:11px;color:#555;">${esc(app.jobTitle || 'Unknown role')} · ${esc(app.date)} · <span style="color:${
           app.status === 'Rejected' ? '#b91c1c' : app.status === 'Offer' ? '#065f46' :
           app.status === 'Interview' ? '#92400e' : '#0369a1'}">${esc(app.status)}</span></div>
-        ${app.notes ? `<div style="font-size:10px;color:#888;">${esc(app.notes)}</div>` : ''}
+        ${app.notes ? `<div style="font-size:10px;color:var(--ink-secondary);">${esc(app.notes)}</div>` : ''}
       </label>
     </div>
   `).join('');

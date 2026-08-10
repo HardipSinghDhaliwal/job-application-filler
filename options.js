@@ -152,7 +152,7 @@ let certifications = [];
 function renderCertList() {
   const list = document.getElementById('certList');
   if (!certifications.length) {
-    list.innerHTML = '<p style="font-size:12px;color:#aaa;margin:0;">No certifications uploaded yet.</p>';
+    list.innerHTML = '<p style="font-size:12px;color:var(--ink-secondary);margin:0;">No certifications uploaded yet.</p>';
     return;
   }
   list.innerHTML = '';
@@ -163,7 +163,7 @@ function renderCertList() {
     row.innerHTML = `
       <span class="pdf-stored-icon">📜</span>
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cert.name}</span>
-      <span style="font-size:11px;color:#888;margin-right:8px;">${Math.round(cert.base64.length * 0.75 / 1024)} KB</span>
+      <span style="font-size:11px;color:var(--ink-secondary);margin-right:8px;">${Math.round(cert.base64.length * 0.75 / 1024)} KB</span>
       <button class="btn-danger-sm" data-idx="${i}">Remove</button>`;
     row.querySelector('button').addEventListener('click', () => removeCert(i));
     list.appendChild(row);
@@ -308,7 +308,7 @@ function renderConnectedAccounts(accounts) {
       <span style="font-size:16px;">📧</span>
       <div style="flex:1;">
         <div style="font-size:13px;font-weight:600;">${acc.email}</div>
-        ${acc.name && acc.name !== acc.email ? `<div style="font-size:11px;color:#888;">${acc.name}</div>` : ''}
+        ${acc.name && acc.name !== acc.email ? `<div style="font-size:11px;color:var(--ink-secondary);">${acc.name}</div>` : ''}
       </div>
       ${acc.isDefault ? '<span style="font-size:10px;background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:20px;font-weight:600;">Default</span>' : `<button class="btn-secondary" onclick="setDefaultAccount(${i})" style="padding:4px 10px;font-size:11px;">Set Default</button>`}
       <button onclick="removeAccount(${i})" style="padding:4px 8px;background:#fee2e2;color:#b91c1c;border:none;border-radius:6px;font-size:11px;cursor:pointer;">Remove</button>
