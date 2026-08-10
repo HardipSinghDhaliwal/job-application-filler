@@ -73,7 +73,7 @@
     }
 
     .card .hint a {
-      color: #6366f1;
+      color: var(--accent);
       text-decoration: none;
     }
 
@@ -103,7 +103,7 @@
 
     input:focus, textarea:focus, select:focus {
       outline: none;
-      border-color: #6366f1;
+      border-color: var(--accent);
       background: var(--surface);
     }
 
@@ -162,7 +162,7 @@
     .provider-tab {
       flex: 1;
       padding: var(--sp-3) var(--sp-4);
-      border: 2px solid var(--hairline);
+      border: 1px solid var(--hairline);
       border-radius: var(--r-md);
       background: var(--surface-sunk);
       cursor: pointer;
@@ -178,15 +178,15 @@
     .provider-tab:hover { border-color: #c7d2fe; background: #f0f0ff; }
 
     .provider-tab.active {
-      border-color: #6366f1;
-      background: #eef2ff;
-      color: #4338ca;
+      border-color: var(--accent);
+      background: var(--surface-sunk);
+      color: var(--accent);
     }
 
     .tab-icon { font-size: 16px; }
 
     .pdf-upload-area {
-      border: 2px dashed var(--hairline);
+      border: 1px dashed var(--hairline);
       border-radius: var(--r-md);
       padding: var(--sp-6);
       text-align: center;
@@ -196,8 +196,8 @@
     }
 
     .pdf-upload-area:hover, .pdf-upload-area.drag-over {
-      border-color: #6366f1;
-      background: #eef2ff;
+      border-color: var(--accent);
+      background: var(--surface-sunk);
     }
 
     .pdf-icon { font-size: 28px; margin-bottom: var(--sp-2); }
@@ -212,12 +212,12 @@
       gap: var(--sp-3);
       margin-top: var(--sp-3);
       padding: var(--sp-3) var(--sp-4);
-      background: #f0fdf4;
+      background: var(--surface-sunk);
       border: 1px solid var(--hairline);
       border-radius: var(--r-md);
       font-size: var(--text-base);
       font-weight: 500;
-      color: #15803d;
+      color: var(--success);
     }
 
     .pdf-stored-icon { font-size: 16px; }
@@ -241,8 +241,8 @@
 
     .btn-danger-sm {
       padding: var(--sp-1) var(--sp-3);
-      background: #fee2e2;
-      color: #b91c1c;
+      background: var(--surface-sunk);
+      color: var(--danger);
       border: none;
       border-radius: var(--r-sm);
       font-size: var(--text-xs);
@@ -264,7 +264,7 @@
       font-weight: 500;
     }
 
-    #status.success { color: #16a34a; }
+    #status.success { color: var(--success); }
     #status.error   { color: #dc2626; }
 
     .badge {
@@ -274,7 +274,7 @@
       font-size: var(--text-xs);
       font-weight: 600;
       background: #e0e7ff;
-      color: #4338ca;
+      color: var(--accent);
       margin-left: var(--sp-2);
     }
   
@@ -284,10 +284,10 @@
 </style>
 </head>
 <body>
-<button id="themeToggle" class="theme-toggle" title="Toggle dark mode">🌙</button>
+<button id="themeToggle" class="theme-toggle" title="Toggle dark mode"></button>
 <div class="container">
   <header>
-    <div class="logo">🤖</div>
+    <div class="logo"></div>
     <div>
       <h1>AI Job Application Filler <span class="badge">Settings</span></h1>
       <p>Configure your Claude API key and personal profile once — fill any job form instantly.</p>
@@ -296,12 +296,12 @@
 
   <!-- AI Provider -->
   <div class="card">
-    <h2>🤖 AI Provider</h2>
+    <h2>AI Provider</h2>
     <p class="hint">Add an API key for any AI you want, then pick which one does what. Free: Gemini (also reads your résumé PDF), Groq, Cerebras. Claude is paid but the best writer.</p>
 
     <div class="row">
       <div class="field">
-        <label>⚡ Fast model — simple fields (name, yes/no, dropdowns)</label>
+        <label>Fast model — simple fields (name, yes/no, dropdowns)</label>
         <select id="fastProvider">
           <option value="groq">Groq</option>
           <option value="gemini">Gemini</option>
@@ -312,7 +312,7 @@
         </select>
       </div>
       <div class="field">
-        <label>🧠 Quality model — essays, cover letter, SOQ, résumé</label>
+        <label>Quality model — essays, cover letter, SOQ, résumé</label>
         <select id="qualityProvider">
           <option value="claude">Claude</option>
           <option value="gemini">Gemini</option>
@@ -352,7 +352,7 @@
 
   <!-- Profile -->
   <div class="card">
-    <h2>👤 Your Profile</h2>
+    <h2>Your Profile</h2>
     <p class="hint">Fill in your details. Claude uses this to answer form questions. The more detail you add, the better the fills.</p>
 
     <div class="row">
@@ -444,7 +444,7 @@
 
   <!-- Legal Name & ID -->
   <div class="card">
-    <h2>🪪 Legal Name &amp; ID</h2>
+    <h2>Legal Name &amp; ID</h2>
     <p class="hint">Used for official application fields. Stored locally — never sent anywhere except the AI you choose.</p>
 
     <div class="row">
@@ -539,7 +539,7 @@
 
   <!-- Education -->
   <div class="card">
-    <h2>🎓 Education</h2>
+    <h2>Education</h2>
     <p class="hint">Most recent / highest education. The AI uses this to fill education sections.</p>
 
     <div class="row">
@@ -738,7 +738,7 @@
 
   <!-- Voluntary / EEO / Tax Credit -->
   <div class="card">
-    <h2>📋 Voluntary &amp; EEO Information <span class="badge">Optional</span></h2>
+    <h2>Voluntary &amp; EEO Information <span class="badge">Optional</span></h2>
     <p class="hint">These are voluntary and kept separate from your application by employers. Fill in what you're comfortable sharing — or leave blank to skip.</p>
 
     <div class="row">
@@ -842,11 +842,11 @@
 
   <!-- Resume PDF Upload -->
   <div class="card">
-    <h2>📄 Resume PDF</h2>
+    <h2>Resume PDF</h2>
     <p class="hint">Upload your resume PDF. The AI will read it directly — no need to copy/paste text. You can also paste text below as a fallback.</p>
 
     <div id="pdfUploadArea" class="pdf-upload-area">
-      <div class="pdf-icon">📎</div>
+      <div class="pdf-icon"></div>
       <div id="pdfLabel">Click to upload your resume PDF</div>
       <div id="pdfSub" class="pdf-sub">or drag and drop</div>
       <input type="file" id="pdfFile" accept=".pdf" style="display:none" />
@@ -871,11 +871,11 @@
 
   <!-- Certifications -->
   <div class="card">
-    <h2>📜 Certifications &amp; Licenses</h2>
+    <h2>Certifications &amp; Licenses</h2>
     <p class="hint">Upload certification PDFs (licenses, certificates, transcripts). They can be uploaded into application forms and attached to emails, and the AI will know you have them when answering questions.</p>
 
     <div id="certUploadArea" class="pdf-upload-area">
-      <div class="pdf-icon">📜</div>
+      <div class="pdf-icon"></div>
       <div id="certLabel">Click to upload certification PDFs</div>
       <div class="pdf-sub">or drag and drop — you can add several</div>
       <input type="file" id="certFile" accept=".pdf" multiple style="display:none" />
@@ -886,7 +886,7 @@
 
   <!-- Gmail Email Feature -->
   <div class="card">
-    <h2>📧 Gmail Email Feature <span class="badge">Optional</span></h2>
+    <h2>Gmail Email Feature <span class="badge">Optional</span></h2>
     <p class="hint">Paste your Google OAuth2 Client ID to enable the email sending feature. You can connect multiple Gmail accounts — useful if you apply from different addresses.</p>
 
     <label>Google OAuth2 Client ID</label>
@@ -904,15 +904,15 @@
       <div id="addAccountStatus" style="font-size: var(--text-sm);margin-top: var(--sp-2);font-weight:500;"></div>
     </div>
 
-    <div style="background:#fef9c3;border:1px solid var(--hairline);border-radius: var(--r-md);padding: var(--sp-3) var(--sp-4);font-size: var(--text-sm);color:#713f12;">
+    <div style="background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-md);padding: var(--sp-3) var(--sp-4);font-size: var(--text-sm);color:var(--warning);">
       <strong style="font-weight:600;">⚠️ Required step — add this Redirect URI to Google Cloud Console:</strong><br><br>
-      1. Go to <a href="https://console.cloud.google.com/" target="_blank" style="color:#1d4ed8">console.cloud.google.com</a> → APIs &amp; Services → Credentials<br>
-      2. Click your OAuth 2.0 Client ID → <strong>Edit</strong><br>
-      3. Under <strong>Authorized redirect URIs</strong> → click <strong>Add URI</strong><br>
+      1. Go to <a href="https://console.cloud.google.com/" target="_blank" style="color:var(--ink)">console.cloud.google.com</a> APIs &amp; Services Credentials<br>
+      2. Click your OAuth 2.0 Client ID <strong>Edit</strong><br>
+      3. Under <strong>Authorized redirect URIs</strong> click <strong>Add URI</strong><br>
       4. Paste this exact URL:
       <div style="display:flex;align-items:center;gap: var(--sp-2);margin-top: var(--sp-2);">
         <code id="redirectUriDisplay" style="flex:1;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);padding: var(--sp-2) var(--sp-3);font-size: var(--text-xs);word-break:break-all;color:var(--ink);">Loading...</code>
-        <button onclick="copyRedirectUri()" style="padding: var(--sp-2) var(--sp-3);font-size: var(--text-xs);font-weight:600;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;color:#713f12;">Copy</button>
+        <button onclick="copyRedirectUri()" style="padding: var(--sp-2) var(--sp-3);font-size: var(--text-xs);font-weight:600;background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;color:var(--warning);">Copy</button>
       </div>
       5. Click <strong>Save</strong> in Google Cloud Console
     </div>
@@ -920,7 +920,7 @@
 
   <!-- References -->
   <div class="card">
-    <h2>👥 References <span class="badge">Optional</span></h2>
+    <h2>References <span class="badge">Optional</span></h2>
     <p class="hint">Add up to 3 references. The AI will use these to fill reference fields on job applications.</p>
 
     <div id="refsContainer">
@@ -930,25 +930,25 @@
 
   <!-- Custom Instructions -->
   <div class="card">
-    <h2>💬 Custom Instructions <span class="badge">Optional</span></h2>
+    <h2>Custom Instructions <span class="badge">Optional</span></h2>
     <p class="hint">Any extra guidance — e.g. "Always say I'm open to relocation" or "Emphasize automation experience."</p>
     <textarea id="instructions" rows="4" placeholder="e.g. Always express enthusiasm for remote work. Mention my startup experience when relevant."></textarea>
   </div>
 
   <!-- Export / Import -->
   <div class="card">
-    <h2>🔄 Backup &amp; Restore</h2>
+    <h2>Backup &amp; Restore</h2>
     <p class="hint">Export all your settings to a file so you can restore them on another computer — no re-entering data.</p>
     <div style="display:flex; gap: var(--sp-3); flex-wrap:wrap;">
-      <button class="btn-primary" id="exportBtn">⬇️ Export My Data</button>
-      <button class="btn-secondary" id="importBtn">⬆️ Import Data</button>
+      <button class="btn-primary" id="exportBtn">Export My Data</button>
+      <button class="btn-secondary" id="importBtn">Import Data</button>
       <input type="file" id="importFile" accept=".json" style="display:none" />
     </div>
     <div id="backupStatus" style="font-size: var(--text-base); margin-top: var(--sp-3); font-weight:500;"></div>
   </div>
 
   <div class="save-row">
-    <button class="btn-primary" id="saveBtn">💾 Save Settings</button>
+    <button class="btn-primary" id="saveBtn">Save Settings</button>
     <span id="status"></span>
   </div>
 </div>
