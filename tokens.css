@@ -1,0 +1,135 @@
+/* ============================================================================
+   tokens.css — the single source of design decisions for every extension page.
+
+   Linked from popup.html, options.html, tracker.html and autopilot.html.
+
+   This file exists to REPLACE the per-file "DARK MODE (generated)" blocks,
+   not to sit alongside them. Those blocks matched on the literal text of
+   inline style attributes — e.g. body.dark [style*="background:#fafafa"] —
+   so a single added space silently broke them. Colour lives here now, once.
+
+   theme.js already toggles `.dark` on documentElement, so `:root.dark`
+   works with no JavaScript change.
+
+   Contrast ratios in comments are computed, not estimated.
+   ========================================================================== */
+
+:root {
+  /* ── Surface + ink ──────────────────────────────────────────────────── */
+  --bg:            #f5f5f5;
+  --surface:       #ffffff;
+  --surface-sunk:  #fafafa;
+  --ink:           #1a1a1a;
+  --ink-secondary: #6b7280;  /* 4.83:1 on --surface, 4.63:1 on --surface-sunk */
+  --ink-tertiary:  #6b7280;  /* deliberately the same: #888/#999/#aaa/#bbb all failed AA */
+
+  /* Hairlines are semi-transparent so they compose correctly over any tint.
+     Solid greys were why this codebase needed 26 different border colours. */
+  --hairline:      rgba(0, 0, 0, 0.10);
+  --hairline-soft: rgba(0, 0, 0, 0.06);
+
+  /* ── Accent: one hue, one meaning ───────────────────────────────────── */
+  /* indigo = primary action · green = success · amber = attention · red = destructive */
+  --accent:        #4f46e5;  /* #fff on this = 6.29:1 */
+  --accent-hover:  #4338ca;
+  --accent-tint:   #eef2ff;
+  --accent-ink:    #ffffff;
+
+  --success:       #15803d;  --success-tint: #f0fdf4;
+  --warning:       #b45309;  --warning-tint: #fffbeb;
+  --danger:        #b91c1c;  --danger-tint:  #fef2f2;
+
+  /* ── Elevation: 3 steps, not 6 ──────────────────────────────────────── */
+  --shadow-raised:  0 1px 3px rgba(0, 0, 0, 0.07);
+  --shadow-overlay: 0 4px 12px rgba(0, 0, 0, 0.10);
+  --shadow-modal:   0 12px 32px rgba(0, 0, 0, 0.18);
+
+  /* ── Radius: 4 steps, not 11 ────────────────────────────────────────── */
+  --r-sm:   6px;   /* inputs, small buttons, chips */
+  --r-md:   10px;  /* cards, panels, primary buttons */
+  --r-lg:   14px;  /* modals */
+  --r-pill: 999px; /* badges — a fixed 20px only *looks* like a pill until it grows */
+
+  /* ── Spacing: 4px base ──────────────────────────────────────────────── */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* ── Type: five sizes, always the same five ─────────────────────────────
+     Integer steps are deliberate. At 11–20px a strict modular ratio lands on
+     fractional pixels, which render blurry. The discipline is the fixed set,
+     not a geometric constant. Line-height and tracking are part of each step,
+     not free variables — tracking goes negative as size grows. */
+  --text-xs:   11px;  --lh-xs:   1.45;  --tr-xs:   0.006em;
+  --text-sm:   12px;  --lh-sm:   1.5;   --tr-sm:   0;
+  --text-base: 13px;  --lh-base: 1.5;   --tr-base: 0;
+  --text-lg:   15px;  --lh-lg:   1.35;  --tr-lg:   -0.006em;
+  --text-xl:   20px;  --lh-xl:   1.2;   --tr-xl:   -0.014em;
+
+  /* All-caps needs materially more air than lowercase: caps have no
+     ascender/descender variety to build word shape from. */
+  --tr-caps: 0.06em;
+
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* ── Motion ─────────────────────────────────────────────────────────────
+     This product is a utility used at volume. Motion should be near-invisible.
+     Durations stay under the 300ms UI budget. */
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 260ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root.dark {
+  --bg:            #17171b;
+  --surface:       #1e1e22;
+  --surface-sunk:  #26262b;
+  --ink:           #e8e8ea;
+  --ink-secondary: #9a9aa4;  /* 5.96:1 on --surface */
+  --ink-tertiary:  #9a9aa4;
+
+  --hairline:      rgba(255, 255, 255, 0.12);
+  --hairline-soft: rgba(255, 255, 255, 0.07);
+
+  --accent:        #6d70e0;
+  --accent-hover:  #8184e8;
+  --accent-tint:   #1c2340;
+  --accent-ink:    #ffffff;
+
+  --success:       #63d98c;  --success-tint: #12281c;
+  --warning:       #f0b673;  --warning-tint: #2e2410;
+  --danger:        #f2a0a0;  --danger-tint:  #361a1a;
+
+  /* Shadows read as noise on dark surfaces; separation comes from the
+     surface step instead. Kept defined so consumers need no dark branch. */
+  --shadow-raised:  0 1px 3px rgba(0, 0, 0, 0.40);
+  --shadow-overlay: 0 4px 12px rgba(0, 0, 0, 0.50);
+  --shadow-modal:   0 12px 32px rgba(0, 0, 0, 0.60);
+}
+
+/* ── Accessibility backstop ─────────────────────────────────────────────────
+   Per-component reduced-motion and hover gating ships with each change; this
+   is the global net so nothing new can slip through ungated. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* A spinner is status, not decoration. Freezing one reads as a hung
+     process — which is the opposite of the information it carries. Slow it
+     down instead and let it keep turning. */
+  .spinner {
+    animation-duration: 1.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
