@@ -288,12 +288,27 @@
       display: none; position: fixed; inset: 0;
       background: rgba(0,0,0,0.4); z-index: 1000;
       align-items: center; justify-content: center;
+      opacity: 0;
+      transition: opacity var(--dur-base) var(--ease-out);
     }
     .modal-overlay.open { display: flex; }
+    /* .open sets display; .visible is applied on the next frame so the
+       transition has a start value to animate FROM. A single class toggle
+       would jump straight to the end state. */
+    .modal-overlay.visible { opacity: 1; }
     .modal-box {
       background: var(--surface); border-radius: var(--r-lg); padding: var(--sp-6);
       width: 520px; max-width: 95vw; max-height: 90vh;
       overflow-y: auto; box-shadow: var(--shadow-modal);
+      transform: scale(0.98);
+      transition: transform var(--dur-base) var(--ease-out);
+    }
+    .modal-overlay.visible .modal-box { transform: scale(1); }
+
+    /* Reduced motion: keep the opacity fade, which explains that a layer
+       arrived, and drop the scale, which is the vestibular part. */
+    @media (prefers-reduced-motion: reduce) {
+      .modal-box, .modal-overlay.visible .modal-box { transform: none; }
     }
     .modal-box h3 { font-size: var(--text-lg); font-weight: 700; margin-bottom: var(--sp-1); }
     .modal-box .sub { font-size: var(--text-sm); color: var(--ink-secondary); margin-bottom: var(--sp-4); }
