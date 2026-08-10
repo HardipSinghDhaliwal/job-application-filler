@@ -35,8 +35,8 @@
     .master { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }
     .switch { position: relative; width: 52px; height: 28px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
-    .slider { position: absolute; inset: 0; background: #ccc; border-radius: var(--r-pill); transition: .2s; }
-    .slider::before { content: ""; position: absolute; height: 22px; width: 22px; left: 3px; top: 3px; background: var(--surface); border-radius: 50%; transition: .2s; }
+    .slider { position: absolute; inset: 0; background: #ccc; border-radius: var(--r-pill); transition: background-color var(--dur-base) var(--ease-out); }
+    .slider::before { content: ""; position: absolute; height: 22px; width: 22px; left: 3px; top: 3px; background: var(--surface); border-radius: 50%; transition: transform var(--dur-base) var(--ease-out); }
     .switch input:checked + .slider { background: #16a34a; }
     .switch input:checked + .slider::before { transform: translateX(24px); }
     .statgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-3); }
