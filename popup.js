@@ -76,7 +76,7 @@ function setStatus(msg, type) {
 
 function setProgress(pct) {
   progressBar.classList.add('active');
-  progressFill.style.width = pct + '%';
+  progressFill.style.transform = 'scaleX(' + (pct / 100) + ')';
 }
 
 function resetBtn() {
