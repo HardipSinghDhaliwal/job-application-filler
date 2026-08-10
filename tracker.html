@@ -16,7 +16,7 @@
     }
 
     .header {
-      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      background: var(--accent);
       padding: 20px 24px;
       display: flex;
       align-items: center;
@@ -54,11 +54,11 @@
       font-optical-sizing: auto; font-variant-numeric: tabular-nums;
     }
     .stat-card .lbl { font-size: var(--text-xs); color: var(--ink-secondary); margin-top: 2px; }
-    .stat-card.total .num { color: #6366f1; }
-    .stat-card.applied .num { color: #0ea5e9; }
-    .stat-card.interview .num { color: #f59e0b; }
-    .stat-card.offer .num { color: #10b981; }
-    .stat-card.rejected .num { color: #ef4444; }
+    .stat-card.total .num { color: var(--ink); }
+    .stat-card.applied .num { color: var(--ink); }
+    .stat-card.interview .num { color: var(--ink); }
+    .stat-card.offer .num { color: var(--ink); }
+    .stat-card.rejected .num { color: var(--ink); }
 
     /* Controls */
     .controls {
@@ -101,7 +101,7 @@
     }
 
     .btn:hover { opacity: 0.85; }
-    .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+    .btn-primary { background: var(--accent); color: #fff; }
     .btn-secondary { background: #f0f0f0; color: #444; }
     .btn-danger { background: #fee2e2; color: #b91c1c; }
 
