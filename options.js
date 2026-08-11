@@ -478,3 +478,161 @@ document.getElementById('saveBtn').addEventListener('click', () => {
     });
   });
 });
+
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Autosave, section nav, and provider-scoped API key rows.
+
+   Previously the only way to persist anything was one Save button at the
+   bottom of a 967-line page with 82 controls. Editing a field near the top
+   meant scrolling past everything to save it — or losing it silently.
+   ────────────────────────────────────────────────────────────────────────── */
+
+const KEYNAME_BY_PROVIDER = {
+  claude: 'apiKey', gemini: 'geminiKey', groq: 'groqKey',
+  cerebras: 'cerebrasKey', openrouter: 'openrouterKey', deepseek: 'deepseekKey'
+};
+
+// ── Save state indicator ───────────────────────────────────────────────────
+let saveStateTimer = null;
+function setSaveState(state, text) {
+  const el = document.getElementById('saveState');
+  const tx = document.getElementById('saveStateText');
+  if (!el || !tx) return;
+  el.classList.remove('saved', 'error');
+  if (state) el.classList.add(state);
+  tx.textContent = text;
+  clearTimeout(saveStateTimer);
+  if (state === 'saved') {
+    saveStateTimer = setTimeout(() => {
+      el.classList.remove('saved');
+      tx.textContent = 'All changes saved';
+    }, 2000);
+  }
+}
+
+// ── Autosave on blur ───────────────────────────────────────────────────────
+// Writes only the field that changed, so it never trips the full-form
+// resume validation that the explicit Save button still performs.
+function autosaveField(id, el) {
+  const patch = {};
+  patch[id] = (el.type === 'checkbox') ? el.checked : el.value.trim();
+
+  // aiProvider is a legacy mirror of the quality pick; keep it in step or
+  // the popup reads a stale provider.
+  if (id === 'qualityProvider' || id === 'fastProvider') {
+    const q = document.getElementById('qualityProvider');
+    const f = document.getElementById('fastProvider');
+    patch.aiProvider = (q && q.value) || (f && f.value) || 'gemini';
+  }
+
+  setSaveState(null, 'Saving…');
+  chrome.storage.local.set(patch, () => {
+    if (chrome.runtime.lastError) {
+      setSaveState('error', 'Not saved — ' + chrome.runtime.lastError.message);
+    } else {
+      setSaveState('saved', 'Saved');
+    }
+  });
+}
+
+FIELDS.forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  // blur, not input: saving on every keystroke would write to storage
+  // dozens of times per field for no benefit.
+  el.addEventListener('blur', () => autosaveField(id, el));
+  if (el.tagName === 'SELECT') el.addEventListener('change', () => autosaveField(id, el));
+});
+
+// ── Provider-scoped API key rows ───────────────────────────────────────────
+// Six password fields render as six identical rows of dots. Only the ones
+// backing a selected provider are shown; the rest stay one click away and
+// keep whatever is already saved in them.
+function syncKeyRows() {
+  const showAll = document.getElementById('showAllKeys');
+  const forceAll = showAll && showAll.dataset.open === '1';
+  const picked = new Set([
+    document.getElementById('fastProvider')?.value,
+    document.getElementById('qualityProvider')?.value
+  ].filter(Boolean).map(p => KEYNAME_BY_PROVIDER[p]));
+
+  let hidden = 0;
+  Object.values(KEYNAME_BY_PROVIDER).forEach(keyId => {
+    const input = document.getElementById(keyId);
+    if (!input) return;
+    const row = input.closest('.api-row');
+    const label = row && row.previousElementSibling;
+    const show = forceAll || picked.has(keyId) || (input.value || '').trim() !== '';
+    if (row) row.style.display = show ? '' : 'none';
+    if (label && label.tagName === 'LABEL') label.style.display = show ? '' : 'none';
+    if (!show) hidden++;
+  });
+  if (showAll) {
+    showAll.style.display = (hidden > 0 || forceAll) ? '' : 'none';
+    showAll.textContent = forceAll ? 'Show only my providers' : `Show all API keys (${hidden} hidden)`;
+  }
+}
+
+(function initKeyRows() {
+  const first = document.getElementById('apiKey');
+  const anchor = first && first.closest('.api-row');
+  if (!anchor) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'showAllKeys';
+  btn.className = 'btn-secondary';
+  btn.style.cssText = 'margin-top:var(--sp-2);font-size:var(--text-xs);';
+  btn.dataset.open = '0';
+  btn.addEventListener('click', () => {
+    btn.dataset.open = btn.dataset.open === '1' ? '0' : '1';
+    syncKeyRows();
+  });
+  anchor.parentNode.appendChild(btn);   // sits after the last key row in the card
+  ['fastProvider', 'qualityProvider'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', syncKeyRows);
+  });
+  syncKeyRows();
+})();
+
+// ── Section nav ────────────────────────────────────────────────────────────
+(function buildSectionNav() {
+  const nav = document.getElementById('sectionNav');
+  if (!nav) return;
+  const cards = Array.from(document.querySelectorAll('.content .card'));
+  const links = [];
+
+  cards.forEach((card, i) => {
+    const h = card.querySelector('h2');
+    if (!h) return;
+    const id = 'sec-' + i;
+    card.id = id;
+    // Strip any trailing "Optional" badge text from the nav label.
+    const label = Array.from(h.childNodes)
+      .filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || h.textContent.trim();
+    const a = document.createElement('a');
+    a.href = '#' + id;
+    a.textContent = label;
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      history.replaceState(null, '', '#' + id);
+    });
+    nav.appendChild(a);
+    links.push({ a, card });
+  });
+
+  // Highlight whichever section is nearest the top of the viewport.
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(en => {
+      const link = links.find(l => l.card === en.target);
+      if (!link) return;
+      if (en.isIntersecting) {
+        links.forEach(l => l.a.classList.remove('active'));
+        link.a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '0px 0px -70% 0px', threshold: 0 });
+  links.forEach(l => io.observe(l.card));
+})();
