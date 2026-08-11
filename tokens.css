@@ -84,9 +84,13 @@
   --dur-modal: 220ms; /* modal/drawer budget is 200-500ms; --dur-base undershoots it */
   --dur-press: 100ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  color-scheme: light;
 }
 
 :root.dark {
+  color-scheme: dark;
+
   --bg:            #17171b;
   --surface:       #1e1e22;
   --surface-sunk:  #26262b;
@@ -134,4 +138,59 @@
     animation-duration: 1.4s !important;
     animation-iteration-count: infinite !important;
   }
+}
+
+
+/* ── Form controls ──────────────────────────────────────────────────────────
+   popup.html had NO base input/textarea/select rule at all. The only thing
+   styling these was the generated `body.dark input, body.dark textarea`
+   override, so when that block was retired the fields kept their tokenised
+   background (dark in dark mode) but fell back to the UA default text
+   colour (black) — dark text on a dark field.
+
+   Declaring both halves here, once, is the fix. `color: var(--ink)` is the
+   part that was actually missing; the rest keeps the four surfaces
+   consistent so no page needs its own copy again. */
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="url"],
+input[type="search"],
+input[type="date"],
+textarea,
+select {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+textarea { resize: vertical; }
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-tertiary);
+  opacity: 1;              /* Firefox dims placeholders by default */
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+/* Chrome paints autofilled fields with a hardcoded near-white. The inset
+   shadow trick is the only way to override it. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: 0 0 0 1000px var(--surface) inset;
 }
