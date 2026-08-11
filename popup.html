@@ -492,7 +492,6 @@
       <button class="btn-sm" id="trackerBtn">Tracker</button>
     </div>
     <div class="actions" style="margin-top: var(--sp-2)">
-      <button class="btn-sm" id="coverToggleBtn">Cover Letter</button>
       <button class="btn-sm" id="emailToggleBtn">Email</button>
       <button class="btn-sm" id="analyzeToggleBtn">Job Fit</button>
     </div>
@@ -665,8 +664,12 @@
 
       <!-- Include cover letter option -->
       <label style="display:flex;align-items:center;gap: var(--sp-2);font-size: var(--text-xs);margin-top: var(--sp-2);cursor:pointer;color:var(--ink-secondary);">
+        <input type="checkbox" id="tailorIncludeResume" checked />
+        <span>Tailored resume</span>
+      </label>
+      <label style="display:flex;align-items:center;gap: var(--sp-2);font-size: var(--text-xs);margin-top: var(--sp-1);cursor:pointer;color:var(--ink-secondary);">
         <input type="checkbox" id="tailorIncludeCL" checked />
-        <span>Also write cover letter</span>
+        <span>Cover letter</span>
         <select id="tailorCLStyle" style="margin-left: auto;padding: var(--sp-1) var(--sp-2);border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);background:var(--surface);">
           <option value="A">Style A — Achievement</option>
           <option value="B">Style B — Story</option>
@@ -718,6 +721,7 @@
         </div>
         <textarea id="tailorCLPreview" rows="8" placeholder="Your cover letter will appear here..." style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface);box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
         <div class="cover-actions" style="margin-top: var(--sp-2)">
+          <button class="btn-sm" id="tailorCLFillBtn">Fill Text</button>
           <button class="btn-sm" id="tailorCLCopyBtn">Copy</button>
           <button class="btn-sm" id="tailorCLTexBtn">.tex</button>
         </div>
@@ -758,34 +762,6 @@
       </div>
     </div>
 
-    <!-- Cover Letter Section -->
-    <div class="cover-section" id="coverSection">
-      <hr class="divider" style="margin: var(--sp-3) 0" />
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom: var(--sp-1);">
-        <div class="cover-label" style="margin-bottom: 0">Job Title & Description</div>
-        <button id="grabJobBtn" style="padding: var(--sp-1) var(--sp-2);font-size: var(--text-xs);font-weight:600;background:var(--surface-sunk);color:var(--ink);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">Grab from Page</button>
-      </div>
-      <textarea id="jobDescInput" rows="4" placeholder="Paste job description here, or click 'Grab from Page' to extract it automatically..."></textarea>
-      <!-- A/B Style Picker -->
-      <div class="ab-row" style="margin-top: var(--sp-2)">
-        <button class="ab-btn active" id="styleABtn" title="Lead with achievements, numbers, and technical skills">A: Achievement</button>
-        <button class="ab-btn" id="styleBBtn" title="Lead with story, connection, and personality">B: Story</button>
-      </div>
-      <button id="genCoverBtn">Generate Cover Letter</button>
-
-      <div id="coverLetterResult">
-        <textarea id="coverLetterText" rows="8" readonly></textarea>
-        <div class="cover-actions">
-          <button class="btn-sm" id="copyCoverBtn">Copy</button>
-          <button class="btn-sm" id="fillCoverBtn">Fill Text</button>
-        </div>
-        <div class="cover-actions" style="margin-top: var(--sp-2)">
-          <button class="btn-sm" id="uploadCoverTxt">.txt</button>
-          <button class="btn-sm" id="uploadCoverDoc">.doc</button>
-          <button class="btn-sm" id="uploadCoverPdf">.pdf</button>
-        </div>
-      </div>
-    </div>
   </div>
 
   <script src="popup.js"></script>

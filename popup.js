@@ -8,7 +8,6 @@ const countBadge  = document.getElementById('countBadge');
 chrome.storage.local.get(['savedRecipient', 'savedJobDesc', 'savedCoverDesc'], (d) => {
   if (d.savedRecipient) document.getElementById('recipientEmail').value = d.savedRecipient;
   if (d.savedJobDesc)   document.getElementById('emailJobDesc').value   = d.savedJobDesc;
-  if (d.savedCoverDesc) document.getElementById('jobDescInput').value   = d.savedCoverDesc;
 });
 
 document.getElementById('recipientEmail').addEventListener('input', (e) => {
@@ -17,10 +16,6 @@ document.getElementById('recipientEmail').addEventListener('input', (e) => {
 document.getElementById('emailJobDesc').addEventListener('input', (e) => {
   chrome.storage.local.set({ savedJobDesc: e.target.value });
 });
-document.getElementById('jobDescInput').addEventListener('input', (e) => {
-  chrome.storage.local.set({ savedCoverDesc: e.target.value });
-});
-
 // ── AI Provider pill (header) — shows the Quality model; click opens Settings ──
 function updateProviderPill(provider) {
   const pill  = document.getElementById('providerPill');
@@ -102,11 +97,9 @@ document.getElementById('analyzeToggleBtn').addEventListener('click', () => {
   document.getElementById('analyzeToggleBtn').textContent =
     section.classList.contains('open') ? '✖ Close' : '🎯 Job Fit';
   // Close other sections
-  document.getElementById('coverSection').classList.remove('open');
   document.getElementById('emailSection').classList.remove('open');
   document.getElementById('tailorSection').classList.remove('open');
   document.getElementById('certsSection').classList.remove('open');
-  document.getElementById('coverToggleBtn').textContent  = '📝 Cover Letter';
   document.getElementById('emailToggleBtn').textContent  = '📧 Email';
   document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
   document.getElementById('certsToggleBtn').textContent  = '📜 Certs';
@@ -194,17 +187,6 @@ document.getElementById('runAnalyzeBtn').addEventListener('click', async () => {
 
 // ── A/B Cover Letter Style ────────────────────────────────────────────────────
 let coverLetterStyle = 'A';
-
-document.getElementById('styleABtn').addEventListener('click', () => {
-  coverLetterStyle = 'A';
-  document.getElementById('styleABtn').classList.add('active');
-  document.getElementById('styleBBtn').classList.remove('active');
-});
-document.getElementById('styleBBtn').addEventListener('click', () => {
-  coverLetterStyle = 'B';
-  document.getElementById('styleBBtn').classList.add('active');
-  document.getElementById('styleABtn').classList.remove('active');
-});
 
 // ── Load connected Gmail accounts into From: selector ─────────────────────────
 function loadGmailAccounts() {
@@ -336,9 +318,6 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
   setTimeout(() => { btnEl.textContent = originalText; }, 2000);
 }
 
-document.getElementById('grabJobBtn').addEventListener('click', (e) => {
-  grabJobFromPage('jobDescInput', e.currentTarget);
-});
 document.getElementById('grabJobBtnEmail').addEventListener('click', (e) => {
   grabJobFromPage('emailJobDesc', e.currentTarget);
 });
@@ -361,75 +340,7 @@ document.getElementById('grabJobMainBtn').addEventListener('click', async (e) =>
   }
 });
 
-document.getElementById('coverToggleBtn').addEventListener('click', () => {
-  const section = document.getElementById('coverSection');
-  section.classList.toggle('open');
-  // Close other sections
-  document.getElementById('emailSection').classList.remove('open');
-  document.getElementById('tailorSection').classList.remove('open');
-  document.getElementById('certsSection').classList.remove('open');
-  document.getElementById('emailToggleBtn').textContent  = '📧 Email';
-  document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
-  document.getElementById('certsToggleBtn').textContent  = '📜 Certs';
-  document.getElementById('coverToggleBtn').textContent =
-    section.classList.contains('open') ? '✖ Close' : '📝 Cover Letter';
-});
-
 // ── Generate Cover Letter ─────────────────────────────────────────────────────
-document.getElementById('genCoverBtn').addEventListener('click', async () => {
-  const PROFILE_KEYS = [
-    'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
-    'fullName','email','phone','location','jobTitle',
-    'resume','instructions','pdfBase64','references'
-  ];
-
-  const data = await chrome.storage.local.get(PROFILE_KEYS);
-  const provider = data.aiProvider || 'gemini';
-
-  if (provider === 'gemini' && !data.geminiKey) {
-    setStatus('❌ No Gemini API key. Click ⚙️ Settings.', 'error'); return;
-  }
-  if (provider === 'claude' && !data.apiKey) {
-    setStatus('❌ No Claude API key. Click ⚙️ Settings.', 'error'); return;
-  }
-  if (!data.resume && !data.pdfBase64) {
-    setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
-  }
-
-  const genBtn = document.getElementById('genCoverBtn');
-  genBtn.disabled = true;
-  genBtn.innerHTML = '<div class="spinner spinner-inline"></div> Generating...';
-
-  const jobDesc = document.getElementById('jobDescInput').value.trim();
-
-  let result;
-  try {
-    result = await chrome.runtime.sendMessage({
-      type: 'GENERATE_COVER_LETTER',
-      profile: data,
-      jobDescription: jobDesc,
-      style: coverLetterStyle
-    });
-  } catch (e) {
-    setStatus('❌ Error: ' + e.message, 'error');
-    genBtn.disabled = false;
-    genBtn.textContent = '✍️ Generate Cover Letter';
-    return;
-  }
-
-  genBtn.disabled = false;
-  genBtn.textContent = '✍️ Generate Cover Letter';
-
-  if (result.error) {
-    setStatus('❌ ' + result.error, 'error'); return;
-  }
-
-  document.getElementById('coverLetterText').value = result.text;
-  document.getElementById('coverLetterResult').style.display = 'block';
-  // Store style variant for A/B tracking
-  chrome.storage.local.set({ lastCoverLetterStyle: result.style || coverLetterStyle });
-});
-
 // ── Email Application ─────────────────────────────────────────────────────────
 let generatedEmail = null; // { subject, body }
 
@@ -577,9 +488,8 @@ document.getElementById('certsToggleBtn').addEventListener('click', () => {
   document.getElementById('certsToggleBtn').textContent =
     section.classList.contains('open') ? '✖ Close' : '📜 Certs';
   // Close other sections
-  ['coverSection', 'emailSection', 'analyzeSection', 'tailorSection'].forEach(id =>
+  ['emailSection', 'analyzeSection', 'tailorSection'].forEach(id =>
     document.getElementById(id).classList.remove('open'));
-  document.getElementById('coverToggleBtn').textContent   = '📝 Cover Letter';
   document.getElementById('emailToggleBtn').textContent   = '📧 Email';
   document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
   document.getElementById('tailorToggleBtn').textContent  = '✨ Tailor Resume';
@@ -804,11 +714,9 @@ document.getElementById('tailorToggleBtn').addEventListener('click', () => {
   document.getElementById('tailorToggleBtn').textContent =
     section.classList.contains('open') ? '✖ Close' : '✨ Tailor Resume';
   // Close other sections
-  document.getElementById('coverSection').classList.remove('open');
   document.getElementById('emailSection').classList.remove('open');
   document.getElementById('analyzeSection').classList.remove('open');
   document.getElementById('certsSection').classList.remove('open');
-  document.getElementById('coverToggleBtn').textContent   = '📝 Cover Letter';
   document.getElementById('emailToggleBtn').textContent   = '📧 Email';
   document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
   document.getElementById('certsToggleBtn').textContent   = '📜 Certs';
@@ -846,14 +754,22 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
     setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
   }
 
-  const includeCL = document.getElementById('tailorIncludeCL').checked;
+  const includeResume = document.getElementById('tailorIncludeResume').checked;
+  const includeCL     = document.getElementById('tailorIncludeCL').checked;
+
+  if (!includeResume && !includeCL) {
+    setStatus('Pick at least one — tailored resume or cover letter.', 'error');
+    return;
+  }
   const clStyle   = document.getElementById('tailorCLStyle').value;
   const clPanel   = document.getElementById('tailorCLPanel');
   const clStatus  = document.getElementById('tailorCLStatus');
   const clPreview = document.getElementById('tailorCLPreview');
 
   btn.disabled = true;
-  btn.textContent = includeCL ? '⏳ Writing resume + cover letter...' : '⏳ Tailoring resume...';
+  btn.textContent = includeResume && includeCL ? '⏳ Writing resume + cover letter...'
+                  : includeResume               ? '⏳ Tailoring resume...'
+                                                : '⏳ Writing cover letter...';
   panel.style.display = 'block';
   statusEl.textContent = '⏳ Working...';
   statusEl.style.color = 'var(--ink-secondary)';
@@ -864,12 +780,14 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   }
 
   // Fire the AI calls in parallel: resume + cover letter + baseline ATS score
-  const resumeReq = chrome.runtime.sendMessage({
-    type: 'GENERATE_TAILORED_RESUME',
-    profile: data,
-    jobDescription: jobDesc,
-    format: tailorFormat
-  }).catch(e => ({ error: e.message }));
+  const resumeReq = includeResume
+    ? chrome.runtime.sendMessage({
+        type: 'GENERATE_TAILORED_RESUME',
+        profile: data,
+        jobDescription: jobDesc,
+        format: tailorFormat
+      }).catch(e => ({ error: e.message }))
+    : Promise.resolve(null);
 
   const clReq = includeCL
     ? chrome.runtime.sendMessage({
@@ -880,7 +798,7 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
       }).catch(e => ({ error: e.message }))
     : Promise.resolve(null);
 
-  const baseScoreReq = analyzeResumeFit(data, jobDesc, null);
+  const baseScoreReq = includeResume ? analyzeResumeFit(data, jobDesc, null) : Promise.resolve(null);
 
   const [result, clResult, baseData] = await Promise.all([resumeReq, clReq, baseScoreReq]);
 
@@ -894,6 +812,15 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
       clStatus.textContent = '✅ Ready — edit if needed';
       clStatus.style.color = '#16a34a';
     }
+  }
+
+  if (!includeResume) {
+    // Cover-letter-only run: no resume output to render or score.
+    panel.style.display = 'none';
+    btn.disabled = false;
+    btn.textContent = 'Tailor Resume + Cover Letter';
+    statusEl.textContent = '';
+    return;
   }
 
   if (result.error) {
@@ -1255,10 +1182,8 @@ document.getElementById('emailToggleBtn').addEventListener('click', () => {
   const section = document.getElementById('emailSection');
   section.classList.toggle('open');
   // Close other sections
-  document.getElementById('coverSection').classList.remove('open');
   document.getElementById('tailorSection').classList.remove('open');
   document.getElementById('certsSection').classList.remove('open');
-  document.getElementById('coverToggleBtn').textContent  = '📝 Cover Letter';
   document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
   document.getElementById('certsToggleBtn').textContent  = '📜 Certs';
   document.getElementById('emailToggleBtn').textContent =
@@ -1481,15 +1406,6 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
 });
 
 // Copy cover letter
-document.getElementById('copyCoverBtn').addEventListener('click', () => {
-  const text = document.getElementById('coverLetterText').value;
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = document.getElementById('copyCoverBtn');
-    btn.textContent = '✅ Copied!';
-    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
-  });
-});
-
 // ── Easy Apply ────────────────────────────────────────────────────────────────
 // Show Easy Apply button when content script detects it on the page
 chrome.runtime.onMessage.addListener((msg) => {
@@ -1822,64 +1738,7 @@ async function injectCoverFile(content, filename, mimeType, btnEl) {
   setTimeout(() => { btnEl.textContent = orig; }, 2500);
 }
 
-document.getElementById('uploadCoverTxt').addEventListener('click', async () => {
-  const t = document.getElementById('coverLetterText').value; if (!t) return;
-  await injectCoverFile(t, 'cover_letter.txt', 'text/plain', document.getElementById('uploadCoverTxt'));
-});
-document.getElementById('uploadCoverDoc').addEventListener('click', async () => {
-  const t = document.getElementById('coverLetterText').value; if (!t) return;
-  await injectCoverFile(coverToRtf(t), 'cover_letter.doc', 'application/msword', document.getElementById('uploadCoverDoc'));
-});
-document.getElementById('uploadCoverPdf').addEventListener('click', async () => {
-  const t = document.getElementById('coverLetterText').value; if (!t) return;
-  await injectCoverFile(coverToPdf(t), 'cover_letter.pdf', 'application/pdf', document.getElementById('uploadCoverPdf'));
-});
-
 // Fill cover letter into any cover letter field on the page
-document.getElementById('fillCoverBtn').addEventListener('click', async () => {
-  const text = document.getElementById('coverLetterText').value;
-  if (!text) return;
-
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await chrome.scripting.executeScript({
-    target: { tabId: tab.id, allFrames: true },
-    func: (coverText) => {
-      // Find cover letter textareas by common labels
-      const keywords = ['cover', 'letter', 'message', 'why', 'motivation'];
-      const areas = document.querySelectorAll('textarea');
-      for (const el of areas) {
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') continue;
-        const nearby = (el.getAttribute('placeholder') || el.name || el.id || el.getAttribute('aria-label') || '').toLowerCase();
-        if (keywords.some(k => nearby.includes(k))) {
-          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-          if (setter) setter.call(el, coverText); else el.value = coverText;
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-          el.style.backgroundColor = '#f0fdf4';
-          return true;
-        }
-      }
-      // Fallback: fill the first visible textarea
-      for (const el of areas) {
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') continue;
-        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-        if (setter) setter.call(el, coverText); else el.value = coverText;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-        el.style.backgroundColor = '#f0fdf4';
-        return true;
-      }
-    },
-    args: [text]
-  });
-
-  const btn = document.getElementById('fillCoverBtn');
-  btn.textContent = '✅ Filled!';
-  setTimeout(() => { btn.textContent = '⚡ Fill on Page'; }, 2000);
-});
-
 // Clear all filled fields (all frames)
 document.getElementById('clearBtn').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -1974,9 +1833,8 @@ document.getElementById('soqToggleBtn').addEventListener('click', () => {
   section.classList.toggle('open');
   document.getElementById('soqToggleBtn').textContent =
     section.classList.contains('open') ? '✖ Close' : '🏛️ SOQ';
-  ['coverSection', 'emailSection', 'analyzeSection', 'tailorSection', 'certsSection'].forEach(id =>
+  ['emailSection', 'analyzeSection', 'tailorSection', 'certsSection'].forEach(id =>
     document.getElementById(id).classList.remove('open'));
-  document.getElementById('coverToggleBtn').textContent   = '📝 Cover Letter';
   document.getElementById('emailToggleBtn').textContent   = '📧 Email';
   document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
   document.getElementById('tailorToggleBtn').textContent  = '✨ Tailor Resume';
@@ -1985,7 +1843,7 @@ document.getElementById('soqToggleBtn').addEventListener('click', () => {
 
 // Close the SOQ section when any other toggle is clicked (added as a second
 // listener so the existing handlers stay untouched).
-['coverToggleBtn','emailToggleBtn','analyzeToggleBtn','tailorToggleBtn','certsToggleBtn'].forEach(id => {
+['emailToggleBtn','analyzeToggleBtn','tailorToggleBtn','certsToggleBtn'].forEach(id => {
   const b = document.getElementById(id);
   if (b) b.addEventListener('click', () => {
     const s = document.getElementById('soqSection');
@@ -3333,3 +3191,35 @@ function injectPdfIntoFileInput(pdfBase64, pdfName) {
   }
   return ok;
 }
+
+
+// Fill the tailored cover letter into any cover-letter field on the page.
+// Ported from the removed standalone Cover Letter section — it was the one
+// action the tailor CL panel did not already have.
+document.getElementById('tailorCLFillBtn').addEventListener('click', async () => {
+  const text = document.getElementById('tailorCLPreview').value;
+  if (!text) return;
+  const btn = document.getElementById('tailorCLFillBtn');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id, allFrames: true },
+    func: (t) => {
+      const sels = ['textarea[name*="cover" i]', 'textarea[id*="cover" i]',
+                    'textarea[placeholder*="cover" i]', 'textarea[aria-label*="cover" i]'];
+      for (const sel of sels) {
+        const el = document.querySelector(sel);
+        if (el) {
+          el.focus(); el.value = t;
+          el.dispatchEvent(new Event('input',  { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        }
+      }
+      return false;
+    },
+    args: [text]
+  });
+  const orig = btn.textContent;
+  btn.textContent = '✅ Filled';
+  setTimeout(() => { btn.textContent = orig; }, 2000);
+});
