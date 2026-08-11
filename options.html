@@ -285,9 +285,69 @@
       color: var(--accent);
       margin-left: var(--sp-2);
     }
-  
 
+    /* ── Section nav ──────────────────────────────────────────────────────
+       Twelve cards on one page. The nav does not shorten it; it stops the
+       page being a hunt. Sticky rather than fixed so it scrolls away with
+       the header instead of overlapping it. */
+    .layout { display: flex; align-items: flex-start; gap: var(--sp-6); }
+    .content { flex: 1; min-width: 0; }
 
+    .section-nav {
+      position: sticky;
+      top: var(--sp-6);
+      flex: 0 0 176px;
+      align-self: flex-start;
+      max-height: calc(100vh - var(--sp-8));
+      overflow-y: auto;
+    }
+    .section-nav a {
+      display: block;
+      padding: var(--sp-2) var(--sp-3);
+      font-size: var(--text-sm);
+      line-height: var(--lh-sm);
+      color: var(--ink-secondary);
+      text-decoration: none;
+      border-left: 2px solid transparent;
+      border-radius: 0 var(--r-sm) var(--r-sm) 0;
+    }
+    .section-nav a.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-left-color: var(--accent);
+      background: var(--surface-sunk);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .section-nav a:hover { color: var(--ink); background: var(--surface-sunk); }
+    }
+    /* Below the breakpoint the nav would eat the form's width, so it goes. */
+    @media (max-width: 900px) { .section-nav { display: none; } }
+
+    /* ── Save bar ─────────────────────────────────────────────────────────
+       Was a single button at the bottom of a 967-line page. Fields now
+       autosave on blur; this bar is the confirmation that they did. */
+    .save-bar {
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+      padding: var(--sp-3) var(--sp-6);
+      margin: var(--sp-6) calc(-1 * var(--sp-6)) 0;
+      background: var(--surface);
+      border-top: 1px solid var(--hairline);
+    }
+    .save-state {
+      font-size: var(--text-sm);
+      color: var(--ink-secondary);
+      display: flex; align-items: center; gap: var(--sp-2);
+     }
+    .save-state.saved   { color: var(--success); }
+    .save-state.error   { color: var(--danger); }
+    .save-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: currentColor; flex-shrink: 0;
+    }
 
 </style>
 </head>
@@ -301,6 +361,10 @@
       <p>Configure your Claude API key and personal profile once — fill any job form instantly.</p>
     </div>
   </header>
+
+  <div class="layout">
+  <nav class="section-nav" id="sectionNav" aria-label="Settings sections"></nav>
+  <div class="content">
 
   <!-- AI Provider -->
   <div class="card">
@@ -625,7 +689,7 @@
 
   <!-- Work Preferences & Eligibility -->
   <div class="card">
-    <h2>✅ Work Preferences &amp; Eligibility</h2>
+    <h2>Work Preferences &amp; Eligibility</h2>
     <p class="hint">These are used to answer yes/no eligibility and availability questions accurately — no guessing.</p>
 
     <div class="row">
@@ -955,8 +1019,12 @@
     <div id="backupStatus" style="font-size: var(--text-base); margin-top: var(--sp-3); font-weight:500;"></div>
   </div>
 
-  <div class="save-row">
-    <button class="btn-primary" id="saveBtn">Save Settings</button>
+  </div>
+  </div>
+
+  <div class="save-bar">
+    <span class="save-state" id="saveState"><span class="save-dot"></span><span id="saveStateText">All changes saved</span></span>
+    <button class="btn-primary" id="saveBtn" style="margin-left:auto">Save &amp; validate</button>
     <span id="status"></span>
   </div>
 </div>
