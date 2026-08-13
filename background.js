@@ -448,6 +448,14 @@ Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": 
   return result;
 }
 
+// ── Shared banned vocabulary ─────────────────────────────────────────────────
+// Lifted verbatim out of handleCoverLetter so the résumé prompt can use the
+// same list. These were only ever applied to cover letters, which meant the
+// résumé — the document a recruiter actually screens on — was free to say
+// "detail-oriented team player with a proven track record".
+const BANNED_ADJECTIVES = `- Adjectives: passionate, dynamic, driven, motivated, hardworking, dedicated, enthusiastic, meticulous, results-oriented, detail-oriented, self-starter, go-getter, team player, people person.`;
+const BANNED_PHRASES = `- Phrases: proven track record, hit the ground running, wear many hats, think outside the box, synergy, value-add, leverage, skill set, in today's fast-paced world, I believe I would be, as you can see from my resume, perfect fit, dream job, next chapter, wealth of experience, plethora, delve, tapestry, testament to, navigate the complexities, at the end of the day, seamless, cutting-edge, world-class, industry leader, renowned, "I've always admired", "leading provider of".`;
+
 // ── COVER LETTER ──────────────────────────────────────────────────────────────
 // Lean profile for the FAST/free tier — strips data a simple field never needs
 // and that shouldn't be sent to a cheaper/3rd-party model.
@@ -474,8 +482,8 @@ TOOLS: name the exact stack/tools from the posting that the candidate genuinely 
 LANGUAGE MECHANICS (hard): average sentence 20 words or fewer; no sentence over 35 words; include at least 3 sentences under 10 words for rhythm; grade 8–11 reading level; active voice in 90%+ of sentences; at most 2 em/en dashes (better: none — use commas/periods); at most one "not just X, but Y" / "isn't about X, it's about Y" (zero preferred, it is a strong AI tell); at most two three-item lists; no more than 2 of the 4 paragraphs may begin with "I"; no exclamation points; no rhetorical questions to the reader; no parenthetical over 6 words; no adverb-adjective stacking ("highly motivated", "deeply committed"). Contractions are good in tech/ops/trades; avoid them in legal, government, academic, and executive letters.
 
 BANNED VOCABULARY (auto-fail on any match):
-- Adjectives: passionate, dynamic, driven, motivated, hardworking, dedicated, enthusiastic, meticulous, results-oriented, detail-oriented, self-starter, go-getter, team player, people person.
-- Phrases: proven track record, hit the ground running, wear many hats, think outside the box, synergy, value-add, leverage, skill set, in today's fast-paced world, I believe I would be, as you can see from my resume, perfect fit, dream job, next chapter, wealth of experience, plethora, delve, tapestry, testament to, navigate the complexities, at the end of the day, seamless, cutting-edge, world-class, industry leader, renowned, "I've always admired", "leading provider of".
+${BANNED_ADJECTIVES}
+${BANNED_PHRASES}
 - Hedges: I feel that, I think I could, I hope to, somewhat, fairly, quite.
 - Off-register: "without making them feel stupid", "dumb it down", "I'm built for X".
 - Banned closers: "Thank you for your time and consideration", "I look forward to hearing from you" as the only closing line, "I hope to hear from you soon", "I would be a great fit", "I know I can bring value".
@@ -506,16 +514,20 @@ Greeting: use "Dear Hiring Team," when no specific name is given.`;
 async function handleTailorResume(profile, jobDescription, format = 'text', fixKeywords = null, currentDraft = null) {
   const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
 
-  const contentRules = `- Keep ALL facts truthful — NEVER invent employers, titles, degrees, certifications, or skills the candidate does not have, and NEVER alter employment dates or durations
+  const contentRules = `- Keep ALL facts truthful — NEVER invent employers, titles, degrees, certifications, or skills the candidate does not have; NEVER invent, estimate, extrapolate or "reasonably infer" any metric (percentages, dollar amounts, headcounts, volumes, timeframes, rankings) that does not already appear in the source resume or profile; and NEVER alter employment dates or durations
 - MIRROR THE POSTING'S EXACT VOCABULARY: lift key phrases verbatim from the job's responsibilities and requirements (e.g. if it says "joiner/mover/leaver processes", "access reviews", "least privilege" — use those exact words) wherever the candidate truthfully has that experience
 - PROFESSIONAL SUMMARY (3–4 sentences) is the highest-impact section. First sentence = degree + the candidate's strongest job-relevant certification + the job's core domain phrase. Remaining sentences reframe the candidate's REAL experience using the posting's own terminology. NEVER lead with experience unrelated to this job
 - CORE COMPETENCIES: a keyword line ordered by relevance to THIS job — the posting's exact terms first (only ones the candidate truthfully has); unrelated skills go last or are dropped
-- EXPERIENCE: rewrite bullets in the employer's vocabulary where truthful; reorder roles/bullets so the most job-relevant come first; quantify (%, scale, time) wherever the source resume supports it
+- EXPERIENCE: rewrite bullets in the employer's vocabulary where truthful; reorder roles/bullets so the most job-relevant come first
+- QUANTIFY ONLY FROM SOURCE: reuse figures that already appear in the candidate's resume/profile. Where a bullet has no such figure, either state verifiable scope the candidate's material supports (team size, volume, frequency, systems or accounts owned) or leave the bullet unquantified. An unquantified true bullet is always better than an invented number — a fabricated metric that surfaces in an interview costs the candidate credibility, not just the role
 - For skills where the candidate has only adjacent or coursework exposure, use honest framing ("familiarity with X", "exposure to X") — never claim hands-on experience they lack
 - CUT what doesn't serve this application (references, low-relevance sub-blocks); keep to one page (~450–550 words)
 - Section order: SUMMARY, CORE COMPETENCIES, EXPERIENCE, EDUCATION, PROJECTS, PUBLICATIONS, CERTIFICATIONS (only sections with content; put CERTIFICATIONS higher if the posting emphasizes them)
 - First lines: full name, then location | phone | email | LinkedIn
-- Bullets lead with strong action verbs`;
+- Bullets lead with strong action verbs; do not reuse the same opening verb twice within one role. This applies to VERBS ONLY — never swap a synonym in for a tool, technology, certification or domain term, since exact repetition of those is what makes the resume findable
+- NO FILLER VOCABULARY. The following are banned outright; state what the candidate did instead:
+${BANNED_ADJECTIVES}
+${BANNED_PHRASES}`;
 
   const systemText = `You are an expert resume writer and ATS (Applicant Tracking System) optimization specialist.
 
