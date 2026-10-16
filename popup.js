@@ -534,7 +534,7 @@ document.getElementById('runAnalyzeBtn').addEventListener('click', async () => {
   const PROFILE_KEYS = [
     'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
     'fullName','email','resume','jobTitle','yearsExp','location','city','state',
-    'pdfBase64'
+    'pdfBase64','baseResumeTex'
   ];
   const data = await chrome.storage.local.get(PROFILE_KEYS);
 
@@ -885,7 +885,7 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
   const FULL_PROFILE_KEYS = [
     'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
     'fullName','email','phone','location','jobTitle',
-    'resume','instructions','pdfBase64','references'
+    'resume','instructions','pdfBase64','references','baseResumeTex'
   ];
   const data = await chrome.storage.local.get(FULL_PROFILE_KEYS);
   const provider = data.aiProvider || 'gemini';
@@ -899,7 +899,7 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
     statusEl.textContent = '❌ No Claude API key — check Settings';
     statusEl.style.color = '#b91c1c'; return;
   }
-  if (!data.resume && !data.pdfBase64) {
+  if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) {
     statusEl.textContent = '❌ No resume found — upload one in Settings';
     statusEl.style.color = '#b91c1c'; return;
   }
@@ -1456,7 +1456,7 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini API key. Click ⚙️ Settings.', 'error'); return; }
   if (provider === 'claude' && !data.apiKey)    { setStatus('❌ No Claude API key. Click ⚙️ Settings.', 'error'); return; }
   if (provider === 'groq'   && !data.groqKey)   { setStatus('❌ No Groq API key. Click ⚙️ Settings.', 'error'); return; }
-  if (!data.resume && !data.pdfBase64) {
+  if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) {
     setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
   }
 
@@ -1582,7 +1582,7 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
   const PROFILE_KEYS = [
     'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
     'fullName','email','phone','location','linkedin','jobTitle',
-    'resume','instructions','pdfBase64','references'
+    'resume','instructions','pdfBase64','references','baseResumeTex'
   ];
   const data = await chrome.storage.local.get(PROFILE_KEYS);
 
@@ -1917,7 +1917,7 @@ document.getElementById('genEmailBtn').addEventListener('click', async () => {
   const PROFILE_KEYS = [
     'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
     'fullName','email','phone','location','jobTitle',
-    'resume','instructions','pdfBase64','references'
+    'resume','instructions','pdfBase64','references','baseResumeTex'
   ];
   const data = await chrome.storage.local.get(PROFILE_KEYS);
   const provider = data.aiProvider || 'gemini';
@@ -2023,8 +2023,21 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
     return;
   }
 
-  let sendPdfBase64 = attachResume ? (data.pdfBase64 || null) : null;
-  let sendPdfName   = attachResume ? (data.pdfName || 'resume.pdf') : null;
+  let sendPdfBase64 = null;
+  let sendPdfName   = null;
+  if (attachResume && !useTailored) {
+    statusEl.textContent = '⏳ Preparing resume PDF...';
+    const base = await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF' }).catch(e => ({ error: e.message }));
+    if (!base || base.error || !base.pdfBase64) {
+      statusEl.textContent = '❌ Resume PDF unavailable: ' + ((base && base.error) || 'no response') + ' Untick "Attach resume" or try again.';
+      statusEl.style.color = '#b91c1c';
+      sendBtn.disabled = false;
+      sendBtn.textContent = '🚀 Send Email';
+      return;
+    }
+    sendPdfBase64 = base.pdfBase64;
+    sendPdfName   = base.pdfName;
+  }
   if (useTailored) {
     statusEl.textContent = '⏳ Compiling resume PDF...';
     const comp = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source: tailoredLatex }).catch(() => null);
@@ -2180,7 +2193,7 @@ document.getElementById('easyApplyBtn').addEventListener('click', async () => {
         'zipCode','country','location','jobTitle','yearsExp','salary','workAuth',
         'legalFirstName','middleName','legalLastName','dateOfBirth',
         'isOver18','hasTransportation','willingBackgroundCheck','willingDrugTest',
-        'resume','pdfBase64','references','certNames'
+        'resume','pdfBase64','references','certNames','baseResumeTex'
       ];
       const data = await chrome.storage.local.get(PROFILE_KEYS);
       const { savedTailorDesc: jd } = await chrome.storage.local.get('savedTailorDesc');
@@ -2624,7 +2637,7 @@ document.getElementById('genSoqBtn').addEventListener('click', async () => {
   const PROFILE_KEYS = [
     'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
     'fullName','email','phone','location','jobTitle',
-    'resume','instructions','pdfBase64','references'
+    'resume','instructions','pdfBase64','references','baseResumeTex'
   ];
   const data = await chrome.storage.local.get(PROFILE_KEYS);
   const provider = data.aiProvider || 'gemini';
@@ -2632,7 +2645,7 @@ document.getElementById('genSoqBtn').addEventListener('click', async () => {
   if (provider === 'gemini' && !data.geminiKey) { statusEl.textContent = '❌ No Gemini API key. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
   if (provider === 'claude' && !data.apiKey)    { statusEl.textContent = '❌ No Claude API key. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
   if (provider === 'groq'   && !data.groqKey)   { statusEl.textContent = '❌ No Groq API key. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
-  if (!data.resume && !data.pdfBase64) { statusEl.textContent = '❌ No resume found. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
+  if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) { statusEl.textContent = '❌ No resume found. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
 
   const { savedTailorDesc } = await chrome.storage.local.get('savedTailorDesc');
   const jobDescription = savedTailorDesc || '';
@@ -2814,7 +2827,7 @@ fillBtn.addEventListener('click', async () => {
   if (provider === 'groq'   && !data.groqKey)   { setStatus('❌ No Groq API key set. Click ⚙️ Settings.', 'error'); return; }
   if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini API key set. Click ⚙️ Settings.', 'error'); return; }
   if (provider === 'claude' && !data.apiKey)    { setStatus('❌ No Claude API key set. Click ⚙️ Settings.', 'error'); return; }
-  if (!data.resume && !data.pdfBase64) {
+  if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) {
     setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
   }
 
@@ -3013,15 +3026,22 @@ fillBtn.addEventListener('click', async () => {
 
   // ── Inject stored PDF into file upload inputs ─────────────────────────────
   // (skipped in Smart Apply — the tailored compiled resume is uploaded instead)
+  // The base PDF is compiled from the saved .tex (cached); an uploaded PDF is
+  // only the fallback.
   let pdfFilled = false;
-  if (data.pdfBase64 && data.pdfName && !smartApply && document.getElementById('smartResumeChk').checked) {
+  if ((data.baseResumeTex || data.pdfBase64) && !smartApply && document.getElementById('smartResumeChk').checked) {
     try {
-      const pdfResults = await chrome.scripting.executeScript({
-        target: { tabId: tab.id, allFrames: true },
-        func: injectPdfIntoFileInput,
-        args: [data.pdfBase64, data.pdfName]
-      });
-      pdfFilled = pdfResults.some(r => r.result === true);
+      const base = await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF' });
+      if (base && base.pdfBase64) {
+        const pdfResults = await chrome.scripting.executeScript({
+          target: { tabId: tab.id, allFrames: true },
+          func: injectPdfIntoFileInput,
+          args: [base.pdfBase64, base.pdfName]
+        });
+        pdfFilled = pdfResults.some(r => r.result === true);
+      } else if (base && base.error) {
+        console.warn('[JAF] Base resume PDF unavailable: ' + base.error);
+      }
     } catch (_) {}
   }
 

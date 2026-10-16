@@ -961,13 +961,15 @@
     </div>
 
     <div style="margin-top: var(--sp-4)">
-      <label>Resume Text <span style="color:var(--ink-secondary);font-weight:400">(optional if PDF uploaded)</span></label>
+      <label>Resume Text <span style="color:var(--ink-secondary);font-weight:400">(filled from your LaTeX source when you save it; text you type yourself is kept)</span></label>
       <textarea id="resume" rows="8" placeholder="Paste your resume text here as a backup, or leave blank if you uploaded a PDF above..."></textarea>
     </div>
 
     <div style="margin-top: var(--sp-4)">
       <label>Resume LaTeX Source <span style="color:var(--ink-secondary);font-weight:400">(optional — for Overleaf users)</span></label>
       <textarea id="baseResumeTex" rows="8" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size: var(--text-sm);" placeholder="Paste your Overleaf/LaTeX resume source (.tex) here. When you tailor in LaTeX mode, the AI will edit THIS document's content — keeping your fonts, layout, and style exactly as they are."></textarea>
+      <p class="hint" id="baseResumePdfStatus" aria-live="polite"></p>
+      <p class="hint">This is your base resume. Its PDF is what gets uploaded and attached when you don't use a tailored version, and Resume Text above is filled from it. With this saved, you can remove the uploaded PDF.</p>
     </div>
 
     <div style="margin-top: var(--sp-4)">
@@ -1322,6 +1324,7 @@
 
 <script src="storage.js"></script>
 <script src="usage-tracking.js"></script>
+<script src="resume-check.js"></script>
 <script src="options.js"></script>
 <script src="sync-auth.js"></script>
 <script src="sync-api.js"></script>
