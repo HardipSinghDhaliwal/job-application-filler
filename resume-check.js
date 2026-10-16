@@ -348,6 +348,17 @@
     return t.replace(/\n?\u0001/g, '\n\n').trim();
   }
 
+  // Which resume the extension uses everywhere: 'tex' | 'pdf' | 'none'.
+  // The saved choice (Settings / popup switch) wins when that resume exists;
+  // otherwise whichever one does, the .tex first.
+  function resumeSourceOf(st = {}) {
+    const hasTex = !!String(st.baseResumeTex || '').trim();
+    const hasPdf = !!st.pdfBase64;
+    if (st.resumeSource === 'pdf' && hasPdf) return 'pdf';
+    if (st.resumeSource === 'tex' && hasTex) return 'tex';
+    return hasTex ? 'tex' : hasPdf ? 'pdf' : 'none';
+  }
+
   function textHash(s) {
     const str = String(s || '');
     let h = 0;
@@ -447,7 +458,7 @@
   }
 
   globalThis.JafCheck = {
-    latexToText, texToResumeText, textHash, parse, buildReport, atsTextCheck, junkChars, expectedContacts,
+    latexToText, texToResumeText, textHash, resumeSourceOf, parse, buildReport, atsTextCheck, junkChars, expectedContacts,
     roleDiff, newNumbers, isQuantified, tildeApproximations, titleWords, documentBody
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.JafCheck;

@@ -944,8 +944,9 @@
 
   <!-- Resume PDF Upload -->
   <div class="card">
-    <h2>Resume PDF</h2>
-    <p class="hint">Upload your resume PDF. The AI will read it directly — no need to copy/paste text. You can also paste text below as a fallback.</p>
+    <h2>Resume</h2>
+    <p class="hint">Keep your resume as a LaTeX source, an uploaded PDF, or both. The switch decides which one the extension uses for everything: uploads, email attachments, tailoring and every AI feature.</p>
+    <div id="resumeSourceSwitch" style="margin: var(--sp-2) 0 var(--sp-4);"></div>
 
     <div id="pdfUploadArea" class="pdf-upload-area">
       <div class="pdf-icon"></div>
@@ -961,7 +962,7 @@
     </div>
 
     <div style="margin-top: var(--sp-4)">
-      <label>Resume Text <span style="color:var(--ink-secondary);font-weight:400">(filled from your LaTeX source when you save it; text you type yourself is kept)</span></label>
+      <label>Resume Text <span style="color:var(--ink-secondary);font-weight:400">(filled from your LaTeX source; used directly only when no LaTeX source or PDF is saved)</span></label>
       <textarea id="resume" rows="8" placeholder="Paste your resume text here as a backup, or leave blank if you uploaded a PDF above..."></textarea>
     </div>
 
@@ -969,7 +970,7 @@
       <label>Resume LaTeX Source <span style="color:var(--ink-secondary);font-weight:400">(optional — for Overleaf users)</span></label>
       <textarea id="baseResumeTex" rows="8" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size: var(--text-sm);" placeholder="Paste your Overleaf/LaTeX resume source (.tex) here. When you tailor in LaTeX mode, the AI will edit THIS document's content — keeping your fonts, layout, and style exactly as they are."></textarea>
       <p class="hint" id="baseResumePdfStatus" aria-live="polite"></p>
-      <p class="hint">This is your base resume. Its PDF is what gets uploaded and attached when you don't use a tailored version, and Resume Text above is filled from it. With this saved, you can remove the uploaded PDF.</p>
+      <p class="hint">With the switch on LaTeX source, this is your resume everywhere: its PDF is uploaded and attached when you don't use a tailored version, and tailoring edits it in place. With this saved, the uploaded PDF is optional.</p>
     </div>
 
     <div style="margin-top: var(--sp-4)">
@@ -1325,6 +1326,7 @@
 <script src="storage.js"></script>
 <script src="usage-tracking.js"></script>
 <script src="resume-check.js"></script>
+<script src="resume-source.js"></script>
 <script src="options.js"></script>
 <script src="sync-auth.js"></script>
 <script src="sync-api.js"></script>

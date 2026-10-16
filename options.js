@@ -51,6 +51,8 @@ chrome.storage.local.get([...FIELDS, 'pdfBase64', 'pdfName'], (data) => {
   if (data.baseResumeTex) syncFromTex();
 });
 
+if (globalThis.JafResumeSource) JafResumeSource.mount(document.getElementById('resumeSourceSwitch'));
+
 // ── Provider tab switching ────────────────────────────────────────────────────
 function setProvider(provider) {
   ['groq','gemini','claude'].forEach(p => {
@@ -555,17 +557,15 @@ async function syncFromTex() {
   }
 
   if (!status) return;
-  status.textContent = 'Building base resume PDF…';
+  // Built even when the switch is on Uploaded PDF, so switching back is instant.
+  status.textContent = 'Building the PDF from your LaTeX source…';
   status.style.color = 'var(--ink-secondary)';
-  const r = await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF' }).catch(e => ({ error: e.message }));
+  const r = await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF', from: 'tex' }).catch(e => ({ error: e.message }));
   if (r && r.pdfBase64 && r.source === 'tex') {
-    status.textContent = '✓ Base resume PDF ready, built from your LaTeX source.';
+    status.textContent = '✓ PDF built from your LaTeX source and ready to upload.';
     status.style.color = 'var(--success)';
-  } else if (r && r.pdfBase64) {
-    status.textContent = '⚠ ' + (r.warning || 'Using the uploaded PDF.');
-    status.style.color = 'var(--warning)';
   } else {
-    status.textContent = '⚠ Base resume PDF not built yet: ' + ((r && r.error) || 'no response') + ' It retries when you save or reopen Settings.';
+    status.textContent = '⚠ PDF not built yet. ' + ((r && r.error) || 'No response.') + ' It retries when you save or reopen Settings.';
     status.style.color = 'var(--danger)';
   }
 }

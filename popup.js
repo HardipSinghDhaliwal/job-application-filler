@@ -1120,7 +1120,8 @@ let tailorScores = null; // { before, after, missing[], company, jobTitle }
 
 async function analyzeResumeFit(data, jobDesc, resumeText) {
   const profile = { ...data };
-  if (resumeText) { profile.resume = resumeText; profile.pdfBase64 = null; }
+  // Score exactly this text (the tailored draft), whatever the resume source switch says.
+  if (resumeText) { profile.resume = resumeText; profile.pdfBase64 = null; profile.resumeSource = 'text'; }
   try {
     const r = await chrome.runtime.sendMessage({ type: 'ANALYZE_JOB', profile, jobDescription: jobDesc });
     return (r && !r.error && r.data) ? r.data : null;
@@ -1178,13 +1179,17 @@ async function runResumeCheck({ source, questions = [], jobTitle = '', data = {}
   const st = await chrome.storage.local.get(['baseResumeTex', 'resume', 'instructions', 'resumeFacts', 'email', 'phone', 'linkedin', 'portfolio']);
   const prof = { ...st, ...Object.fromEntries(Object.entries(data || {}).filter(([, v]) => v)) };
   const ats = await (atsReq || startAtsTextCheck(source));
-  const sourcesText = [prof.baseResumeTex, prof.resume, prof.instructions, st.resumeFacts, prof.email, prof.phone, prof.linkedin, prof.portfolio]
+  // The resume the switch says is in use: its text is the source of truth for
+  // the numbers check; roles are compared only against a LaTeX base.
+  const ctx = await chrome.runtime.sendMessage({ type: 'RESUME_CONTEXT' }).catch(() => null) || {};
+  const baseSrc = ctx.mode === 'tex' ? (prof.baseResumeTex || '') : '';
+  const sourcesText = [ctx.text, baseSrc, ctx.mode === 'none' ? prof.resume : '', prof.instructions, st.resumeFacts, prof.email, prof.phone, prof.linkedin, prof.portfolio]
     .filter(Boolean).join('\n');
   let report;
   try {
     report = JafCheck.buildReport(source, {
       jobTitle, questions,
-      baseSrc: prof.baseResumeTex || '',
+      baseSrc,
       sourcesText,
       profile: prof,
       extractedText: ats.text ?? null,
@@ -1195,6 +1200,7 @@ async function runResumeCheck({ source, questions = [], jobTitle = '', data = {}
     return null;
   }
   report.sourceKey = srcKey(source);
+  report.mode = ctx.mode || '';
   report.saved = [];
   tailorCheck = report;
   chrome.storage.local.set({ lastTailorCheck: report });
@@ -1264,6 +1270,7 @@ function renderResumeCheck(r) {
   // Extra: numbers that appear in none of your sources
   if (r.newNumbers.length) row(false, 'Numbers not in your sources:', r.newNumbers.slice(0, 4).map(n => `${n.number} ("${n.context.slice(0, 60)}")`).join('; '));
   else row(true, 'Numbers not in your sources:', 'none');
+  if (r.mode === 'pdf') row(null, 'Roles vs your base resume:', 'not compared (resume source is the uploaded PDF)');
   if (r.roles && (r.roles.removed.length || r.roles.added.length || r.roles.dateChanged.length)) {
     const bits = [];
     if (r.roles.removed.length) bits.push('removed: ' + short(r.roles.removed));
@@ -1350,6 +1357,8 @@ chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailor
     chrome.storage.local.get(tailorStorageKey(), () => renderResumeCheck(tailorCheck));
   }
 });
+
+if (globalThis.JafResumeSource) JafResumeSource.mount(document.getElementById('tailorResumeSource'));
 
 document.getElementById('tailorCheckRerun')?.addEventListener('click', async (e) => {
   const btn = e.currentTarget;
