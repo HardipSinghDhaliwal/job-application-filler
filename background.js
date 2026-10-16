@@ -3,7 +3,7 @@ importScripts(
   'storage.js', 'latex-guard.js',
   'sync-auth.js', 'sync-api.js', 'sync-crypto.js',
   'sync-jobs.js', 'sync-settings.js', 'sync-secure.js', 'sync-engine.js',
-  'usage-tracking.js', 'bg-lib.js', 'job-scan.js'
+  'usage-tracking.js', 'bg-lib.js', 'job-scan.js', 'resume-check.js'
 );
 
 // Sync runs on an alarm, never a timer: the service worker sleeps and a
@@ -227,6 +227,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === 'BASE_RESUME_PDF') {
+    getBaseResumePdf()
+      .then(result => sendResponse(result))
+      .catch(err => sendResponse({ error: err.message || String(err) }));
+    return true;
+  }
+
   // Resume check, item 7: compile (cached by source hash, so a later
   // Compile & Upload costs nothing) and extract the text an ATS would read.
   if (msg.type === 'ATS_TEXT_CHECK') {
@@ -291,6 +298,17 @@ function fullUrl(v) {
   if (/^github\.com/i.test(s))   return 'https://' + s;
   if (/\.[a-z]{2,}(\/|$)/i.test(s)) return 'https://' + s;
   return v;
+}
+
+// Resume content for the AI as plain text: the Resume Text field, or the text
+// of the saved LaTeX source when that field is empty. Far cheaper than
+// sending the PDF (about 1.7k tokens vs 5-9k for a 3-page PDF on Claude).
+function resumeTextOf(profile) {
+  const typed = String(profile?.resume || '').trim();
+  if (typed) return typed;
+  const tex = String(profile?.baseResumeTex || '').trim();
+  if (!tex) return '';
+  try { return JafCheck.texToResumeText(tex); } catch (_) { return ''; }
 }
 
 function profileText(profile) {
@@ -390,7 +408,7 @@ Use these EXACT answers for yes/no eligibility questions — do not guess.
 - Received SSI benefits? ${profile.ssiBenefits || 'No'}
 - Unemployed 27+ consecutive weeks? ${profile.unemployed27weeks || 'No'}
 - Referred by Vocational Rehabilitation? ${profile.vocationalRehab || 'No'}
-${profile.resume ? `\n=== RESUME TEXT ===\n${profile.resume}` : ''}
+${resumeTextOf(profile) ? `\n=== RESUME TEXT ===\n${resumeTextOf(profile)}` : ''}
 ${profile.instructions ? `\n=== SPECIAL INSTRUCTIONS ===\n${profile.instructions}` : ''}
 ${profile.references?.length ? `\n=== REFERENCES ===\n${profile.references.filter(r => r.name).map((r, i) =>
   `Reference ${i+1}: ${r.name} | ${r.title} at ${r.company} | Phone: ${r.phone} | Email: ${r.email} | Relationship: ${r.relationship}`
@@ -569,7 +587,7 @@ async function extractResumeTextFromPdf(pdfBase64) {
 }
 
 async function resolveScoringResumeText(profile) {
-  const suppliedText = String(profile.resume || '').trim();
+  const suppliedText = resumeTextOf(profile);
   if (suppliedText) return suppliedText;
   if (!profile.pdfBase64) {
     throw new Error('No resume content is available. Paste resume text or upload a text-based resume PDF in Settings.');
@@ -633,7 +651,9 @@ async function callOpenAICompat(url, key, model, extraHeaders, system, user, raw
 // handleAnalyzeJob serves both single-job scoring and the batch scan.
 function callProvider(provider, profile, system, user, raw = false, pdf, feature = 'unknown') {
   const p = provider || 'gemini';
-  const pdfB = pdf === undefined ? profile.pdfBase64 : pdf;
+  // The PDF only goes to the AI when there is no text version of the resume
+  // (Resume Text or the saved .tex); otherwise it is the same content again.
+  const pdfB = pdf === undefined ? (resumeTextOf(profile) ? null : profile.pdfBase64) : pdf;
   const meta = { feature, provider: p };
   const need = (k, name) => { if (!profile[k]) throw new Error(`No ${name} API key — set it in ⚙️ Settings.`); };
   if (p === 'claude')     { need('apiKey', 'Claude');       return callClaude(profile.apiKey, system, user, pdfB, raw, meta); }
@@ -1284,6 +1304,35 @@ async function handleCompileLatex(source) {
     });
     throw error;
   }
+}
+
+// ── BASE RESUME PDF: compiled from the saved .tex ────────────────────────────
+// The .tex is the single source of the base resume. Its PDF is compiled once
+// per change and kept in `baseResumePdf`, so uploads and email attachments
+// need no network after the first compile. Settings builds it on save. The
+// uploaded PDF (if any) is only a fallback for when the compile fails.
+async function getBaseResumePdf() {
+  const st = await chrome.storage.local.get(['baseResumeTex', 'baseResumePdf', 'pdfBase64', 'pdfName', 'fullName']);
+  const tex = String(st.baseResumeTex || '').trim();
+  const pdfName = bgFileSafeName(st.fullName, 'Resume.pdf');
+  if (tex) {
+    const key = latexHash(tex);
+    if (st.baseResumePdf?.key === key && st.baseResumePdf.pdfBase64) {
+      return { pdfBase64: st.baseResumePdf.pdfBase64, pdfName, source: 'tex', cached: true };
+    }
+    try {
+      const { pdfBase64 } = await handleCompileLatex(tex);
+      await chrome.storage.local.set({ baseResumePdf: { key, pdfBase64, at: Date.now() } });
+      return { pdfBase64, pdfName, source: 'tex' };
+    } catch (e) {
+      if (st.pdfBase64) {
+        return { pdfBase64: st.pdfBase64, pdfName: st.pdfName || pdfName, source: 'uploaded', warning: 'LaTeX compile failed, used the uploaded PDF: ' + e.message };
+      }
+      throw e;
+    }
+  }
+  if (st.pdfBase64) return { pdfBase64: st.pdfBase64, pdfName: st.pdfName || pdfName, source: 'uploaded' };
+  throw new Error('No resume PDF: save your LaTeX source (or upload a PDF) in Settings.');
 }
 
 // ── SMART APPLY: tailor → compile → upload, all inside the service worker ────

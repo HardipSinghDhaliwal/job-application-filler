@@ -120,6 +120,7 @@
     resume:              { tier: ENCRYPT, group: 'secure' },
     baseResumeTex:       { tier: ENCRYPT, group: 'secure' },
     resumeFacts:         { tier: ENCRYPT, group: 'secure' },
+    resumeTexHash:       { tier: ENCRYPT, group: 'secure' },   // Resume Text was generated from the .tex
     pdfBase64:           { tier: ENCRYPT, group: 'secure', large: true },
     pdfName:             { tier: ENCRYPT, group: 'secure' },
     tailoredHistory:     { tier: ENCRYPT, group: 'secure', large: true },
@@ -176,6 +177,7 @@
     lastTailorCL:            { tier: LOCAL },
     lastTailorScores:        { tier: LOCAL },
     lastTailorCheck:         { tier: LOCAL },
+    baseResumePdf:           { tier: LOCAL },   // {key, pdfBase64} compiled from baseResumeTex
     lastCoverLetterStyle:    { tier: LOCAL },
     lastSOQ:                 { tier: LOCAL },
     savedJobDesc:            { tier: LOCAL },

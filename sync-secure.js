@@ -24,7 +24,7 @@
       'felonyRecord', 'felonyDetails', 'snapBenefits', 'tanfBenefits',
       'ssiBenefits', 'unemployed27weeks', 'vocationalRehab'
     ],
-    resume: ['resume', 'baseResumeTex', 'resumeFacts'],
+    resume: ['resume', 'baseResumeTex', 'resumeFacts', 'resumeTexHash'],
     pdf: ['pdfBase64', 'pdfName'],
     tailoredHistory: ['tailoredHistory']
   };

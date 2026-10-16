@@ -46,6 +46,9 @@ chrome.storage.local.get([...FIELDS, 'pdfBase64', 'pdfName'], (data) => {
   if (data.pdfBase64 && data.pdfName) {
     showPdfStored(data.pdfName);
   }
+
+  // Make sure the base PDF and Resume Text match the saved .tex (instant when cached).
+  if (data.baseResumeTex) syncFromTex();
 });
 
 // ── Provider tab switching ────────────────────────────────────────────────────
@@ -461,13 +464,22 @@ document.getElementById('saveBtn').addEventListener('click', () => {
 
   data.references = getRefs();
 
+  // Resume Text may be left empty when the .tex is saved: it is filled from it.
+  if (!data.resume && data.baseResumeTex && globalThis.JafCheck) {
+    data.resume = JafCheck.texToResumeText(data.baseResumeTex);
+    data.resumeTexHash = JafCheck.textHash(data.resume);
+    const resEl = document.getElementById('resume');
+    if (resEl) resEl.value = data.resume;
+  }
+
   chrome.storage.local.get('pdfBase64', (stored) => {
-    if (!data.resume && !stored.pdfBase64) {
-      status.textContent = '❌ Please upload a resume PDF or paste your resume text.';
+    if (!data.resume && !stored.pdfBase64 && !data.baseResumeTex) {
+      status.textContent = '❌ Please paste your LaTeX source or resume text, or upload a resume PDF.';
       status.className = 'error'; return;
     }
     chrome.storage.local.set(data, () => {
-      markFactsDirty(data);
+      markResumeDirty(data);
+      if (data.baseResumeTex) syncFromTex();
       if (missing.length) {
         status.textContent = '✅ Saved — but add an API key for: ' + missing.join(', ');
         status.className = 'error';
@@ -514,10 +526,48 @@ function setSaveState(state, text) {
 
 // ── Autosave on blur ───────────────────────────────────────────────────────
 // Settings writes go straight to chrome.storage, which does not queue them for
-// sync. Resume facts must reach the encrypted 'resume' blob on other devices,
-// so flag that group when they change.
-function markFactsDirty(patch) {
-  if ('resumeFacts' in patch && globalThis.JafStorage) JafStorage.markDirty(['resumeFacts']);
+// sync. The resume fields must reach the encrypted 'resume' blob on other
+// devices, so flag that group when any of them change.
+const RESUME_BLOB_KEYS = ['resume', 'baseResumeTex', 'resumeFacts', 'resumeTexHash'];
+function markResumeDirty(patch) {
+  const keys = RESUME_BLOB_KEYS.filter(k => k in patch);
+  if (globalThis.JafStorage && keys.length) JafStorage.markDirty(keys);
+}
+
+// The saved .tex is the single source of the base resume. When it changes,
+// refresh Resume Text from it (unless you typed your own text there) and
+// build its PDF now, so uploads and email attachments never wait on it.
+async function syncFromTex() {
+  const tex = (document.getElementById('baseResumeTex')?.value || '').trim();
+  const status = document.getElementById('baseResumePdfStatus');
+  if (!tex || !globalThis.JafCheck) { if (status) status.textContent = ''; return; }
+
+  const st = await chrome.storage.local.get(['resume', 'resumeTexHash']);
+  const current = String(st.resume || '').trim();
+  if (!current || JafCheck.textHash(current) === st.resumeTexHash) {
+    const text = JafCheck.texToResumeText(tex);
+    if (text && text !== current) {
+      await chrome.storage.local.set({ resume: text, resumeTexHash: JafCheck.textHash(text) });
+      markResumeDirty({ resume: text });
+      const resEl = document.getElementById('resume');
+      if (resEl) resEl.value = text;
+    }
+  }
+
+  if (!status) return;
+  status.textContent = 'Building base resume PDF…';
+  status.style.color = 'var(--ink-secondary)';
+  const r = await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF' }).catch(e => ({ error: e.message }));
+  if (r && r.pdfBase64 && r.source === 'tex') {
+    status.textContent = '✓ Base resume PDF ready, built from your LaTeX source.';
+    status.style.color = 'var(--success)';
+  } else if (r && r.pdfBase64) {
+    status.textContent = '⚠ ' + (r.warning || 'Using the uploaded PDF.');
+    status.style.color = 'var(--warning)';
+  } else {
+    status.textContent = '⚠ Base resume PDF not built yet: ' + ((r && r.error) || 'no response') + ' It retries when you save or reopen Settings.';
+    status.style.color = 'var(--danger)';
+  }
 }
 
 // Writes only the field that changed, so it never trips the full-form
@@ -540,7 +590,8 @@ function autosaveField(id, el) {
       setSaveState('error', 'Not saved — ' + chrome.runtime.lastError.message);
     } else {
       setSaveState('saved', 'Saved');
-      markFactsDirty(patch);
+      markResumeDirty(patch);
+      if (id === 'baseResumeTex') syncFromTex();
     }
   });
 }

@@ -7,7 +7,20 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.51.0
+## Version: 1.52.0
+
+- **v1.52.0 — the saved .tex is the single resume source:**
+  - `getBaseResumePdf()` / `BASE_RESUME_PDF` (background.js): compiles `baseResumeTex` once per change and
+    keeps it in `baseResumePdf` (LOCAL). Used by popup Fill (base upload when not tailoring) and the email
+    attachment when "use tailored" is off. Uploaded `pdfBase64` is only a fallback when the compile fails.
+    Settings builds it on load/save and shows `#baseResumePdfStatus`.
+  - `resumeTextOf(profile)`: Resume Text, else `JafCheck.texToResumeText(baseResumeTex)`. Used by
+    `profileText` and job-fit scoring. `callProvider` now attaches the PDF to Claude/Gemini only when there is
+    no text version (saves ~5-9k tokens per call on a 3-page PDF).
+  - Settings fills Resume Text from the .tex on save unless you typed your own (`resumeTexHash`, ENCRYPT,
+    `resume` blob). Settings marks the `secure` group dirty for resume/baseResumeTex/resumeFacts/resumeTexHash.
+  - "No resume found" checks (Settings + 4 popup paths) accept the .tex; popup profiles carry `baseResumeTex`.
+  - `autopilot-apply.js` still reads `profile.pdfBase64`, but it is not loaded by background.js (dead code).
 
 - **v1.51.0 — Resume review rules, Resume check report, Resume Facts (Oct 2026):**
   - **Tailoring prompt** (`handleTailorResume`): new REVIEW STANDARDS block R1–R9 after rule 35

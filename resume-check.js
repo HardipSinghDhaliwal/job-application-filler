@@ -45,6 +45,10 @@
     t = t.replace(/\$\\mid\$|\\textbar\b\s*(\{\})?/g, '|');
     t = t.replace(/\$\\bullet\$|\\textbullet\b\s*(\{\})?/g, '•');
     t = t.replace(/\$\\sim\$|\\textasciitilde\b\s*(\{\})?|\\~\{\}/g, '~');
+    // Environments and layout commands carry no text; drop them with their arguments.
+    t = t.replace(/\\(?:begin|end)\s*\{[^{}]*\}(?:\s*\[[^\]]*\])?/g, '\n');
+    t = t.replace(/\\textcolor\s*\{[^{}]*\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, '$1');
+    t = t.replace(/\\(?:vspace|hspace|vskip|hskip|addvspace|setlength|color|rule|titlerule|includegraphics|label|pagestyle|thispagestyle|fontsize|setlist)\*?\s*(?:\[[^\]]*\])?(?:\s*\{[^{}]*\})*/g, ' ');
     t = t.replace(/\\([&%$#_{}])/g, '$1');
     t = t.replace(/---/g, '—').replace(/--/g, '–');
     t = t.replace(/(^|[^\\])~/g, '$1 ');
@@ -324,6 +328,33 @@
     return (body.match(re) || []).map(s => s.trim());
   }
 
+  // ── Plain-text resume from the .tex ───────────────────────────────────────
+  // What the AI features read instead of a PDF (a few thousand tokens fewer
+  // per call). Keeps headings, role/date lines and bullets.
+  function texToResumeText(src) {
+    let body = documentBody(src);
+    body = body.replace(/\\section\*?\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, (m, t) => '\n\u0001' + latexToText(t).toUpperCase() + '\n');
+    // Jake's template: \resumeSubheading{a}{b}{c}{d} -> "a | b | c | d"
+    body = body.replace(/\\resume(?:Sub|SubSub|Project)?[Hh]eading\s*((?:\{(?:[^{}]|\{[^{}]*\})*\}\s*)+)/g, (m, args) =>
+      '\n' + [...args.matchAll(/\{((?:[^{}]|\{[^{}]*\})*)\}/g)].map(a => a[1].trim()).filter(Boolean).join(' | ') + '\n');
+    body = body.replace(/\\(?:item|resumeItem|resumeSubItem)(?![a-zA-Z])\s*/g, '\n- ');
+    body = body.replace(/\\hfill\b/g, ' | ');
+    const t = latexToText(body)
+      .split('\n')
+      .map(l => l.replace(/\s+/g, ' ').replace(/^(\s*\|\s*)+|(\s*\|\s*)+$/g, '').trim())
+      .filter(l => l && l !== '-')
+      .join('\n');
+    // One line per item; a blank line before each section heading.
+    return t.replace(/\n?\u0001/g, '\n\n').trim();
+  }
+
+  function textHash(s) {
+    const str = String(s || '');
+    let h = 0;
+    for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+    return 'h' + (h >>> 0).toString(36) + '_' + str.length;
+  }
+
   // ── The report ────────────────────────────────────────────────────────────
   // opts: { jobTitle, questions, baseSrc, sourcesText, profile, extractedText, atsError }
   function buildReport(tailoredSrc, opts = {}) {
@@ -416,7 +447,7 @@
   }
 
   globalThis.JafCheck = {
-    latexToText, parse, buildReport, atsTextCheck, junkChars, expectedContacts,
+    latexToText, texToResumeText, textHash, parse, buildReport, atsTextCheck, junkChars, expectedContacts,
     roleDiff, newNumbers, isQuantified, tildeApproximations, titleWords, documentBody
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.JafCheck;
