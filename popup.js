@@ -38,6 +38,109 @@ document.getElementById('providerPill').addEventListener('click', () => {
   else window.open(chrome.runtime.getURL('options.html'));
 });
 
+
+// ── LaTeX compile failures: keep the whole diagnosis ────────────────────────
+// A toast can only carry a sentence, and the sentence alone is useless for
+// debugging: pdflatex prints the line number and the offending command on the
+// lines AFTER the headline. So the summary goes in the toast, and the full
+// block — error, source excerpt, complete compiler log — goes to the console
+// and behind a Copy button that appears next to the status.
+function reportCompileFailure(result, where) {
+  const summary = (result && result.error) || 'no PDF returned';
+  const latex = result && result.latex;
+
+  const full = [
+    summary,
+    latex?.detail ? '\n--- compiler said ---\n' + latex.detail : '',
+    latex?.excerpt ? '\n--- your resume around line ' + (latex.line ?? '?') + ' ---\n' + latex.excerpt : '',
+    latex?.warnings?.length ? '\n--- pre-flight warnings ---\n' + latex.warnings.join('\n') : '',
+    latex?.log ? '\n--- full compiler log ---\n' + latex.log : ''
+  ].filter(Boolean).join('\n');
+
+  console.error('[JAF] ' + (where || 'compile') + ' failed\n' + full);
+
+  const panel = document.getElementById('compileErrPanel');
+  if (panel) {
+    panel.style.display = 'block';
+    document.getElementById('compileErrSummary').textContent = summary;
+    const pre = document.getElementById('compileErrDetail');
+    pre.textContent = full;
+    pre.style.display = 'none';
+    document.getElementById('compileErrToggle').textContent = 'Show details';
+    panel.dataset.full = full;
+  }
+  return summary;
+}
+
+document.getElementById('compileErrToggle')?.addEventListener('click', () => {
+  const pre = document.getElementById('compileErrDetail');
+  const open = pre.style.display !== 'none';
+  pre.style.display = open ? 'none' : 'block';
+  document.getElementById('compileErrToggle').textContent = open ? 'Show details' : 'Hide details';
+});
+
+document.getElementById('compileErrCopy')?.addEventListener('click', async (e) => {
+  const full = document.getElementById('compileErrPanel')?.dataset.full || '';
+  try {
+    await navigator.clipboard.writeText(full);
+    e.currentTarget.textContent = 'Copied';
+    setTimeout(() => { e.currentTarget.textContent = 'Copy full error'; }, 1800);
+  } catch (_) {
+    e.currentTarget.textContent = 'Copy failed — see console';
+  }
+});
+
+document.getElementById('compileErrDismiss')?.addEventListener('click', () => {
+  const panel = document.getElementById('compileErrPanel');
+  if (panel) panel.style.display = 'none';
+});
+
+
+// ── Side panel: refresh what reopening used to refresh ─────────────────────
+// A popup was mounted fresh on every open, so every load-time initializer ran
+// again and "the active tab" was always the one you had just been looking at.
+// The panel mounts once and stays for hours, which breaks both assumptions.
+// These are the initializers that would otherwise go stale; each only reads
+// storage and writes to the DOM, so re-running is free and idempotent.
+function jafRefreshPanelState() {
+  chrome.storage.local.get(['pdfName'], (d) => {
+    const label = document.getElementById('popupResumeLabel');
+    if (label) label.textContent = d.pdfName ? d.pdfName : '(none saved)';
+  });
+
+  // Settings can change in the options tab while the panel sits open, so the
+  // pill would otherwise show whichever provider was set at mount.
+  chrome.storage.local.get(['qualityProvider', 'aiProvider'], (d) => {
+    try { updateProviderPill(d.qualityProvider || d.aiProvider || 'gemini'); } catch (_) {}
+  });
+
+  try { globalThis.jafRestoreSmartApply?.(); } catch (_) {}
+  try { continuePendingJobScanAutofill(); } catch (_) {}
+}
+
+// Anything captured FROM a page belongs to that page. Silently carrying it to
+// another tab is how a persistent panel starts lying: grab a description on
+// tab A, switch to tab B, hit Smart Apply, and it tailors against the wrong
+// job. The text is kept — re-grabbing is expensive — but marked as stale.
+function jafMarkGrabbedStale(tab) {
+  const status = document.getElementById('grabMainStatus');
+  if (!status || !status.dataset.grabbedUrl) return;
+  if (tab && tab.url === status.dataset.grabbedUrl) {
+    status.style.color = 'var(--success)';
+    status.textContent = status.dataset.grabbedLabel || '';
+  } else {
+    status.style.color = 'var(--warning)';
+    status.textContent = 'Grabbed text is from a different page — grab again for this one.';
+  }
+}
+
+if (globalThis.JafPanel) {
+  JafPanel.onPageChange((tab) => {
+    jafRefreshPanelState();
+    jafMarkGrabbedStale(tab);
+  });
+}
+
 function setStatus(msg, type) {
   statusEl.textContent = msg;
   statusEl.className = type;
@@ -67,6 +170,10 @@ function setStatus(msg, type) {
     chrome.storage.local.get('smartApplyStatus', (d) => renderSA(d.smartApplyStatus));
     chrome.storage.onChanged.addListener((changes) => { if (changes.smartApplyStatus) renderSA(changes.smartApplyStatus.newValue); });
   } catch (_) {}
+  // The panel stays mounted across tab switches and re-runs this itself; a
+  // popup got the same effect for free by remounting.
+  globalThis.jafRestoreSmartApply = () =>
+    chrome.storage.local.get('smartApplyStatus', (d) => renderSA(d.smartApplyStatus));
 })();
 
 function setProgress(pct) {
@@ -89,6 +196,313 @@ document.getElementById('settingsBtn').addEventListener('click', () => {
 document.getElementById('trackerBtn').addEventListener('click', () => {
   chrome.tabs.create({ url: chrome.runtime.getURL('tracker.html') });
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Job Tracker bridge — Save Job / Log Applied
+//
+// Writes straight into chrome.storage.local['jobs'], the single store the
+// tracker page reads. Deliberately lightweight: it reuses the structured
+// extractor in job-scraper-content.js (JSON-LD JobPosting first, DOM selectors
+// second) and makes no network or AI call, so a save is one DOM pass.
+// ═══════════════════════════════════════════════════════════════════════════
+
+const JAF_STORE_KEY = 'jobs';
+
+// Must match canonicalUrl() in tracker.js — together they form the dedupe key.
+const JAF_TRACKING_PARAMS = /^(utm_|gclid$|fbclid$|source$|src$|ref$|mcid$|ss$)/i;
+
+function jafCanonicalUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (!/^https?:$/.test(url.protocol)) return '';
+    url.hash = '';
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    for (const key of [...url.searchParams.keys()]) {
+      if (JAF_TRACKING_PARAMS.test(key)) url.searchParams.delete(key);
+    }
+    url.searchParams.sort();
+    url.pathname = url.pathname.replace(/\/{2,}/g, '/').replace(/\/$/, '') || '/';
+    return url.href;
+  } catch (_) {
+    return raw.toLowerCase();
+  }
+}
+
+function jafGenId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+function jafToday() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function jafNowIso() {
+  return new Date().toISOString();
+}
+
+// Route through JafStorage when it is loaded so the write is queued for sync;
+// fall back to a raw write so the popup still works if the module is absent.
+async function jafWriteJobs(jobs) {
+  if (globalThis.JafStorage) return JafStorage.set({ [JAF_STORE_KEY]: jobs });
+  return chrome.storage.local.set({ [JAF_STORE_KEY]: jobs });
+}
+
+// Company from the URL, used only when the page never names the hiring org.
+// Restricted to ATS hosts where the subdomain IS the employer — anywhere else
+// the hostname is the job board, not the company, so it stays blank rather
+// than filling the field with something wrong.
+const JAF_ATS_HOSTS = /\.(myworkdayjobs\.com|greenhouse\.io|lever\.co|icims\.com|jobvite\.com|smartrecruiters\.com|workable\.com|bamboohr\.com|ashbyhq\.com|recruitee\.com)$/i;
+
+function jafCompanyFromUrl(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (!JAF_ATS_HOSTS.test(host)) return '';
+    const label = host.split('.')[0];
+    if (!label || /^(www|jobs|careers|apply|boards|job)$/.test(label)) return '';
+    return label.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  } catch (_) {
+    return '';
+  }
+}
+
+// Last resort when the page yields no structured title: parse the tab title,
+// which is conventionally "<Role> at <Company>" or "<Role> | <Company>".
+function jafParseTabTitle(tabTitle) {
+  const raw = String(tabTitle || '').trim();
+  if (!raw) return { title: '', company: '' };
+  const at = raw.match(/^(.+?)\s+(?:at|@)\s+(.+?)(?:\s*[|\-–—]\s*.*)?$/i);
+  if (at) return { title: at[1].trim(), company: at[2].trim() };
+  const parts = raw.split(/\s*[|\-–—]\s*/).filter(Boolean);
+  return { title: (parts[0] || raw).trim(), company: '' };
+}
+
+// Read the posting out of the active tab. Injects the shared scraper into every
+// frame (ATSs such as iCIMS render the posting inside an iframe) and keeps the
+// richest frame. Returns null when no frame could be reached at all.
+async function jafCaptureJobFromPage(tabId) {
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      files: ['job-scraper-content.js']
+    });
+  } catch (_) {
+    return null; // chrome:// page, PDF viewer, web store — nothing injectable
+  }
+
+  let frameResults;
+  try {
+    frameResults = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => {
+        const scraper = globalThis.__jafJobScraper;
+        if (!scraper || typeof scraper.inspectDetail !== 'function') return null;
+        const detail = scraper.inspectDetail();
+        if (!detail) return null;
+        return {
+          title:    detail.title    || '',
+          company:  detail.companyConfident || '',
+          location: detail.location || '',
+          url:      detail.url      || location.href,
+          // Length only — the description text itself is never carried back,
+          // so a save stays cheap and nothing large lands in storage.
+          descriptionLength: (detail.description || '').length,
+          hasStructuredData: Boolean(detail.requisitionId || detail.companyConfident),
+          expired: Boolean(detail.expired)
+        };
+      }
+    });
+  } catch (_) {
+    return null;
+  }
+
+  const candidates = (frameResults || []).map(r => r?.result).filter(Boolean);
+  if (!candidates.length) return null;
+
+  // Prefer a frame that produced a title; break ties on description length,
+  // which tracks how much of the posting that frame actually holds.
+  candidates.sort((a, b) => {
+    const titled = Number(Boolean(b.title)) - Number(Boolean(a.title));
+    if (titled) return titled;
+    return b.descriptionLength - a.descriptionLength;
+  });
+
+  const best = candidates[0];
+  // A field missing from the best frame may still exist in another one.
+  for (const c of candidates) {
+    if (!best.company && c.company)   best.company = c.company;
+    if (!best.location && c.location) best.location = c.location;
+  }
+  return best;
+}
+
+function jafReadJobs() {
+  return new Promise(resolve => {
+    chrome.storage.local.get(JAF_STORE_KEY, (d) => {
+      resolve(Array.isArray(d[JAF_STORE_KEY]) ? d[JAF_STORE_KEY] : []);
+    });
+  });
+}
+
+// Insert, or fold into the existing row for the same URL. Never creates a
+// second record for one posting.
+//
+// Returns { outcome: 'created' | 'updated' | 'duplicate', entry }.
+//   duplicate — the same posting is already in the list at the same or a later
+//               stage, so its status is left alone; only blank fields are
+//               backfilled.
+async function jafUpsertJob(fields, { promoteTo } = {}) {
+  const jobs = await jafReadJobs();
+  const urlKey = jafCanonicalUrl(fields.url);
+  const existing = urlKey ? jobs.find(j => !j.deletedAt && jafCanonicalUrl(j.url) === urlKey) : null;
+
+  if (existing) {
+    // Backfill anything we now know and the stored row lacks.
+    if (!existing.title    && fields.title)    existing.title    = fields.title;
+    if (!existing.company  && fields.company)  existing.company  = fields.company;
+    if (!existing.location && fields.location) existing.location = fields.location;
+    existing.urlKey = urlKey;
+    existing.updatedAt = jafNowIso();
+
+    let outcome = 'duplicate';
+    if (promoteTo && existing.status === 'Saved' && promoteTo !== 'Saved') {
+      existing.status = promoteTo;
+      existing.appliedAt = existing.appliedAt || jafToday();
+      // Only a real status move touches this, never a field backfill.
+      existing.statusChangedAt = existing.updatedAt;
+      outcome = 'updated';
+    }
+    await jafWriteJobs(jobs);
+    return { outcome, entry: existing };
+  }
+
+  const status = promoteTo || 'Saved';
+  const entry = {
+    id:        jafGenId(),
+    title:     fields.title    || '',
+    company:   fields.company  || '',
+    location:  fields.location || '',
+    url:       fields.url      || '',
+    urlKey,
+    status,
+    savedAt:   jafToday(),
+    appliedAt: status === 'Saved' ? '' : jafToday(),
+    notes:     '',
+    source:    fields.source || 'popup',
+    statusChangedAt: jafNowIso(),
+    updatedAt:       jafNowIso(),
+    deletedAt:       null
+  };
+  jobs.unshift(entry);
+  await jafWriteJobs(jobs);
+  return { outcome: 'created', entry };
+}
+
+// Shared by Save Job and Log Applied: capture, fall back to the tab title,
+// then upsert.
+async function jafCaptureAndStore(promoteTo) {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !/^https?:/i.test(tab.url || '')) {
+    return { error: 'This page is not a job posting.' };
+  }
+
+  const captured = await jafCaptureJobFromPage(tab.id);
+  const fromTitle = jafParseTabTitle(tab.title);
+
+  const title    = (captured?.title || '').trim() || fromTitle.title;
+  const company  = (captured?.company || '').trim()
+                   || fromTitle.company
+                   || jafCompanyFromUrl(captured?.url || tab.url);
+  const location = (captured?.location || '').trim();
+  const url      = captured?.url || tab.url;
+
+  if (!title) return { error: 'Could not read a job title from this page.' };
+
+  const result = await jafUpsertJob(
+    { title, company, location, url, source: promoteTo ? 'easy-apply' : 'save-job' },
+    { promoteTo }
+  );
+  return { ...result, expired: Boolean(captured?.expired) };
+}
+
+// ── Save Job button ──────────────────────────────────────────────────────────
+document.getElementById('saveJobBtn')?.addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const statusEl = document.getElementById('saveJobStatus');
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Saving…';
+  statusEl.textContent = '';
+  statusEl.style.color = 'var(--ink-secondary)';
+
+  let result;
+  try {
+    result = await jafCaptureAndStore(null);
+  } catch (e) {
+    result = { error: e.message || 'Save failed.' };
+  }
+
+  button.disabled = false;
+  button.textContent = original;
+
+  if (result.error) {
+    statusEl.style.color = 'var(--danger)';
+    statusEl.textContent = result.error;
+    return;
+  }
+
+  const { entry, outcome } = result;
+  if (outcome === 'duplicate') {
+    statusEl.style.color = 'var(--ink-secondary)';
+    statusEl.textContent = entry.status === 'Saved'
+      ? 'Already saved.'
+      : `Already tracked as ${entry.status}.`;
+  } else {
+    statusEl.style.color = 'var(--success)';
+    const where = [entry.company, entry.location].filter(Boolean).join(' · ');
+    statusEl.textContent = `Saved: ${entry.title}${where ? ` (${where})` : ''}`;
+  }
+  if (result.expired) statusEl.textContent += ' — note: this posting looks closed.';
+
+  // A tracker tab that is already open picks this up via storage.onChanged.
+  const openBtn = document.getElementById('saveJobOpenBtn');
+  if (openBtn) {
+    openBtn.style.display = 'inline-block';
+    openBtn.dataset.jobId = entry.id;
+  }
+});
+
+document.getElementById('saveJobOpenBtn')?.addEventListener('click', (event) => {
+  const id = event.currentTarget.dataset.jobId || '';
+  chrome.tabs.create({
+    url: chrome.runtime.getURL(`tracker.html${id ? `?highlight=${encodeURIComponent(id)}` : ''}`)
+  });
+});
+
+document.getElementById('scanJobsBtn').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const currentUrl = /^https?:/i.test(tab?.url || '') ? `?url=${encodeURIComponent(tab.url)}` : '';
+  chrome.tabs.create({ url: chrome.runtime.getURL(`job-search.html${currentUrl}`) });
+});
+
+async function continuePendingJobScanAutofill() {
+  try {
+    const { jobScanPendingAutofill } = await chrome.storage.session.get('jobScanPendingAutofill');
+    if (!jobScanPendingAutofill || jobScanPendingAutofill.expiresAt < Date.now()) {
+      if (jobScanPendingAutofill) await chrome.storage.session.remove('jobScanPendingAutofill');
+      return;
+    }
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id !== jobScanPendingAutofill.tabId) return;
+    await chrome.storage.session.remove('jobScanPendingAutofill');
+    setTimeout(() => fillBtn.click(), 350);
+  } catch (_) {}
+}
+// Called once at mount, and again by the side panel whenever the target
+// page changes: a pending autofill is keyed to a tab id, so arriving at
+// that tab is exactly when it should be retried.
+continuePendingJobScanAutofill();
 
 // ── Job Fit Analysis ──────────────────────────────────────────────────────────
 document.getElementById('analyzeToggleBtn').addEventListener('click', () => {
@@ -141,11 +555,10 @@ document.getElementById('runAnalyzeBtn').addEventListener('click', async () => {
 
   // Score circle colour
   const score = d.score || 0;
-  // Thresholds match scoreColor()/scoreText() in autopilot-ui.js — the same
-  // concept was being bucketed at 75/50 here and 82/65 there.
-  const tint = score >= 82 ? 'var(--success-tint)' :
+  // Excellent and Strong matches are green; Good is amber; lower scores are red.
+  const tint = score >= 80 ? 'var(--success-tint)' :
                score >= 65 ? 'var(--warning-tint)' : 'var(--danger-tint)';
-  const ink  = score >= 82 ? 'var(--success)' :
+  const ink  = score >= 80 ? 'var(--success)' :
                score >= 65 ? 'var(--warning)'      : 'var(--danger)';
   const circle = document.querySelector('.score-circle');
   circle.style.background = tint;
@@ -155,11 +568,16 @@ document.getElementById('runAnalyzeBtn').addEventListener('click', async () => {
   document.getElementById('analyzeSummary').textContent = d.summary || '';
 
   // Salary
-  if (d.salary_mid) {
-    const fmt = n => '$' + Math.round(n / 1000) + 'k';
+  if (Number.isFinite(Number(d.salary_mid))) {
+    const salaryNote = d.salary_note || '';
+    const hourly = /^Hourly USD:/i.test(salaryNote);
+    const values = [d.salary_low, d.salary_mid, d.salary_high].filter(v => Number.isFinite(Number(v)));
+    const fmt = hourly
+      ? n => '$' + Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })
+      : n => '$' + Math.round(Number(n) / 1000) + 'k';
     document.getElementById('analyzeSalaryRange').textContent =
-      `${fmt(d.salary_low)} – ${fmt(d.salary_mid)} – ${fmt(d.salary_high)}`;
-    document.getElementById('analyzeSalaryNote').textContent = d.salary_note || '';
+      values.map(fmt).join(' - ') + (hourly ? '/hr' : '/yr');
+    document.getElementById('analyzeSalaryNote').textContent = salaryNote;
     document.getElementById('analyzeSalaryBox').style.display = 'block';
   }
 
@@ -220,8 +638,69 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
     const frameResults = await chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
       func: () => {
-        // ── Selectors tried in priority order ──────────────────────────────
-        const descSelectors = [
+        // Elements whose text is never human-readable page content. Removed
+        // BEFORE any length comparison, so a script payload is never a
+        // candidate no matter how long it is.
+        const NON_CONTENT = 'script,style,noscript,template,iframe,object,embed,svg,canvas,link,meta';
+        // Signatures of script / consent / analytics payloads, for the case
+        // where one still reaches text extraction by another route.
+        const JUNK_RE = /recaptcha|grecaptcha|\.Main\.init\(|googletagmanager|gtag\(|dataLayer|OptanonWrapper|__NEXT_DATA__|window\.__|_satellite|adobedtm|hotjar/i;
+
+        const isRendered = el => Boolean(el && el.getClientRects && el.getClientRects().length);
+
+        // innerText on a RENDERED element already omits <script> and hidden
+        // nodes. On a NON-rendered one it silently degrades to textContent,
+        // which includes raw script source — that is how a display:none iframe
+        // (an invisible reCAPTCHA badge, an analytics beacon frame) leaks an
+        // obfuscated payload in as "the longest text block". Strip explicitly
+        // on a clone in that path.
+        function readText(el) {
+          if (!el) return '';
+          let raw;
+          if (isRendered(el)) {
+            raw = el.innerText || '';
+          } else {
+            const clone = el.cloneNode(true);
+            clone.querySelectorAll(NON_CONTENT).forEach(node => node.remove());
+            raw = clone.textContent || '';
+          }
+          return raw.replace(/\s+/g, ' ').trim();
+        }
+
+        // Does this read like prose a person wrote? Thresholds measured against
+        // real postings (letter ratio ~0.82, mean token ~5.9 chars, longest
+        // token 35) versus base64 payloads (no real words, enormous tokens).
+        function looksLikeProse(text) {
+          if (!text || text.length < 120) return false;
+          if (JUNK_RE.test(text)) return false;
+          const tokens = text.split(/\s+/);
+          const wordish = tokens.filter(t => /^[A-Za-z][A-Za-z'’.,;:()\-\/&]*$/.test(t)).length;
+          if (wordish < 25) return false;
+          if ((text.match(/[A-Za-z]/g) || []).length / text.length < 0.55) return false;
+          if (text.replace(/\s+/g, '').length / tokens.length > 14) return false;
+          if (tokens.reduce((max, t) => Math.max(max, t.length), 0) > 80) return false;
+          return true;
+        }
+
+        function isVisuallyHidden(el) {
+          const cls = typeof el.className === 'string' ? el.className : '';
+          if (/screen-?reader|sr-only|visually-?hidden|a11y-?hidden|hidden-?visually/i.test(cls)) return true;
+          const style = getComputedStyle(el);
+          if (style.display === 'none' || style.visibility === 'hidden') return true;
+          if (/rect\(0px,\s*0px,\s*0px,\s*0px\)/.test(style.clip || '') || style.clipPath === 'inset(50%)') return true;
+          const rect = el.getBoundingClientRect();
+          return rect.width <= 1 || rect.height <= 1;
+        }
+
+        // A subframe with no layout box holds nothing a human can read, so it
+        // cannot hold the job description either. Skipping those removes the
+        // whole class of hidden-frame payloads at the source.
+        if (!document.body) return null;
+        const isTopFrame = window === window.top;
+        if (!isTopFrame && !isRendered(document.body)) return null;
+
+        // ── Tier 1: selectors that name a real description container ────────
+        const primarySelectors = [
           // Generic job boards & ATSs
           '[class*="job-description"]', '[id*="job-description"]',
           '[class*="jobDescription"]',  '[id*="jobDescription"]',
@@ -244,51 +723,84 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
           // iCIMS
           '.iCIMS_JobContent',
           // Glassdoor
-          '.jobDescriptionContent', '[class*="JobDescription"]',
-          // Fallback
-          'article', 'main', '.main', '#main'
+          '.jobDescriptionContent', '[class*="JobDescription"]'
         ];
 
-        // Job title selectors
+        // ── Tier 2: page-shell catch-alls ───────────────────────────────────
+        // On a single-page app <main> is the entire shell — nav, sidebar,
+        // search results — so it must never outrank a tier-1 match merely by
+        // being longer. Only consulted when tier 1 yields nothing usable.
+        const fallbackSelectors = ['article', 'main', '.main', '#main'];
+
+        function bestFrom(selectors) {
+          const found = [];
+          for (const selector of selectors) {
+            let nodes;
+            try { nodes = document.querySelectorAll(selector); }
+            catch (_) { continue; }
+            nodes.forEach(el => {
+              if (el.closest(NON_CONTENT)) return;
+              const text = readText(el);
+              if (text.length >= 120) found.push(text.slice(0, 15000));
+            });
+          }
+          found.sort((a, b) => b.length - a.length);
+          // Longest block that ALSO reads like prose: a payload that wins on
+          // length falls through to the next-best candidate instead of being
+          // returned as the description.
+          return found.find(looksLikeProse) || '';
+        }
+
+        let description = bestFrom(primarySelectors) || bestFrom(fallbackSelectors);
+        if (!description) {
+          const bodyText = readText(document.body).slice(0, 15000);
+          if (looksLikeProse(bodyText)) description = bodyText;
+        }
+
+        // ── Title ───────────────────────────────────────────────────────────
+        // Take the first match that is actually visible. A page whose only
+        // <h1> is a screen-reader landmark ("Single Position") would otherwise
+        // hand that back as the job title.
         const titleSelectors = [
           'h1', '.job-title', '[class*="job-title"]', '[class*="jobTitle"]',
           '[data-automation-id="jobPostingHeader"]',
           '.jobs-unified-top-card__job-title', '.jobsearch-JobInfoHeader-title',
           '.iCIMS_Header h1', '.posting-headline h2'
         ];
-
         let title = '';
-        for (const sel of titleSelectors) {
-          const el = document.querySelector(sel);
-          if (el) { title = el.innerText.trim(); break; }
+        for (const selector of titleSelectors) {
+          for (const el of document.querySelectorAll(selector)) {
+            if (isVisuallyHidden(el)) continue;
+            const text = readText(el);
+            if (text && text.length <= 200) { title = text; break; }
+          }
+          if (title) break;
         }
-
-        // Pick the LONGEST matching block, not the first — a short block (e.g. an
-        // AI-usage notice) can match a selector before the real description.
-        let description = '';
-        for (const sel of descSelectors) {
-          document.querySelectorAll(sel).forEach(el => {
-            const text = el.innerText.replace(/\s+/g, ' ').trim();
-            if (text.length > description.length) description = text.slice(0, 15000);
+        if (!title && isTopFrame) {
+          const og = document.querySelector('meta[property="og:title"]');
+          const raw = ((og && og.content) || document.title || '').trim();
+          // Drop a trailing " | Site Name" / " - Site Name", but only when what
+          // is removed is a real name and enough title survives.
+          const trimmed = raw.replace(/\s*[|·–—-]\s*([^|·–—-]{1,60})$/, (match, suffix) => {
+            const lettery = (suffix.match(/[A-Za-z]/g) || []).length >= 2;
+            return lettery && raw.length - match.length >= 10 ? '' : match;
           });
+          title = trimmed.trim();
         }
 
-        // If we still didn't find a substantial block, use the whole page body.
-        const bodyText = document.body.innerText.replace(/\s+/g, ' ').trim();
-        if (description.length < 400 && bodyText.length > description.length) {
-          description = bodyText.slice(0, 15000);
-        }
-
-        return { title, description };
+        return { title, description, ok: looksLikeProse(description) };
       }
     });
-    // Pick the frame with the richest description (top page may be just a wrapper)
-    let best = { title: '', description: '' };
+    // Pick the frame with the richest description (top page may be just a
+    // wrapper). A frame whose text passes the prose check always outranks one
+    // that does not, so a hidden frame's payload can never win on length.
+    let best = { title: '', description: '', ok: false };
     for (const fr of frameResults || []) {
       const d = fr?.result;
       if (!d) continue;
-      if ((d.description?.length || 0) > (best.description?.length || 0)) {
-        best = { title: d.title || best.title, description: d.description };
+      const longer = (d.description?.length || 0) > (best.description?.length || 0);
+      if (d.description && ((d.ok && !best.ok) || (d.ok === best.ok && longer))) {
+        best = { title: d.title || best.title, description: d.description, ok: d.ok };
       }
       if (!best.title && d.title) best.title = d.title;
     }
@@ -332,8 +844,12 @@ document.getElementById('grabJobMainBtn').addEventListener('click', async (e) =>
     chrome.storage.local.set({ savedJobDesc: txt, savedCoverDesc: txt });
     const em = document.getElementById('emailJobDesc');   if (em) em.value = txt;
     const an = document.getElementById('analyzeJobInput'); if (an) an.value = txt;
-    statusEl.style.color = '#16a34a';
+    statusEl.style.color = 'var(--success)';
     statusEl.textContent = `✅ Grabbed ${txt.length.toLocaleString()} characters — Smart Apply will use this.`;
+    // Stamp the source page: the panel outlives the tab this came from.
+    const [grabbedTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    statusEl.dataset.grabbedUrl = grabbedTab?.url || '';
+    statusEl.dataset.grabbedLabel = statusEl.textContent;
   } else {
     statusEl.style.color = '#b45309';
     statusEl.textContent = '⚠️ Couldn\'t find a job description on this page.';
@@ -620,7 +1136,7 @@ function renderTailorScores(s) {
   document.getElementById('scoreBefore').textContent = s.before != null ? s.before : '—';
   const afterEl = document.getElementById('scoreAfter');
   afterEl.textContent = s.after;
-  afterEl.style.color = s.after >= 75 ? '#16a34a' : s.after >= 50 ? '#b45309' : '#b91c1c';
+  afterEl.style.color = s.after >= 80 ? '#16a34a' : s.after >= 65 ? '#b45309' : '#b91c1c';
 
   const deltaEl = document.getElementById('scoreDelta');
   if (s.before != null) {
@@ -642,8 +1158,176 @@ function renderTailorScores(s) {
   } else gaps.style.display = 'none';
 }
 
+// ── Resume check (report for the candidate only; never inserted in the resume) ─
+// Computed in code by resume-check.js. The only network work is the compile
+// for the ATS text check, which is cached, so Compile & Upload reuses it.
+let tailorCheck = null;
+
+function startAtsTextCheck(source) {
+  return chrome.runtime.sendMessage({ type: 'ATS_TEXT_CHECK', source })
+    .then(r => {
+      if (r && r.pdfBase64) lastCompiled = { key: srcKey(source), b64: r.pdfBase64 };
+      return (r && !r.error && typeof r.text === 'string') ? { text: r.text } : { error: (r && r.error) || 'compile failed' };
+    })
+    .catch(e => ({ error: (e && e.message) || 'compile failed' }));
+}
+
+async function runResumeCheck({ source, questions = [], jobTitle = '', data = {}, atsReq = null } = {}) {
+  source = String(source || '').trim();
+  if (!globalThis.JafCheck || !/\\begin\s*\{\s*document\s*\}/.test(source)) return null;
+  const st = await chrome.storage.local.get(['baseResumeTex', 'resume', 'instructions', 'resumeFacts', 'email', 'phone', 'linkedin', 'portfolio']);
+  const prof = { ...st, ...Object.fromEntries(Object.entries(data || {}).filter(([, v]) => v)) };
+  const ats = await (atsReq || startAtsTextCheck(source));
+  const sourcesText = [prof.baseResumeTex, prof.resume, prof.instructions, st.resumeFacts, prof.email, prof.phone, prof.linkedin, prof.portfolio]
+    .filter(Boolean).join('\n');
+  let report;
+  try {
+    report = JafCheck.buildReport(source, {
+      jobTitle, questions,
+      baseSrc: prof.baseResumeTex || '',
+      sourcesText,
+      profile: prof,
+      extractedText: ats.text ?? null,
+      atsError: ats.error
+    });
+  } catch (e) {
+    console.warn('[JAF] Resume check failed', e);
+    return null;
+  }
+  report.sourceKey = srcKey(source);
+  report.saved = [];
+  tailorCheck = report;
+  chrome.storage.local.set({ lastTailorCheck: report });
+  renderResumeCheck(report);
+  return report;
+}
+
+function renderResumeCheck(r) {
+  const box = document.getElementById('tailorCheckBox');
+  const list = document.getElementById('tailorCheckList');
+  const qBox = document.getElementById('tailorCheckQuestions');
+  if (!box || !list || !qBox) return;
+  if (!r) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  list.textContent = '';
+  qBox.textContent = '';
+
+  const row = (good, label, detail) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'display:flex;gap:6px;align-items:baseline;margin-bottom:3px;';
+    const mark = document.createElement('span');
+    mark.textContent = good === null ? '·' : good ? '✓' : '⚠';
+    mark.style.cssText = 'flex:none;width:12px;font-weight:700;color:' + (good === null ? 'var(--ink-secondary)' : good ? '#16a34a' : '#b45309');
+    const text = document.createElement('span');
+    const b = document.createElement('b');
+    b.textContent = label;
+    text.appendChild(b);
+    if (detail) text.appendChild(document.createTextNode(' ' + detail));
+    d.append(mark, text);
+    list.appendChild(d);
+  };
+  const short = (arr, n = 6) => arr.slice(0, n).join(', ') + (arr.length > n ? ` +${arr.length - n} more` : '');
+
+  // 1
+  if (r.targetRole.status === 'unknown') row(null, 'Target role named:', 'unknown (job title not detected)');
+  else row(r.targetRole.status === 'yes', 'Target role named:', r.targetRole.status === 'yes'
+    ? `yes, "${r.targetRole.role}"`
+    : `no. Posting: "${r.targetRole.role}". Summary opens: "${r.targetRole.opening.slice(0, 90)}${r.targetRole.opening.length > 90 ? '…' : ''}"`);
+  // 2
+  row(r.quantified.total > 0 && r.quantified.count * 2 >= r.quantified.total, 'Quantified bullets:', `${r.quantified.count} of ${r.quantified.total}`);
+  // 3
+  row(r.skills.inRange && !r.skills.duplicates.length, 'Skills shown:',
+    `${r.skills.count}${r.skills.inRange ? '' : ' (aim for 8 to 12)'}` + (r.skills.duplicates.length ? `. Duplicates: ${short(r.skills.duplicates)}` : '. No duplicates'));
+  // 4
+  const verbBits = [];
+  if (r.verbs.overused.length) verbBits.push(r.verbs.overused.map(v => `${v.verb} ×${v.count}`).join(', '));
+  if (r.verbs.weak.length) verbBits.push('weak openers: ' + short(r.verbs.weak, 4));
+  row(!verbBits.length, 'Verbs used more than twice:', verbBits.length ? verbBits.join('. ') : 'none');
+  // 5
+  row(!r.missingDates.length, 'Roles missing dates:', r.missingDates.length ? short(r.missingDates) + ' (left blank, never filled in)' : 'none');
+  // 6
+  row(!r.unbackedSkills.length, 'Skills not backed by a bullet:', r.unbackedSkills.length ? short(r.unbackedSkills, 8) : 'none');
+  // 7
+  if (r.ats.status === 'skipped') row(null, 'ATS text check:', 'not run (' + r.ats.error + ')');
+  else {
+    const bits = [];
+    if (r.ats.junk.length) {
+      const codes = [...new Set(r.ats.junk.map(j => j.code))];
+      bits.push(`${r.ats.junk.length} junk character${r.ats.junk.length > 1 ? 's' : ''} (${short(codes, 4)}), e.g. "…${r.ats.junk[0].context.trim()}…"`);
+    }
+    if (r.ats.missingContacts.length) bits.push('missing: ' + r.ats.missingContacts.join(', '));
+    if (r.ats.sectionOrder.missing.length) bits.push('sections not found: ' + short(r.ats.sectionOrder.missing));
+    if (r.ats.sectionOrder.outOfOrder.length) bits.push('out of order: ' + short(r.ats.sectionOrder.outOfOrder));
+    row(!bits.length, 'ATS text check:', bits.length ? bits.join('. ') : 'clean text, contact details found, sections in order');
+  }
+  if (r.tildes && r.tildes.length) row(false, 'Tilde used for "about":', short(r.tildes) + ' (write "about 100" or "100+")');
+  // Extra: numbers that appear in none of your sources
+  if (r.newNumbers.length) row(false, 'Numbers not in your sources:', r.newNumbers.slice(0, 4).map(n => `${n.number} ("${n.context.slice(0, 60)}")`).join('; '));
+  else row(true, 'Numbers not in your sources:', 'none');
+  if (r.roles && (r.roles.removed.length || r.roles.added.length || r.roles.dateChanged.length)) {
+    const bits = [];
+    if (r.roles.removed.length) bits.push('removed: ' + short(r.roles.removed));
+    if (r.roles.added.length) bits.push('added: ' + short(r.roles.added));
+    if (r.roles.dateChanged.length) bits.push('dates changed: ' + r.roles.dateChanged.map(x => `${x.role} (${x.from || 'none'} → ${x.to || 'none'})`).join(', '));
+    row(false, 'Roles changed vs your base resume:', bits.join('. '));
+  }
+
+  // 8. Questions, each with an answer box that can be saved to Resume Facts
+  const head = document.createElement('div');
+  head.style.cssText = 'font-weight:600;margin:6px 0 3px;';
+  head.textContent = r.questions.length ? 'Questions for you' : 'Questions for you: none';
+  qBox.appendChild(head);
+  r.questions.forEach((q, i) => {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'margin-bottom:6px;';
+    const qt = document.createElement('div');
+    qt.textContent = q;
+    const line = document.createElement('div');
+    line.style.cssText = 'display:flex;gap:4px;margin-top:2px;';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = 'Your real answer';
+    input.style.cssText = 'flex:1;min-width:0;padding:3px 6px;font-size:var(--text-xs);border:1px solid var(--hairline);border-radius:var(--r-sm);background:var(--surface-sunk);color:var(--ink);';
+    const save = document.createElement('button');
+    save.className = 'btn-sm';
+    save.textContent = (r.saved || []).includes(i) ? 'Saved ✓' : 'Save to Resume Facts';
+    save.disabled = (r.saved || []).includes(i);
+    save.addEventListener('click', async () => {
+      const answer = input.value.trim();
+      if (!answer) { input.focus(); return; }
+      await saveResumeFact(q, answer);
+      r.saved = [...new Set([...(r.saved || []), i])];
+      chrome.storage.local.set({ lastTailorCheck: r });
+      save.textContent = 'Saved ✓';
+      save.disabled = true;
+      input.disabled = true;
+    });
+    line.append(input, save);
+    wrap.append(qt, line);
+    qBox.appendChild(wrap);
+  });
+  updateCheckStale();
+}
+
+// Append "Q: … A: …" to Resume Facts. JafStorage.set queues it for the
+// encrypted sync blob; plain chrome.storage would not.
+async function saveResumeFact(question, answer) {
+  const st = await chrome.storage.local.get('resumeFacts');
+  const line = `Q: ${question.replace(/\s+/g, ' ').trim()} A: ${answer.replace(/\s+/g, ' ').trim()}`;
+  const next = [String(st.resumeFacts || '').trim(), line].filter(Boolean).join('\n');
+  if (globalThis.JafStorage) await JafStorage.set({ resumeFacts: next });
+  else await chrome.storage.local.set({ resumeFacts: next });
+}
+
+function updateCheckStale() {
+  const note = document.getElementById('tailorCheckStale');
+  if (!note) return;
+  const current = (document.getElementById('tailorPreview')?.value || '').trim();
+  note.style.display = (tailorCheck && current && tailorCheck.sourceKey !== srcKey(current)) ? 'block' : 'none';
+}
+
 // Restore state across popup opens
-chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'savedTailorDesc', 'lastTailorCL', 'lastTailorScores', 'baseResumeTex'], (d) => {
+chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'savedTailorDesc', 'lastTailorCL', 'lastTailorScores', 'baseResumeTex', 'lastTailorCheck'], (d) => {
   if (d.savedTailorDesc) document.getElementById('tailorJobDesc').value = d.savedTailorDesc;
   tailorFormat = 'latex'; // LaTeX-only
   refreshTailorFormatUI();
@@ -658,6 +1342,27 @@ chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailor
     renderTailorScores(tailorScores);
   }
   updateTailoredHint(d.lastTailoredLatex || d.lastTailoredResume);
+  if (d.lastTailorCheck && content) {
+    tailorCheck = d.lastTailorCheck;
+    // refreshTailorFormatUI() fills the preview from storage asynchronously;
+    // a storage read issued after it resolves after it, so the "edited since
+    // this check" note compares against the restored text.
+    chrome.storage.local.get(tailorStorageKey(), () => renderResumeCheck(tailorCheck));
+  }
+});
+
+document.getElementById('tailorCheckRerun')?.addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const source = document.getElementById('tailorPreview').value.trim();
+  if (!source) return;
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Checking...';
+  const prev = tailorCheck;
+  const r = await runResumeCheck({ source, questions: prev?.questions || [], jobTitle: prev?.jobTitle || tailorScores?.jobTitle || '' });
+  if (r && prev?.saved?.length) { r.saved = prev.saved; chrome.storage.local.set({ lastTailorCheck: r }); renderResumeCheck(r); }
+  btn.disabled = false;
+  btn.textContent = orig;
 });
 
 function updateTailoredHint(text) {
@@ -691,6 +1396,7 @@ document.getElementById('pasteJobBtnTailor').addEventListener('click', async (e)
 document.getElementById('tailorPreview').addEventListener('input', (e) => {
   chrome.storage.local.set({ [tailorStorageKey()]: e.target.value });
   updateTailoredHint(e.target.value);
+  updateCheckStale();
 });
 document.getElementById('tailorCLPreview').addEventListener('input', (e) => {
   chrome.storage.local.set({ lastTailorCL: e.target.value });
@@ -835,6 +1541,9 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   chrome.storage.local.set({ [tailorStorageKey()]: result.text });
   updateTailoredHint(result.text);
 
+  // Compile + extract text for the Resume check while the after-score runs.
+  const atsReq = startAtsTextCheck(result.text);
+
   // Score the tailored resume (before → after)
   btn.textContent = '⏳ Scoring ATS match...';
   statusEl.textContent = '⏳ Scoring ATS match...';
@@ -848,6 +1557,10 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   };
   chrome.storage.local.set({ lastTailorScores: tailorScores });
   renderTailorScores(tailorScores);
+
+  btn.textContent = '⏳ Checking resume...';
+  statusEl.textContent = '⏳ Checking resume...';
+  await runResumeCheck({ source: result.text, questions: result.questions || [], jobTitle: tailorScores.jobTitle, data, atsReq });
 
   btn.disabled = false;
   btn.textContent = '✨ Tailor Resume + Cover Letter';
@@ -912,6 +1625,9 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
   };
   chrome.storage.local.set({ lastTailorScores: tailorScores });
   renderTailorScores(tailorScores);
+
+  btn.textContent = '⏳ Checking resume...';
+  await runResumeCheck({ source: result.text, questions: result.questions || [], jobTitle: tailorScores.jobTitle || '', data });
 
   btn.disabled = false;
   btn.textContent = '🔧 Work these into my resume';
@@ -1111,7 +1827,7 @@ document.getElementById('tailorCompileUploadBtn').addEventListener('click', asyn
   if (!result || result.error || !result.pdfBase64) {
     btn.disabled = false;
     btn.textContent = '❌ Compile failed';
-    document.getElementById('tailorStatus').textContent = '❌ ' + ((result && result.error) || 'no PDF returned') + ' — press again to retry (keep this popup open).';
+    document.getElementById('tailorStatus').textContent = '❌ ' + reportCompileFailure(result, 'tailored resume compile') + ' — details below; press again to retry.';
     document.getElementById('tailorStatus').style.color = '#b91c1c';
     setTimeout(() => { btn.textContent = orig; }, 3000);
     return;
@@ -1316,7 +2032,7 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
       sendPdfBase64 = comp.pdfBase64;
       sendPdfName   = await candidateFileName('Resume.pdf');
     } else {
-      statusEl.textContent = '❌ Resume compile failed: ' + ((comp && comp.error) || 'service unreachable') + ' — try again.';
+      statusEl.textContent = '❌ Resume compile failed: ' + reportCompileFailure(comp, 'email resume compile') + ' — see details below.';
       statusEl.style.color = '#b91c1c';
       sendBtn.disabled = false;
       sendBtn.textContent = '🚀 Send Email';
@@ -1773,11 +2489,18 @@ document.getElementById('smartCLChk').addEventListener('change', (e) => chrome.s
 // Wrap a plain-text cover letter in a clean LaTeX letter so it compiles in the
 // same typography family as the LaTeX resume
 function clToLatex(text, profile) {
-  const esc = s => s
-    .replace(/\\/g, '\\textbackslash{}')
-    .replace(/([&%$#_{}])/g, '\\$1')
-    .replace(/~/g, '\\textasciitilde{}')
-    .replace(/\^/g, '\\textasciicircum{}');
+  // Shared with the resume path via latex-guard.js, which additionally maps
+  // Unicode the model emits constantly. Smart quotes and em dashes compile
+  // fine, but characters like the greater-or-equal sign abort the compile with
+  // "Unicode character not set up for use with LaTeX", so they are mapped to
+  // real commands here rather than handed to pdflatex.
+  const esc = s => (globalThis.JafLatex
+    ? JafLatex.escapeText(s)
+    : String(s == null ? '' : s)
+        .replace(/\\/g, '\\textbackslash{}')
+        .replace(/([&%$#_{}])/g, '\\$1')
+        .replace(/~/g, '\\textasciitilde{}')
+        .replace(/\^/g, '\\textasciicircum{}'));
   const contact = [profile.location, profile.phone, profile.email].filter(Boolean).join(' | ');
   const header = profile.fullName
     ? `{\\Large \\textbf{${esc(profile.fullName)}}}\\\\[2pt]\n${esc(contact)}\\\\[16pt]\n\n`
@@ -1999,11 +2722,18 @@ async function soqPdfBase64(text) {
 
 // SOQ LaTeX + injector (popup copies — keep in sync with bg-lib.js)
 function soqToLatex(text, fullName, jobTitle) {
-  const esc = s => s
-    .replace(/\\/g, '\\textbackslash{}')
-    .replace(/([&%$#_{}])/g, '\\$1')
-    .replace(/~/g, '\\textasciitilde{}')
-    .replace(/\^/g, '\\textasciicircum{}');
+  // Shared with the resume path via latex-guard.js, which additionally maps
+  // Unicode the model emits constantly. Smart quotes and em dashes compile
+  // fine, but characters like the greater-or-equal sign abort the compile with
+  // "Unicode character not set up for use with LaTeX", so they are mapped to
+  // real commands here rather than handed to pdflatex.
+  const esc = s => (globalThis.JafLatex
+    ? JafLatex.escapeText(s)
+    : String(s == null ? '' : s)
+        .replace(/\\/g, '\\textbackslash{}')
+        .replace(/([&%$#_{}])/g, '\\$1')
+        .replace(/~/g, '\\textasciitilde{}')
+        .replace(/\^/g, '\\textasciicircum{}'));
   const nameLine  = fullName ? `{\\Large \\textbf{${esc(fullName)}}}\\\\[2pt]\n` : '';
   const titleLine = `{\\large Statement of Qualifications}` + (jobTitle ? `\\\\[2pt]\n${esc(jobTitle)}` : '');
   const header = `\\begin{center}\n${nameLine}${titleLine}\\\\[16pt]\n\\end{center}\n\n`;
@@ -2361,21 +3091,34 @@ fillBtn.addEventListener('click', async () => {
 });
 
 // ── Quick-log to tracker ──────────────────────────────────────────────────────
-document.getElementById('logNowBtn').addEventListener('click', async () => {
-  const logBar  = document.getElementById('logBar');
-  const title   = logBar.dataset.tabTitle || '';
-  const url     = logBar.dataset.tabUrl   || '';
+// Same capture path as Save Job, but the entry lands as Applied. If the job was
+// saved earlier, this promotes that row rather than adding a second one.
+document.getElementById('logNowBtn').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const logBar = document.getElementById('logBar');
+  button.disabled = true;
+  button.textContent = 'Logging…';
 
-  // Try to parse "Job Title at Company" from page title
-  let company  = '';
-  let jobTitle = '';
-  const atMatch = title.match(/^(.+?)\s+(?:at|@|-)\s+(.+?)(?:\s*[\|\-–]|$)/i);
-  if (atMatch) { jobTitle = atMatch[1].trim(); company = atMatch[2].trim(); }
-  else { company = title.split(/[\|\-–]/)[0].trim(); }
+  let result;
+  try {
+    result = await jafCaptureAndStore('Applied');
+  } catch (e) {
+    result = { error: e.message || 'Log failed.' };
+  }
 
-  // Open tracker tab, passing quick-log data via storage
-  await chrome.storage.local.set({ pendingQuickLog: { company, jobTitle, url } });
-  chrome.tabs.create({ url: chrome.runtime.getURL('tracker.html') });
+  button.disabled = false;
+  button.textContent = 'Log It';
+
+  if (result.error) {
+    setStatus('⚠️ ' + result.error + ' Add it manually in the tracker.', 'info');
+    chrome.tabs.create({ url: chrome.runtime.getURL('tracker.html') });
+    logBar.style.display = 'none';
+    return;
+  }
+
+  chrome.tabs.create({
+    url: chrome.runtime.getURL(`tracker.html?highlight=${encodeURIComponent(result.entry.id)}`)
+  });
   logBar.style.display = 'none';
 });
 

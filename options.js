@@ -6,7 +6,7 @@ const FIELDS = [
   'fullName','email','phone','linkedin',
   'streetAddress','city','state','zipCode','country','location','county',
   'jobTitle','yearsExp','salary','workAuth','portfolio','resume','instructions',
-  'baseResumeTex',
+  'baseResumeTex', 'resumeFacts',
 
   // Legal name & ID
   'legalFirstName','middleName','legalLastName','suffix',
@@ -467,6 +467,7 @@ document.getElementById('saveBtn').addEventListener('click', () => {
       status.className = 'error'; return;
     }
     chrome.storage.local.set(data, () => {
+      markFactsDirty(data);
       if (missing.length) {
         status.textContent = '✅ Saved — but add an API key for: ' + missing.join(', ');
         status.className = 'error';
@@ -512,6 +513,13 @@ function setSaveState(state, text) {
 }
 
 // ── Autosave on blur ───────────────────────────────────────────────────────
+// Settings writes go straight to chrome.storage, which does not queue them for
+// sync. Resume facts must reach the encrypted 'resume' blob on other devices,
+// so flag that group when they change.
+function markFactsDirty(patch) {
+  if ('resumeFacts' in patch && globalThis.JafStorage) JafStorage.markDirty(['resumeFacts']);
+}
+
 // Writes only the field that changed, so it never trips the full-form
 // resume validation that the explicit Save button still performs.
 function autosaveField(id, el) {
@@ -532,6 +540,7 @@ function autosaveField(id, el) {
       setSaveState('error', 'Not saved — ' + chrome.runtime.lastError.message);
     } else {
       setSaveState('saved', 'Saved');
+      markFactsDirty(patch);
     }
   });
 }
@@ -635,4 +644,213 @@ function syncKeyRows() {
     });
   }, { rootMargin: '0px 0px -70% 0px', threshold: 0 });
   links.forEach(l => io.observe(l.card));
+})();
+
+// ── Token usage dashboard ─────────────────────────────────────────────────────
+// Read-only over the usage log written by the background worker, plus the
+// budget settings it reads back. Nothing here touches provider calls.
+(() => {
+  const U = globalThis.UsageTracking;
+  if (!U || !document.getElementById('usageTiles')) return;
+
+  const el = id => document.getElementById(id);
+  const BUDGET_FIELDS = ['usageBudgetEnabled', 'usageBudgetScope', 'usageBudgetMetric', 'usageBudgetLimit', 'usageBudgetAction'];
+  const PERIOD_LABELS = { today: 'Today', week: 'Last 7 days', month: 'Last 30 days', all: 'All time' };
+
+  let records = [];
+
+  const fmtTokens = value => Math.round(Number(value) || 0).toLocaleString();
+  // A partial total is marked "≥" rather than rounded up into a confident
+  // figure, so an unpriced model never reads as a complete cost.
+  function fmtCost(totals) {
+    if (!totals || !totals.calls) return '—';
+    if (!totals.costKnown && !totals.costUsd) return 'No price data';
+    const amount = totals.costUsd < 0.01 && totals.costUsd > 0 ? totals.costUsd.toFixed(4) : totals.costUsd.toFixed(2);
+    return `${totals.costKnown ? '~' : '≥'}$${amount}`;
+  }
+  const label = (map, key) => map[key] || key;
+
+  function renderTiles(summary) {
+    el('usageTiles').innerHTML = Object.entries(PERIOD_LABELS).map(([key, name]) => {
+      const totals = summary[key].totals;
+      return `<div class="usage-tile">
+        <div class="tile-label">${name}</div>
+        <div class="tile-value">${fmtTokens(totals.totalTokens)}</div>
+        <div class="tile-sub">${totals.calls} call${totals.calls === 1 ? '' : 's'} · ${fmtCost(totals)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderChart() {
+    const series = U.dailySeries(records, 14);
+    const peak = Math.max(1, ...series.map(day => day.totalTokens));
+    const plot = el('usageChartPlot');
+    const axis = el('usageChartAxis');
+    const tip = el('usageTip');
+
+    plot.innerHTML = series.map((day, index) => {
+      const height = day.totalTokens ? Math.max(2, Math.round((day.totalTokens / peak) * 100)) : 2;
+      return `<div class="usage-bar-slot" data-index="${index}" role="img"
+        aria-label="${day.date}: ${fmtTokens(day.totalTokens)} tokens across ${day.calls} calls">
+        <div class="usage-bar${day.totalTokens ? '' : ' is-empty'}" style="height:${height}%"></div></div>`;
+    }).join('');
+
+    // Label only the ends and the midpoint — a label under all 14 bars collides.
+    axis.innerHTML = series.map((day, index) => {
+      const show = index === 0 || index === series.length - 1 || index === Math.floor(series.length / 2);
+      return `<span>${show ? day.date.slice(5) : ''}</span>`;
+    }).join('');
+
+    plot.querySelectorAll('.usage-bar-slot').forEach(slot => {
+      slot.addEventListener('mouseenter', () => {
+        const day = series[Number(slot.dataset.index)];
+        tip.textContent = `${day.date} — ${fmtTokens(day.totalTokens)} tokens, ${day.calls} call${day.calls === 1 ? '' : 's'}, ${fmtCost(day)}`;
+        tip.hidden = false;
+        const chartBox = el('usageChart').getBoundingClientRect();
+        const slotBox = slot.getBoundingClientRect();
+        const left = slotBox.left - chartBox.left + slotBox.width / 2;
+        tip.style.left = `${Math.max(0, Math.min(left - tip.offsetWidth / 2, chartBox.width - tip.offsetWidth))}px`;
+        tip.style.top = '-8px';
+      });
+      slot.addEventListener('mouseleave', () => { tip.hidden = true; });
+    });
+  }
+
+  function renderBreakdown(summary) {
+    const period = el('usagePeriod').value;
+    const slice = summary[period];
+
+    const providerRows = Object.entries(slice.byProvider)
+      .sort((a, b) => b[1].totalTokens - a[1].totalTokens)
+      .map(([provider, totals]) => `<tr>
+        <td>${label(U.PROVIDER_LABELS, provider)}</td>
+        <td class="num">${totals.calls}</td>
+        <td class="num">${fmtTokens(totals.inputTokens)}</td>
+        <td class="num">${fmtTokens(totals.outputTokens)}</td>
+        <td class="num">${fmtTokens(totals.totalTokens)}</td>
+        <td class="num">${fmtCost(totals)}</td></tr>`).join('');
+    el('usageProviderBody').innerHTML = providerRows
+      || '<tr><td colspan="6" class="usage-empty">No calls in this period.</td></tr>';
+
+    const featureRows = Object.entries(slice.byFeature)
+      .sort((a, b) => b[1].totalTokens - a[1].totalTokens)
+      .map(([feature, totals]) => `<tr>
+        <td>${label(U.FEATURE_LABELS, feature)}</td>
+        <td class="num">${totals.calls}</td>
+        <td class="num">${fmtTokens(totals.totalTokens)}</td>
+        <td class="num">${fmtCost(totals)}</td></tr>`).join('');
+    el('usageFeatureBody').innerHTML = featureRows
+      || '<tr><td colspan="4" class="usage-empty">No calls in this period.</td></tr>';
+  }
+
+  function renderRecent() {
+    const recent = records.slice(-25).reverse();
+    el('usageRecentBody').innerHTML = recent.map(record => `<tr>
+      <td>${new Date(record.ts).toLocaleString()}</td>
+      <td>${label(U.PROVIDER_LABELS, record.provider)}</td>
+      <td>${record.model || '—'}</td>
+      <td>${label(U.FEATURE_LABELS, record.feature)}</td>
+      <td class="num">${fmtTokens(record.inputTokens)}</td>
+      <td class="num">${fmtTokens(record.outputTokens)}</td>
+      <td class="num">${Number.isFinite(record.costUsd) ? `$${record.costUsd.toFixed(4)}` : '—'}</td>
+    </tr>`).join('') || '<tr><td colspan="7" class="usage-empty">No AI calls logged yet.</td></tr>';
+
+    // A provider that changes its response shape would otherwise show up as a
+    // silent zero; surfacing the count makes the gap visible instead.
+    const missing = records.filter(record => record.usageMissing).length;
+    el('usageMissingNote').textContent = missing
+      ? `${missing} call${missing === 1 ? '' : 's'} returned no usage data and are logged with zero tokens — that provider may have changed its response format, so totals here are lower than the real spend.`
+      : '';
+  }
+
+  function renderBudgetNote() {
+    const enabled = el('usageBudgetEnabled').checked;
+    const limit = Number(el('usageBudgetLimit').value) || 0;
+    if (!enabled || limit <= 0) {
+      el('usageBudgetNote').textContent = 'No budget is enforced. Scans run up to the posting cap set on the scan page.';
+      return;
+    }
+    const metric = el('usageBudgetMetric').value === 'cost' ? `$${limit.toFixed(2)}` : `${limit.toLocaleString()} tokens`;
+    const scope = el('usageBudgetScope').value === 'daily' ? 'across all calls made today' : 'per scan';
+    const action = el('usageBudgetAction').value === 'block' ? 'be blocked from starting' : 'warn you but be allowed to start';
+    el('usageBudgetNote').textContent = `Limit: ${metric} ${scope}. A scan estimated above it will ${action}, and a running scan stops at the next posting boundary once the limit is reached.`;
+  }
+
+  async function refresh() {
+    records = await U.readLog();
+    const summary = U.summarize(records);
+    el('usagePriceDate').textContent = U.PRICING_REVIEWED;
+    renderTiles(summary);
+    renderChart();
+    renderBreakdown(summary);
+    renderRecent();
+  }
+
+  function download(filename, text, mime) {
+    const url = URL.createObjectURL(new Blob([text], { type: mime }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const setStatus = text => {
+    el('usageStatus').textContent = text;
+    if (text) setTimeout(() => { el('usageStatus').textContent = ''; }, 4000);
+  };
+
+  const stamp = () => new Date().toISOString().slice(0, 10);
+
+  el('usagePeriod').addEventListener('change', () => renderBreakdown(U.summarize(records)));
+  el('usageRefresh').addEventListener('click', () => refresh().then(() => setStatus('Usage refreshed.')));
+  el('usageExportCsv').addEventListener('click', () => {
+    if (!records.length) return setStatus('Nothing to export yet.');
+    download(`token-usage-${stamp()}.csv`, U.toCsv(records), 'text/csv');
+    setStatus(`Exported ${records.length} records as CSV.`);
+  });
+  el('usageExportJson').addEventListener('click', () => {
+    if (!records.length) return setStatus('Nothing to export yet.');
+    download(`token-usage-${stamp()}.json`, JSON.stringify({
+      exportedAt: new Date().toISOString(), pricingReviewed: U.PRICING_REVIEWED, records
+    }, null, 2), 'application/json');
+    setStatus(`Exported ${records.length} records as JSON.`);
+  });
+  el('usageReset').addEventListener('click', async () => {
+    if (!confirm(`Delete all ${records.length} usage records? Export first if you want a copy — this cannot be undone.`)) return;
+    await U.clearLog();
+    await refresh();
+    setStatus('Usage log cleared.');
+  });
+
+  // Budget fields persist on change, independent of the main Save button, so a
+  // limit is never left un-saved while a scan is being started in another tab.
+  BUDGET_FIELDS.forEach(id => {
+    const field = el(id);
+    if (!field) return;
+    field.addEventListener('change', () => {
+      const value = field.type === 'checkbox' ? field.checked
+        : (field.type === 'number' ? Number(field.value) || 0 : field.value);
+      chrome.storage.local.set({ [id]: value }, () => {
+        renderBudgetNote();
+        setStatus('Budget settings saved.');
+      });
+    });
+  });
+
+  chrome.storage.local.get(BUDGET_FIELDS, stored => {
+    const defaults = U.BUDGET_DEFAULTS;
+    BUDGET_FIELDS.forEach(id => {
+      const field = el(id);
+      if (!field) return;
+      const value = stored[id] !== undefined && stored[id] !== '' ? stored[id] : defaults[id];
+      if (field.type === 'checkbox') field.checked = Boolean(value);
+      else field.value = value;
+    });
+    renderBudgetNote();
+  });
+
+  refresh();
 })();

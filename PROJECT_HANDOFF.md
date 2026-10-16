@@ -7,7 +7,39 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.43.0
+## Version: 1.51.0
+
+- **v1.51.0 — Resume review rules, Resume check report, Resume Facts (Oct 2026):**
+  - **Tailoring prompt** (`handleTailorResume`): new REVIEW STANDARDS block R1–R9 after rule 35
+    (target role first, lead with relevance, one 8–12 skills list, outcomes with only sourced
+    numbers, verb variety, no AI phrasing, education dates, ATS-safe output, REPORT block).
+    Rules 12, 21, 22, 26, 28, 37, 38 and the format lines were edited to match. Rules 1–6,
+    rule 36, the JD wrappers and the source-preservation check are byte-identical to v1.50.
+    Roles stay reverse-chronological; relevance moves sections and bullets only.
+  - **REPORT block:** the model appends `%%JAF-REPORT` + one JSON line `{"questions":[...]}` after
+    `\end{document}`. `splitTailorReport()` removes it (wherever it lands) and anything after
+    `\end{document}`; `handleTailorResume` now returns `{ text, questions }`.
+  - **Icons:** `JafLatex.stripIcons()` (latex-guard.js) removes \fa*, marvosym and bare
+    moderncv icon commands from the body. Applied to tailored output and in `handleCompileLatex`.
+    Icons and pdfLaTeX bitmap glyphs extract as junk characters (the base template's
+    `\textbullet` came out as U+0088 x36). Fixed template: `\input{glyphtounicode}`,
+    `\pdfgentounicode=1`, `\renewcommand{\textbullet}{\ensuremath{\bullet}}`, no `\phone{}`.
+  - **Revision pass fix:** "Work these into my resume" never sent `baseResumeTex`, so it ran under
+    the fresh-LaTeX prompt. `handleTailorResume` now loads it from storage when missing.
+  - **Resume check** (`resume-check.js`, `JafCheck`, no AI calls): target role in summary, quantified
+    bullets, skills count/duplicates, verbs >2 + weak openers, roles missing dates, skills not
+    backed by a bullet, ATS text check (new `ATS_TEXT_CHECK` message: compile → offscreen pdf.js →
+    junk chars / missing contacts / section order), tilde approximations, numbers not in sources,
+    roles changed vs base. Shown in the popup (`#tailorCheckBox`) after Tailor and after the
+    revision pass; stored as `lastTailorCheck`; never written into the resume. Questions get an
+    answer box + "Save to Resume Facts".
+  - **Resume Facts** (`resumeFacts`, Settings): ENCRYPT tier, in the `resume` secure blob. Added to
+    the tailoring system prompt inside the candidate profile as `=== RESUME FACTS ===`. Settings
+    writes go through raw `chrome.storage`, which does not mark sync dirty, so options.js marks
+    `secure` dirty for this key (other Settings fields still don't — pre-existing gap).
+  - **Self-test:** `tests/tailor-test.html` (open at `chrome-extension://<id>/tests/tailor-test.html`)
+    tailors the saved base against 3 fixture postings (`tests/postings.js`) and grades the 6
+    Part 5 criteria. About 9 AI calls + 3 compiles per run.
 
 - **v1.44.0 — UI/motion pass (design tokens, type scale, contrast, decoration removal):**
   New `tokens.css` is the single source of colour, type, spacing, radius, depth and motion
@@ -320,7 +352,8 @@ tracker.js      — Tracker logic
 | `SEND_FOLLOWUP` | handleSendEmail | Reuses same send handler |
 | `SYNC_GMAIL` | handleSyncGmail | Searches all Gmail, AI parses into structured app records |
 | `DETECT_GMAIL_ACCOUNT` | detectGmailAccount | OAuth → returns email via userinfo API |
-| `GENERATE_TAILORED_RESUME` | handleTailorResume | ATS-optimized resume rewrite; `format: 'text'` (plain ATS) or `'latex'` (Overleaf .tex) |
+| `GENERATE_TAILORED_RESUME` | handleTailorResume | ATS-optimized resume rewrite; `format: 'text'` (plain ATS) or `'latex'` (Overleaf .tex). Returns `{ text, questions }` |
+| `ATS_TEXT_CHECK` | handleCompileLatex + parsePdfBase64Offscreen | Compiles (cached) and returns `{ text, pdfBase64 }` — the text an ATS reads |
 
 ### handleSendEmail signature
 ```js
@@ -349,6 +382,8 @@ Builds a `multipart/mixed` MIME email. Attaches resume PDF if `pdfBase64` is set
 | `savedTailorDesc` | string | Job description typed/grabbed in the Tailor Resume section |
 | `lastTailorCL` | string | Cover letter generated in the Tailor section |
 | `lastTailorScores` | object | `{before, after, missing[], company, jobTitle}` from ATS scoring |
+| `lastTailorCheck` | object | Resume check report from `JafCheck.buildReport` (LOCAL tier) |
+| `resumeFacts` | string | Candidate-confirmed numbers/details for tailoring (ENCRYPT tier, `resume` blob) |
 | `tailoredHistory` | Array | Saved resume versions per application (max 50) |
 | `certifications` | Array | Certification PDFs `[{name, base64}]` |
 | `certNames` | string | Comma-separated cert names — fed to AI profile |

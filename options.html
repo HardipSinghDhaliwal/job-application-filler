@@ -349,6 +349,36 @@
       background: currentColor; flex-shrink: 0;
     }
 
+
+    /* ── Token usage dashboard ────────────────────────────────────────────
+       One accent hue throughout: the chart carries a single series (tokens
+       per day), so it needs no categorical palette and no legend — the
+       heading names the series. Axis and grid stay recessive. */
+    .usage-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+    .usage-tile { background: var(--surface-sunk); border: 1px solid var(--hairline-soft); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4); }
+    .usage-tile .tile-label { font-size: var(--text-xs); letter-spacing: var(--tr-caps); text-transform: uppercase; color: var(--ink-secondary); }
+    .usage-tile .tile-value { font-size: var(--text-xl); font-weight: 600; color: var(--ink); margin-top: var(--sp-1); font-variant-numeric: tabular-nums; }
+    .usage-tile .tile-sub { font-size: var(--text-sm); color: var(--ink-secondary); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .usage-chart { position: relative; margin: var(--sp-4) 0 var(--sp-2); }
+    .usage-chart-plot { display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid var(--hairline); padding-bottom: 0; }
+    .usage-bar-slot { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; height: 100%; cursor: default; }
+    .usage-bar { width: 100%; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; transition: opacity var(--dur-fast) var(--ease-out); }
+    .usage-bar-slot:hover .usage-bar { opacity: 0.75; }
+    .usage-bar.is-empty { background: var(--hairline); }
+    .usage-axis { display: flex; gap: 2px; margin-top: var(--sp-2); }
+    .usage-axis span { flex: 1 1 0; text-align: center; font-size: var(--text-xs); color: var(--ink-secondary); overflow: hidden; white-space: nowrap; }
+    .usage-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--hairline); border-radius: var(--r-sm); box-shadow: var(--shadow-overlay); padding: var(--sp-2) var(--sp-3); font-size: var(--text-sm); white-space: nowrap; }
+    .usage-tip[hidden] { display: none; }
+
+    .usage-table { width: 100%; border-collapse: collapse; font-size: var(--text-base); }
+    .usage-table th, .usage-table td { text-align: left; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--hairline-soft); }
+    .usage-table th { font-size: var(--text-xs); letter-spacing: var(--tr-caps); text-transform: uppercase; color: var(--ink-secondary); font-weight: 600; }
+    .usage-table td.num, .usage-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .usage-scroll { max-height: 300px; overflow: auto; border: 1px solid var(--hairline-soft); border-radius: var(--r-md); }
+    .usage-empty { color: var(--ink-secondary); font-size: var(--text-base); padding: var(--sp-4) 0; }
+    .usage-note { font-size: var(--text-sm); color: var(--ink-secondary); margin-top: var(--sp-2); }
+    .usage-row { display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: flex-end; }
 </style>
 </head>
 <body>
@@ -939,6 +969,12 @@
       <label>Resume LaTeX Source <span style="color:var(--ink-secondary);font-weight:400">(optional — for Overleaf users)</span></label>
       <textarea id="baseResumeTex" rows="8" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size: var(--text-sm);" placeholder="Paste your Overleaf/LaTeX resume source (.tex) here. When you tailor in LaTeX mode, the AI will edit THIS document's content — keeping your fonts, layout, and style exactly as they are."></textarea>
     </div>
+
+    <div style="margin-top: var(--sp-4)">
+      <label>Resume Facts <span style="color:var(--ink-secondary);font-weight:400">(optional)</span></label>
+      <textarea id="resumeFacts" rows="5" placeholder="One real fact per line. For example:&#10;Dispatch loads per day: (your number)&#10;Time my e2open scripts save per shift: (your number)"></textarea>
+      <p class="hint">Real numbers and details the tailoring AI may use in bullets. It never invents numbers, so anything you add here is the only way a new figure reaches your resume. Answers you save from the Resume check are added here.</p>
+    </div>
   </div>
 
   <!-- Certifications -->
@@ -1007,6 +1043,92 @@
     <textarea id="instructions" rows="4" placeholder="e.g. Always express enthusiasm for remote work. Mention my startup experience when relevant."></textarea>
   </div>
 
+  <!-- Token usage -->
+  <div class="card">
+    <h2>Token Usage</h2>
+    <p class="hint">Every AI call the extension makes is logged with its token counts — never the prompt or the reply, so the log stays small. Costs are estimated from a built-in price list (reviewed <span id="usagePriceDate">—</span>); a model that is not on that list shows no price rather than a misleading $0.00.</p>
+
+    <div class="usage-tiles" id="usageTiles"></div>
+
+    <h3 style="font-size: var(--text-lg); margin: var(--sp-6) 0 var(--sp-2);">Tokens per day, last 14 days</h3>
+    <div class="usage-chart" id="usageChart">
+      <div class="usage-chart-plot" id="usageChartPlot"></div>
+      <div class="usage-axis" id="usageChartAxis"></div>
+      <div class="usage-tip" id="usageTip" hidden></div>
+    </div>
+
+    <div class="usage-row" style="margin-top: var(--sp-6);">
+      <div class="field" style="max-width:220px; margin:0;">
+        <label for="usagePeriod">Breakdown period</label>
+        <select id="usagePeriod">
+          <option value="today">Today</option>
+          <option value="week" selected>Last 7 days</option>
+          <option value="month">Last 30 days</option>
+          <option value="all">All time</option>
+        </select>
+      </div>
+    </div>
+
+    <h3 style="font-size: var(--text-lg); margin: var(--sp-4) 0 var(--sp-2);">By provider</h3>
+    <div class="usage-scroll"><table class="usage-table"><thead><tr>
+      <th>Provider</th><th class="num">Calls</th><th class="num">Input</th><th class="num">Output</th><th class="num">Total</th><th class="num">Cost</th>
+    </tr></thead><tbody id="usageProviderBody"></tbody></table></div>
+
+    <h3 style="font-size: var(--text-lg); margin: var(--sp-4) 0 var(--sp-2);">By feature</h3>
+    <div class="usage-scroll"><table class="usage-table"><thead><tr>
+      <th>Feature</th><th class="num">Calls</th><th class="num">Total tokens</th><th class="num">Cost</th>
+    </tr></thead><tbody id="usageFeatureBody"></tbody></table></div>
+
+    <h3 style="font-size: var(--text-lg); margin: var(--sp-4) 0 var(--sp-2);">Recent calls</h3>
+    <div class="usage-scroll"><table class="usage-table"><thead><tr>
+      <th>When</th><th>Provider</th><th>Model</th><th>Feature</th><th class="num">In</th><th class="num">Out</th><th class="num">Cost</th>
+    </tr></thead><tbody id="usageRecentBody"></tbody></table></div>
+    <p class="usage-note" id="usageMissingNote"></p>
+
+    <h3 style="font-size: var(--text-lg); margin: var(--sp-6) 0 var(--sp-2);">Budget limit <span class="badge">Optional</span></h3>
+    <p class="hint">A batch scan checks this between postings, so it stops on a clean boundary with everything scored so far kept — never part-way through a call.</p>
+    <label class="checkbox" style="display:flex; gap: var(--sp-2); align-items:center; margin-bottom: var(--sp-3);">
+      <input type="checkbox" id="usageBudgetEnabled" /> Enforce a usage budget
+    </label>
+    <div class="usage-row">
+      <div class="field" style="max-width:180px; margin:0;">
+        <label for="usageBudgetScope">Applies to</label>
+        <select id="usageBudgetScope">
+          <option value="scan">Each scan</option>
+          <option value="daily">All calls today</option>
+        </select>
+      </div>
+      <div class="field" style="max-width:180px; margin:0;">
+        <label for="usageBudgetMetric">Measured in</label>
+        <select id="usageBudgetMetric">
+          <option value="tokens">Tokens</option>
+          <option value="cost">Estimated cost (USD)</option>
+        </select>
+      </div>
+      <div class="field" style="max-width:180px; margin:0;">
+        <label for="usageBudgetLimit">Limit</label>
+        <input type="number" id="usageBudgetLimit" min="0" step="any" />
+      </div>
+      <div class="field" style="max-width:220px; margin:0;">
+        <label for="usageBudgetAction">If a scan would exceed it</label>
+        <select id="usageBudgetAction">
+          <option value="block">Block the scan from starting</option>
+          <option value="warn">Warn, but allow it</option>
+        </select>
+      </div>
+    </div>
+    <p class="usage-note" id="usageBudgetNote"></p>
+
+    <h3 style="font-size: var(--text-lg); margin: var(--sp-6) 0 var(--sp-2);">Export or reset</h3>
+    <div style="display:flex; gap: var(--sp-3); flex-wrap:wrap;">
+      <button class="btn-secondary" id="usageExportCsv" type="button">Export CSV</button>
+      <button class="btn-secondary" id="usageExportJson" type="button">Export JSON</button>
+      <button class="btn-secondary" id="usageRefresh" type="button">Refresh</button>
+      <button class="btn-secondary" id="usageReset" type="button">Reset usage log</button>
+    </div>
+    <div id="usageStatus" style="font-size: var(--text-base); margin-top: var(--sp-3); font-weight:500;"></div>
+  </div>
+
   <!-- Export / Import -->
   <div class="card">
     <h2>Backup &amp; Restore</h2>
@@ -1029,7 +1151,186 @@
   </div>
 </div>
 
+
+<!-- ══ Cloud Sync ══════════════════════════════════════════════════════ -->
+<div class="jaf-sync" id="syncPanel">
+  <h2>Cloud Sync</h2>
+  <p class="sync-lede">Sign in to carry your settings, resume and job tracker to another
+  browser. Everything here keeps working without an account &mdash; sync is optional.</p>
+
+  <div id="syncMsg"></div>
+
+  <!-- 1. Project -->
+  <div id="syncSetupBlock" class="sync-block">
+    <h3>Connect a Supabase project</h3>
+    <p class="sync-hint">Create a free project at supabase.com, run <code>schema.sql</code> in its
+    SQL editor, then paste the project URL and the <b>anon</b> key from Settings &rarr; API.
+    The anon key is public by design; row-level security is what protects your rows.
+    Never paste the <code>service_role</code> key.</p>
+    <label for="supabaseUrl">Project URL</label>
+    <input type="text" id="supabaseUrl" placeholder="https://abcdefgh.supabase.co" />
+    <label for="supabaseAnonKey">Anon key</label>
+    <input type="password" id="supabaseAnonKey" placeholder="eyJhbGciOi..." />
+    <button class="sync-btn primary" id="syncSaveConfigBtn">Save project</button>
+  </div>
+
+  <!-- 2. Auth -->
+  <div id="syncAuthBlock" class="sync-block" style="display:none">
+    <h3>Sign in</h3>
+    <label for="syncEmail">Email</label>
+    <input type="email" id="syncEmail" autocomplete="username" />
+    <label for="syncPassword">Password</label>
+    <input type="password" id="syncPassword" autocomplete="current-password" />
+    <div class="sync-row">
+      <button class="sync-btn primary" id="syncSignInBtn">Sign in</button>
+      <button class="sync-btn" id="syncSignUpBtn">Create account</button>
+      <button class="sync-btn ghost" id="syncForgotBtn">Forgot password</button>
+    </div>
+    <div class="sync-row">
+      <button class="sync-btn" id="syncGoogleBtn">Sign in with Google</button>
+    </div>
+    <p class="sync-hint">For Google, add this redirect URL in Supabase &rarr; Authentication
+    &rarr; URL Configuration:<br><code id="syncRedirectUrl"></code></p>
+  </div>
+
+  <!-- 3. Signed in -->
+  <div id="syncActiveBlock" class="sync-block" style="display:none">
+    <div class="sync-row sync-account">
+      <div>
+        <div class="sync-email" id="syncAccountEmail"></div>
+        <div class="sync-status" id="syncStatusLine"></div>
+      </div>
+      <button class="sync-btn ghost" id="syncSignOutBtn">Sign out</button>
+    </div>
+
+    <div class="sync-row">
+      <button class="sync-btn" id="syncNowBtn">Sync now</button>
+      <button class="sync-btn" id="syncBackupBtn">Download backup</button>
+      <label class="sync-toggle"><input type="checkbox" id="syncEnabledToggle" checked /> Sync automatically</label>
+    </div>
+
+    <!-- Conflict chooser -->
+    <div id="syncConflictBlock" class="sync-conflict" style="display:none">
+      <h3>Two versions of your profile</h3>
+      <p id="syncConflictSummary"></p>
+      <div class="sync-table-wrap">
+        <table class="sync-table">
+          <thead><tr><th>Field</th><th>This device</th><th>Your account</th></tr></thead>
+          <tbody id="syncConflictList"></tbody>
+        </table>
+      </div>
+      <div class="sync-row">
+        <button class="sync-btn primary" id="syncKeepLocalBtn">Keep this device</button>
+        <button class="sync-btn" id="syncKeepRemoteBtn">Use the account copy</button>
+      </div>
+      <p class="sync-hint">Either way, a full backup of this device was saved before the
+      first sync. Use <b>Download backup</b> above to keep a copy.</p>
+    </div>
+
+    <!-- Encryption -->
+    <div class="sync-secure">
+      <h3>Encryption for sensitive fields</h3>
+      <p class="sync-hint">Your SSN, date of birth, driver&rsquo;s license number, EEO answers,
+      resume and resume PDF are encrypted on this device before upload. The server stores
+      ciphertext it cannot read. <b>Lose the passphrase and this data is unrecoverable</b> &mdash;
+      setup gives you a recovery code, so save it somewhere outside the browser.</p>
+
+      <div id="secureSetupBlock" class="sync-block">
+        <label for="securePassphrase">Passphrase (10+ characters, not your account password)</label>
+        <input type="password" id="securePassphrase" autocomplete="new-password" />
+        <label for="securePassphrase2">Confirm</label>
+        <input type="password" id="securePassphrase2" autocomplete="new-password" />
+        <button class="sync-btn primary" id="secureSetupBtn">Turn on encryption</button>
+      </div>
+
+      <div id="secureRecoveryBlock" class="sync-recovery" style="display:none">
+        <h4>Recovery code &mdash; shown once</h4>
+        <div class="sync-code" id="secureRecoveryCode"></div>
+        <p class="sync-hint">Write this down now. It is the only way back to your encrypted
+        data if you forget the passphrase, and nobody can reissue it.</p>
+      </div>
+
+      <div id="secureUnlockBlock" class="sync-block" style="display:none">
+        <label for="secureUnlockPassphrase">Passphrase</label>
+        <input type="password" id="secureUnlockPassphrase" autocomplete="current-password" />
+        <button class="sync-btn primary" id="secureUnlockBtn">Unlock</button>
+        <label for="secureRecoveryInput">or use your recovery code</label>
+        <input type="text" id="secureRecoveryInput" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" />
+        <button class="sync-btn" id="secureRecoveryBtn">Recover with code</button>
+      </div>
+
+      <div id="secureReadyBlock" class="sync-block" style="display:none">
+        <p class="sync-ok">Unlocked. Sensitive fields are syncing encrypted.</p>
+        <button class="sync-btn ghost" id="secureLockBtn">Lock this device</button>
+      </div>
+    </div>
+
+    <p class="sync-hint">API keys never sync. They stay on the device you enter them on, so a
+    compromised account cannot spend your provider credit. Enter them once per browser.</p>
+  </div>
+</div>
+
+<style>
+.jaf-sync { max-width: 760px; margin: 32px auto; padding: 24px;
+  border: 1px solid var(--hairline, #d8dedd); border-radius: 8px;
+  background: var(--surface, #fff); color: var(--ink, #14201f);
+  font-size: 14px; line-height: 1.55; }
+.jaf-sync h2 { font-size: 20px; margin: 0 0 6px; }
+.jaf-sync h3 { font-size: 15px; margin: 20px 0 8px; }
+.jaf-sync h4 { font-size: 13px; margin: 0 0 6px; }
+.sync-lede { color: var(--ink-secondary, #5a6a68); margin: 0 0 16px; }
+.sync-hint { color: var(--ink-secondary, #5a6a68); font-size: 12.5px; margin: 8px 0; }
+.sync-block { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.jaf-sync label { font-size: 12px; font-weight: 600; color: var(--ink-secondary, #5a6a68); }
+.jaf-sync input[type=text], .jaf-sync input[type=email], .jaf-sync input[type=password] {
+  padding: 8px 10px; border: 1px solid var(--hairline, #d8dedd); border-radius: 4px;
+  background: var(--bg, #fff); color: var(--ink, #14201f); font: inherit; font-size: 13px; }
+.sync-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.sync-btn { padding: 8px 14px; border-radius: 4px; border: 1px solid var(--hairline, #d8dedd);
+  background: var(--surface-sunk, #f1f4f3); color: var(--ink, #14201f);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sync-btn:hover:not(:disabled) { background: var(--accent-tint, #e2f1ee); }
+.sync-btn:disabled { opacity: .55; cursor: default; }
+.sync-btn.primary { background: var(--accent, #0f766e); border-color: var(--accent, #0f766e);
+  color: var(--accent-ink, #fff); }
+.sync-btn.ghost { background: none; }
+.sync-toggle { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.sync-account { justify-content: space-between; align-items: flex-start; }
+.sync-email { font-weight: 600; }
+.sync-status { font-size: 12.5px; color: var(--ink-secondary, #5a6a68); }
+.sync-status[data-state="error"] { color: var(--danger, #b4451f); }
+.sync-status[data-state="offline"], .sync-status[data-state="conflict"] { color: var(--warning, #93610a); }
+#syncMsg { font-size: 13px; margin: 10px 0; min-height: 18px; }
+#syncMsg[data-kind="error"] { color: var(--danger, #b4451f); }
+#syncMsg[data-kind="ok"] { color: var(--success, #15803d); }
+#syncMsg[data-kind="warn"] { color: var(--warning, #93610a); }
+.sync-conflict { border: 1px solid var(--warning, #93610a); border-radius: 6px;
+  padding: 16px; margin: 16px 0; }
+.sync-table-wrap { overflow-x: auto; max-height: 260px; overflow-y: auto; }
+.sync-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sync-table th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--hairline, #d8dedd);
+  font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.sync-table td { padding: 6px 8px; border-bottom: 1px solid var(--hairline-soft, #eef2f1);
+  vertical-align: top; word-break: break-word; }
+.sync-table td.k { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; white-space: nowrap; }
+.sync-secure { border-top: 1px solid var(--hairline, #d8dedd); margin-top: 20px; padding-top: 6px; }
+.sync-recovery { border: 1px solid var(--warning, #93610a); border-radius: 6px; padding: 14px; margin: 12px 0; }
+.sync-code { font-family: ui-monospace, Menlo, monospace; font-size: 19px; font-weight: 600;
+  letter-spacing: .08em; padding: 10px 0; word-break: break-all; }
+.sync-ok { color: var(--success, #15803d); font-weight: 600; }
+</style>
+
+<script src="storage.js"></script>
+<script src="usage-tracking.js"></script>
 <script src="options.js"></script>
+<script src="sync-auth.js"></script>
+<script src="sync-api.js"></script>
+<script src="sync-crypto.js"></script>
+<script src="sync-jobs.js"></script>
+<script src="sync-settings.js"></script>
+<script src="sync-secure.js"></script>
+<script src="sync-engine.js"></script>
+<script src="sync-ui.js"></script>
   <script src="theme.js"></script>
 </body>
 </html>

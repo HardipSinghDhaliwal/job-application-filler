@@ -173,23 +173,46 @@ async function adoptNewTab(known) {
   return null;
 }
 
-// ── Add a submitted job to the existing tracker ─────────────────────────────
+// ── Add a submitted job to the tracker ──────────────────────────────────────
+// Writes the v1.48 tracker schema into `jobs`. It previously wrote the retired
+// `applications` key in the old shape (jobTitle / date / gotResponse), so every
+// job Autopilot submitted was invisible in the tracker.
+//
+// Upserts on urlKey: if you had already saved this posting by hand, Autopilot
+// promotes that entry to Applied rather than adding a second row for it.
 async function addToTracker(job, profile) {
-  const { applications } = await apGet('applications');
-  const apps = Array.isArray(applications) ? applications : [];
-  apps.unshift({
-    id: 'app_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-    company: job.company || '',
-    jobTitle: job.title || '',
-    status: 'Applied',
-    date: new Date().toISOString().slice(0, 10),
-    url: job.url || '',
-    location: job.location || '',
-    notes: `Auto-applied by Autopilot (match ${job.score ?? '—'}). Source: ${job.source}.`,
-    coverLetterStyle: '',
-    gotResponse: false
-  });
-  await apSet({ applications: apps });
+  const tracked = await JafStorage.getValue('jobs', []);
+  const jobs = Array.isArray(tracked) ? tracked : [];
+  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date().toISOString();
+  const urlKey = autopilotUrlKey(job.url);
+  const notes = `Auto-applied by Autopilot (match ${job.score ?? '—'}). Source: ${job.source}.`;
+
+  const existing = urlKey ? jobs.find(j => j.urlKey === urlKey && !j.deletedAt) : null;
+  if (existing) {
+    existing.status = 'Applied';
+    existing.appliedAt = existing.appliedAt || today;
+    existing.statusChangedAt = now;
+    existing.updatedAt = now;
+    existing.notes = existing.notes ? `${existing.notes}\n${notes}` : notes;
+  } else {
+    jobs.unshift({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      title: job.title || '',
+      company: job.company || '',
+      location: job.location || '',
+      url: job.url || '',
+      urlKey,
+      status: 'Applied',
+      savedAt: today,
+      appliedAt: today,
+      notes,
+      source: 'autopilot',
+      statusChangedAt: now,
+      updatedAt: now
+    });
+  }
+  await JafStorage.set({ jobs });
 }
 
 // ── Tab / timing helpers ────────────────────────────────────────────────────
