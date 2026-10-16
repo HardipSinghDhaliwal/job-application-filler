@@ -89,9 +89,14 @@ async function upsertQueueJob(job) {
   await setQueue(q);
 }
 
-// Load the full candidate profile (all stored fields) for AI calls
+// Load the candidate profile for AI calls.
+//
+// This used to be `chrome.storage.local.get(null)` — every key in the store,
+// which meant all six provider API keys, the 650 KB usage log and the
+// multi-megabyte compiled-PDF cache were bundled into the object handed to a
+// model. JafStorage.getProfile() returns the profile and resume fields only.
 async function loadFullProfile() {
-  return new Promise(r => chrome.storage.local.get(null, r));
+  return JafStorage.getProfile();
 }
 
 // ── Discovery: normalize + strip HTML ───────────────────────────────────────
@@ -293,23 +298,59 @@ function apScrapeJobCards() {
 }
 
 // ── Dedupe against queue + existing tracker ─────────────────────────────────
+// Reads the tracker through JafStorage, so the store it checks can never drift
+// from the store the tracker writes. It previously read `applications`, which
+// v1.48 retired — leaving this check permanently empty and Autopilot free to
+// re-apply to every job already in the tracker.
+//
+// URL is the strong signal and matches the tracker's own dedupe key. The
+// company|title pair stays as a secondary check, because a posting reachable
+// at two URLs is still the same job.
 async function dedupeJobs(jobs) {
   const q = await getQueue();
-  const { applications } = await apGet('applications');
-  const apps = Array.isArray(applications) ? applications : [];
-  const seenIds = new Set(q.map(j => j.id));
+  const tracked = await JafStorage.getValue('jobs', []);
+  const apps = Array.isArray(tracked) ? tracked : [];
+
+  const seenIds  = new Set(q.map(j => j.id));
+  const seenUrls = new Set(apps.map(a => a.urlKey).filter(Boolean));
   const seenPairs = new Set([
     ...q.map(j => `${(j.company || '').toLowerCase()}|${(j.title || '').toLowerCase()}`),
-    ...apps.map(a => `${(a.company || '').toLowerCase()}|${(a.jobTitle || '').toLowerCase()}`)
+    ...apps.map(a => `${(a.company || '').toLowerCase()}|${(a.title || '').toLowerCase()}`)
   ]);
+
   const out = [];
   for (const j of jobs) {
     const pair = `${(j.company || '').toLowerCase()}|${(j.title || '').toLowerCase()}`;
-    if (seenIds.has(j.id) || seenPairs.has(pair)) continue;
-    seenIds.add(j.id); seenPairs.add(pair);
+    const urlKey = autopilotUrlKey(j.url);
+    if (seenIds.has(j.id) || (urlKey && seenUrls.has(urlKey)) || seenPairs.has(pair)) continue;
+    seenIds.add(j.id);
+    if (urlKey) seenUrls.add(urlKey);
+    seenPairs.add(pair);
     out.push(j);
   }
   return out;
+}
+
+// Must produce the same string as canonicalUrl() in tracker.js and
+// jafCanonicalUrl() in popup.js, or the dedupe above silently stops matching.
+const AUTOPILOT_TRACKING_PARAMS = /^(utm_|gclid$|fbclid$|source$|src$|ref$|mcid$|ss$)/i;
+function autopilotUrlKey(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (!/^https?:$/.test(url.protocol)) return '';
+    url.hash = '';
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    for (const key of [...url.searchParams.keys()]) {
+      if (AUTOPILOT_TRACKING_PARAMS.test(key)) url.searchParams.delete(key);
+    }
+    url.searchParams.sort();
+    url.pathname = url.pathname.replace(/\/{2,}/g, '/').replace(/\/$/, '') || '/';
+    return url.href;
+  } catch (_) {
+    return raw.toLowerCase();
+  }
 }
 
 // ── Ghost-job / scam heuristic (free pre-check, career-ops "Block G") ────────

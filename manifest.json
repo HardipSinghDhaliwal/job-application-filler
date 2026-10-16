@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Job Application Filler",
-  "version": "1.47.0",
+  "version": "1.51.0",
   "description": "Auto-fill job applications and send email applications using AI.",
   "permissions": [
     "activeTab",
@@ -11,13 +11,20 @@
     "identity",
     "tabs",
     "debugger",
+    "alarms",
+    "offscreen",
     "webNavigation",
-    "clipboardRead"
+    "clipboardRead",
+    "sidePanel"
   ],
   "web_accessible_resources": [
     {
-      "resources": ["tracker.html"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "tracker.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ],
   "host_permissions": [
@@ -32,13 +39,13 @@
     "https://gmail.googleapis.com/*",
     "https://www.googleapis.com/*",
     "https://texlive.net/*",
-    "https://latexonline.cc/*"
+    "https://latexonline.cc/*",
+    "https://*.supabase.co/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -48,8 +55,12 @@
   "options_page": "options.html",
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
@@ -57,5 +68,9 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "minimum_chrome_version": "114",
+  "side_panel": {
+    "default_path": "popup.html"
   }
 }

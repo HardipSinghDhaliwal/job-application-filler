@@ -170,11 +170,18 @@ function resumeToPdf(text) {
 // Wrap a plain-text cover letter in a clean LaTeX letter so it compiles in the
 // same typography family as the LaTeX resume
 function clToLatex(text, profile) {
-  const esc = s => s
-    .replace(/\\/g, '\\textbackslash{}')
-    .replace(/([&%$#_{}])/g, '\\$1')
-    .replace(/~/g, '\\textasciitilde{}')
-    .replace(/\^/g, '\\textasciicircum{}');
+  // Shared with the resume path via latex-guard.js, which additionally maps
+  // Unicode the model emits constantly. Smart quotes and em dashes compile
+  // fine, but characters like the greater-or-equal sign abort the compile with
+  // "Unicode character not set up for use with LaTeX", so they are mapped to
+  // real commands here rather than handed to pdflatex.
+  const esc = s => (globalThis.JafLatex
+    ? JafLatex.escapeText(s)
+    : String(s == null ? '' : s)
+        .replace(/\\/g, '\\textbackslash{}')
+        .replace(/([&%$#_{}])/g, '\\$1')
+        .replace(/~/g, '\\textasciitilde{}')
+        .replace(/\^/g, '\\textasciicircum{}'));
   const contact = [profile.location, profile.phone, profile.email].filter(Boolean).join(' | ');
   const header = profile.fullName
     ? `{\\Large \\textbf{${esc(profile.fullName)}}}\\\\[2pt]\n${esc(contact)}\\\\[16pt]\n\n`
@@ -352,11 +359,18 @@ function injectCoverPdfIntoDocArea(b64, filename) {
 
 // Wrap an SOQ narrative in a clean 12pt LaTeX document (sibling of clToLatex).
 function soqToLatex(text, fullName, jobTitle) {
-  const esc = s => s
-    .replace(/\\/g, '\\textbackslash{}')
-    .replace(/([&%$#_{}])/g, '\\$1')
-    .replace(/~/g, '\\textasciitilde{}')
-    .replace(/\^/g, '\\textasciicircum{}');
+  // Shared with the resume path via latex-guard.js, which additionally maps
+  // Unicode the model emits constantly. Smart quotes and em dashes compile
+  // fine, but characters like the greater-or-equal sign abort the compile with
+  // "Unicode character not set up for use with LaTeX", so they are mapped to
+  // real commands here rather than handed to pdflatex.
+  const esc = s => (globalThis.JafLatex
+    ? JafLatex.escapeText(s)
+    : String(s == null ? '' : s)
+        .replace(/\\/g, '\\textbackslash{}')
+        .replace(/([&%$#_{}])/g, '\\$1')
+        .replace(/~/g, '\\textasciitilde{}')
+        .replace(/\^/g, '\\textasciicircum{}'));
   const nameLine  = fullName ? `{\\Large \\textbf{${esc(fullName)}}}\\\\[2pt]\n` : '';
   const titleLine = `{\\large Statement of Qualifications}` + (jobTitle ? `\\\\[2pt]\n${esc(jobTitle)}` : '');
   const header = `\\begin{center}\n${nameLine}${titleLine}\\\\[16pt]\n\\end{center}\n\n`;

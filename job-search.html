@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Careers Site Scanner</title>
+  <link rel="stylesheet" href="tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 900px; background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: var(--text-base); }
+    button, input, select { font: inherit; }
+    button { border: 1px solid var(--hairline); border-radius: var(--r-sm); padding: 9px 13px; background: var(--surface); color: var(--ink); cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    button.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+    button.danger { color: var(--danger); }
+    .shell { width: min(1440px, calc(100% - 40px)); margin: 0 auto; padding: 24px 0 48px; }
+    header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+    header h1 { margin: 0; font-size: 24px; }
+    header p { margin: 4px 0 0; color: var(--ink-secondary); }
+    #themeToggle { margin-left: auto; width: 40px; }
+    .card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-lg); box-shadow: var(--shadow-raised); padding: 18px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 14px; font-size: var(--text-lg); }
+    .grid { display: grid; grid-template-columns: minmax(360px, 1fr) 130px 130px 120px; gap: 12px; align-items: end; }
+    label { display: grid; gap: 6px; color: var(--ink-secondary); font-size: var(--text-sm); font-weight: 600; }
+    input[type="url"], input[type="number"], input[type="search"], select { width: 100%; min-height: 38px; padding: 8px 10px; }
+    .checkbox { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--ink); font-weight: 500; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    #notice { display: none; border-radius: var(--r-md); padding: 11px 12px; margin-top: 12px; white-space: pre-wrap; }
+    #notice.info { display: block; background: var(--accent-tint); }
+    #notice.error { display: block; color: var(--danger); background: var(--danger-tint); }
+    #notice.success { display: block; color: var(--success); background: var(--success-tint); }
+    #preflightSummary[hidden], #largeConfirmWrap[hidden], #suspectConfirmWrap[hidden], #scanCard[hidden] { display: none; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 10px; }
+    .fact { border: 1px solid var(--hairline-soft); background: var(--surface-sunk); border-radius: var(--r-md); padding: 10px; overflow-wrap: anywhere; }
+    .fact b { display: block; margin-bottom: 4px; font-size: var(--text-xs); color: var(--ink-secondary); text-transform: uppercase; letter-spacing: .05em; }
+    .wide { grid-column: span 2; }
+    #preflightWarnings { margin: 12px 0 0; color: var(--warning); }
+    .metrics { display: grid; grid-template-columns: repeat(5, minmax(100px, 1fr)); gap: 10px; }
+    .metric { padding: 12px; background: var(--surface-sunk); border-radius: var(--r-md); }
+    .metric strong { display: block; font-size: 22px; }
+    .metric span { color: var(--ink-secondary); font-size: var(--text-xs); }
+    .progress-track { height: 8px; margin-top: 14px; background: var(--surface-sunk); border-radius: var(--r-pill); overflow: hidden; }
+    #progressFill { height: 100%; width: 0; background: var(--accent); transition: width var(--dur-base) var(--ease-out); }
+    #scanStatus { margin: 10px 0 0; color: var(--ink-secondary); overflow-wrap: anywhere; }
+    .filters { display: grid; grid-template-columns: 130px 1fr 1fr 180px; gap: 10px; margin: 14px 0; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--r-md); }
+    table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+    th, td { text-align: left; vertical-align: top; padding: 11px 10px; border-bottom: 1px solid var(--hairline-soft); }
+    th { position: sticky; top: 0; background: var(--surface-sunk); color: var(--ink-secondary); font-size: var(--text-xs); }
+    th button { border: 0; padding: 0; background: transparent; color: inherit; font-weight: 700; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .score { font-size: 20px; font-weight: 800; }
+    .score.high { color: var(--success); }
+    .score.mid { color: var(--warning); }
+    .score.low { color: var(--danger); }
+    .muted { color: var(--ink-secondary); font-size: var(--text-sm); }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .chip { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-pill); padding: 3px 7px; background: var(--success-tint); color: var(--success); font-size: var(--text-xs); }
+    .chip.missing { background: var(--warning-tint); color: var(--warning); }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .row-actions button { padding: 6px 8px; font-size: var(--text-xs); }
+    #emptyResults { padding: 30px; text-align: center; color: var(--ink-secondary); }
+    @media (max-width: 1050px) {
+      .grid, .filters { grid-template-columns: 1fr 1fr; }
+      .summary-grid, .metrics { grid-template-columns: repeat(2, 1fr); }
+      .wide { grid-column: span 2; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Careers Site Scanner</h1>
+        <p>Discover jobs on one careers site, score them against your resume, and rank the results.</p>
+      </div>
+      <button id="themeToggle" type="button" title="Toggle theme"></button>
+    </header>
+
+    <section class="card" aria-labelledby="setupHeading">
+      <h2 id="setupHeading">1. Confirm the careers site</h2>
+      <div class="grid">
+        <label>Search or listing URL
+          <input id="scanUrl" type="url" placeholder="https://careers.example.com/jobs" />
+        </label>
+        <label>Posting cap
+          <input id="postingCap" type="number" min="1" max="250" value="100" />
+        </label>
+        <label>Delay per host (ms)
+          <input id="delayMs" type="number" min="1000" max="10000" step="250" value="1000" />
+        </label>
+        <label>Retries
+          <input id="retries" type="number" min="0" max="2" value="2" />
+        </label>
+      </div>
+      <label class="checkbox"><input id="allowListingOnly" type="checkbox" /> Allow scoring from listing-only summaries when no full description is available</label>
+      <div class="actions">
+        <button id="inspectBtn" class="primary" type="button">Inspect URL</button>
+        <button id="openUrlBtn" type="button">Open URL manually</button>
+      </div>
+      <div id="notice" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="preflightSummary" class="card" hidden aria-labelledby="confirmHeading">
+      <h2 id="confirmHeading">2. Review before scanning</h2>
+      <div class="summary-grid">
+        <div class="fact"><b>Domain</b><span id="pfDomain"></span></div>
+        <div class="fact"><b>Adapter</b><span id="pfPlatform"></span></div>
+        <div class="fact"><b>Estimated postings</b><span id="pfTotal"></span></div>
+        <div class="fact"><b>AI provider</b><span id="pfProvider"></span></div>
+        <div class="fact wide"><b>Normalized URL</b><span id="pfUrl"></span></div>
+        <div class="fact"><b>Posting cap</b><span id="pfCap"></span></div>
+        <div class="fact"><b>Expected scoring calls</b><span id="pfCalls"></span></div>
+        <div class="fact"><b>Estimated token usage</b><span id="pfTokens"></span></div>
+        <div class="fact"><b>Estimated cost</b><span id="pfCost"></span></div>
+        <div class="fact wide"><b>Visible filters</b><span id="pfFilters"></span></div>
+        <div class="fact wide"><b>Observed listing and posting origins</b><span id="pfOrigins"></span></div>
+      </div>
+      <p id="preflightWarnings"></p>
+      <label id="largeConfirmWrap" class="checkbox" hidden><input id="largeConfirm" type="checkbox" /> I confirm this larger scan and its estimated AI calls.</label>
+      <label id="suspectConfirmWrap" class="checkbox" hidden><input id="suspectConfirm" type="checkbox" /> Listing detection may have failed on this page. Scan anyway, accepting an incomplete result.</label>
+      <div class="actions">
+        <button id="startBtn" class="primary" type="button">Start scan</button>
+      </div>
+    </section>
+
+    <section id="scanCard" class="card" hidden aria-labelledby="progressHeading">
+      <h2 id="progressHeading">3. Scan progress</h2>
+      <div class="metrics">
+        <div class="metric"><strong id="pagesCount">0</strong><span>Pages discovered</span></div>
+        <div class="metric"><strong id="discoveredCount">0</strong><span>Jobs discovered</span></div>
+        <div class="metric"><strong id="hydratedCount">0</strong><span>Jobs hydrated</span></div>
+        <div class="metric"><strong id="scoredCount">0</strong><span>Jobs scored</span></div>
+        <div class="metric"><strong id="failureCount">0</strong><span>Failures / skipped</span></div>
+        <div class="metric"><strong id="tokensCount">0</strong><span>Tokens used so far</span></div>
+        <div class="metric"><strong id="costCount">$0.00</strong><span>Estimated cost so far</span></div>
+      </div>
+      <div class="progress-track" aria-hidden="true"><div id="progressFill"></div></div>
+      <p id="scanUsage" aria-live="polite"></p>
+      <p id="scanStatus"></p>
+      <div class="actions">
+        <button id="pauseBtn" type="button">Pause</button>
+        <button id="resumeBtn" type="button">Resume</button>
+        <button id="cancelBtn" class="danger" type="button">Cancel</button>
+        <button id="blockedPageBtn" type="button" hidden>Open blocked page</button>
+        <button id="exportBtn" type="button">Export CSV</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="resultsHeading">
+      <h2 id="resultsHeading">Ranked results</h2>
+      <div class="filters">
+        <label>Minimum score
+          <input id="minScore" type="number" min="0" max="100" value="0" />
+        </label>
+        <label>Title contains
+          <input id="titleFilter" type="search" placeholder="Support, engineer..." />
+        </label>
+        <label>Location contains
+          <input id="locationFilter" type="search" placeholder="Remote, Seattle..." />
+        </label>
+        <label>Status
+          <select id="statusFilter">
+            <option value="">All statuses</option>
+            <option value="scored">Scored</option>
+            <option value="discovered">Discovered</option>
+            <option value="ready_to_score">Ready to score</option>
+            <option value="score_failed">Score failed</option>
+            <option value="insufficient_description">Insufficient description</option>
+            <option value="expired">Expired</option>
+            <option value="unsupported_pdf">Unsupported PDF</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><button data-sort="score" type="button">Score</button></th>
+              <th><button data-sort="title" type="button">Title</button></th>
+              <th><button data-sort="company" type="button">Company</button></th>
+              <th><button data-sort="location" type="button">Location</button></th>
+              <th><button data-sort="postedDate" type="button">Posted</button></th>
+              <th>Keywords</th>
+              <th><button data-sort="status" type="button">Status</button></th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+        <div id="emptyResults">No scan results yet.</div>
+      </div>
+    </section>
+  </main>
+  <script src="theme.js"></script>
+  <script src="job-search.js"></script>
+</body>
+</html>
