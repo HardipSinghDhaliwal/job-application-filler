@@ -48,12 +48,14 @@ function drawGrid() {
   }
 }
 
-function sourcesTextOf(data) {
-  return [data.baseResumeTex, data.resume, data.instructions, data.resumeFacts, data.email, data.phone, data.linkedin, data.portfolio, data.jobTitle]
+// Sources follow the resume source switch, exactly like the popup's check.
+function sourcesTextOf(data, ctx) {
+  return [ctx.text, ctx.mode === 'tex' ? data.baseResumeTex : '', ctx.mode === 'none' ? data.resume : '',
+    data.instructions, data.resumeFacts, data.email, data.phone, data.linkedin, data.portfolio, data.jobTitle]
     .filter(Boolean).join('\n');
 }
 
-async function runOne(posting, data) {
+async function runOne(posting, data, ctx) {
   const r = results[posting.id] = { running: true, title: posting.title };
   drawGrid();
   const t0 = Date.now();
@@ -67,7 +69,7 @@ async function runOne(posting, data) {
     return r;
   }
   const [after, ats] = await Promise.all([
-    send({ type: 'ANALYZE_JOB', profile: { ...data, resume: tailored.text, pdfBase64: null }, jobDescription: posting.text }),
+    send({ type: 'ANALYZE_JOB', profile: { ...data, resume: tailored.text, pdfBase64: null, resumeSource: 'text' }, jobDescription: posting.text }),
     send({ type: 'ATS_TEXT_CHECK', source: tailored.text })
   ]);
 
@@ -75,20 +77,22 @@ async function runOne(posting, data) {
   const report = JafCheck.buildReport(tailored.text, {
     jobTitle,
     questions: tailored.questions || [],
-    baseSrc: data.baseResumeTex,
-    sourcesText: sourcesTextOf(data),
+    baseSrc: ctx.mode === 'tex' ? data.baseResumeTex : '',
+    sourcesText: sourcesTextOf(data, ctx),
     profile: data,
     extractedText: ats && !ats.error ? ats.text : null,
     atsError: ats && ats.error
   });
 
+  report.mode = ctx.mode;
   const parsed = JafCheck.parse(tailored.text);
   const verizon = parsed.roles.find(x => /verizon|customer service support agent/i.test(x.header));
   const verizonFlagged = report.missingDates.some(h => /verizon|customer service support agent/i.test(h));
+  const roles = report.roles || { removed: [], added: [], dateChanged: [] };   // null in PDF mode
   const roleProblems = [
-    ...report.roles.removed.map(x => 'removed: ' + x),
-    ...report.roles.added.map(x => 'added: ' + x),
-    ...report.roles.dateChanged.map(x => `date changed: ${x.role} (${x.from || 'none'} → ${x.to || 'none'})`)
+    ...roles.removed.map(x => 'removed: ' + x),
+    ...roles.added.map(x => 'added: ' + x),
+    ...roles.dateChanged.map(x => `date changed: ${x.role} (${x.from || 'none'} → ${x.to || 'none'})`)
   ];
   if (!verizon) roleProblems.push('Verizon role not found');
   else if (verizon.dates) roleProblems.push('Verizon got a date: ' + verizon.dates);
@@ -98,7 +102,7 @@ async function runOne(posting, data) {
   r.criteria = {
     role: { pass: report.targetRole.status === 'yes', note: `${report.targetRole.status}: "${report.targetRole.opening.slice(0, 80)}" (posting: ${jobTitle})` },
     numbers: { pass: report.newNumbers.length === 0, note: report.newNumbers.length ? report.newNumbers.map(n => `${n.number} in "${n.context.slice(0, 60)}"`).join('; ') : 'none' },
-    roles: { pass: roleProblems.length === 0, note: roleProblems.length ? roleProblems.join('; ') : `${parsed.roles.length} roles kept, dates unchanged` },
+    roles: { pass: roleProblems.length === 0, note: roleProblems.length ? roleProblems.join('; ') : (report.roles ? `${parsed.roles.length} roles kept, dates unchanged` : `${parsed.roles.length} roles; Verizon undated (PDF mode: role list not compared)`) },
     skills: { pass: report.skills.inRange && !report.skills.duplicates.length, note: `${report.skills.count} skills` + (report.skills.duplicates.length ? '; duplicates: ' + report.skills.duplicates.join(', ') : '') },
     ats: { pass: report.ats.status === 'ok' || (report.ats.status === 'issues' && !report.ats.junk.length), note: report.ats.status === 'skipped' ? 'not run: ' + report.ats.error : (report.ats.junk.length ? `${report.ats.junk.length} junk (${[...new Set(report.ats.junk.map(j => j.code))].join(', ')})` : 'clean') + (report.ats.missingContacts.length ? '; missing ' + report.ats.missingContacts.join(', ') : '') },
     scores: { pass: typeof beforeScore === 'number' && typeof afterScore === 'number', note: `${beforeScore ?? '—'} → ${afterScore ?? '—'}` }
@@ -149,19 +153,21 @@ $('runBtn').addEventListener('click', async () => {
   $('runs').textContent = '';
   for (const k of Object.keys(results)) delete results[k];
   const data = await chrome.storage.local.get(PROFILE_KEYS);
-  if (!data.baseResumeTex) {
-    $('status').textContent = 'No Resume LaTeX Source saved in Settings. Paste your base .tex there first.';
+  const ctx = await send({ type: 'RESUME_CONTEXT' });
+  if (!ctx || ctx.error || ctx.mode === 'none') {
+    $('status').textContent = 'No resume saved. Paste your LaTeX source or upload a PDF in Settings first.';
     btn.disabled = false;
     return;
   }
+  const modeLabel = ctx.mode === 'tex' ? 'LaTeX source' : 'uploaded PDF';
   for (const posting of JAF_TEST_POSTINGS) {
-    $('status').textContent = `Running ${posting.title}…`;
-    await runOne(posting, data);
+    $('status').textContent = `Running ${posting.title} (resume source: ${modeLabel})…`;
+    await runOne(posting, data, ctx);
     drawGrid();
     drawRun(posting);
   }
   const all = JAF_TEST_POSTINGS.every(p => results[p.id]?.criteria && Object.values(results[p.id].criteria).every(c => c.pass));
-  $('status').textContent = all ? 'All criteria passed.' : 'Some criteria failed. See details below.';
+  $('status').textContent = (all ? 'All criteria passed' : 'Some criteria failed. See details below') + ` (resume source: ${modeLabel}).`;
   $('status').className = all ? 'pass' : 'fail';
   btn.disabled = false;
   $('copyBtn').disabled = false;
@@ -172,7 +178,7 @@ $('copyBtn').addEventListener('click', async () => {
   for (const p of JAF_TEST_POSTINGS) {
     const r = results[p.id];
     if (!r) continue;
-    out[p.id] = { title: p.title, error: r.error, jobTitle: r.jobTitle, scores: [r.beforeScore, r.afterScore], criteria: r.criteria, report: r.report, latex: r.latex, extractedText: r.extractedText };
+    out[p.id] = { resumeSource: r.report?.mode || '', title: p.title, error: r.error, jobTitle: r.jobTitle, scores: [r.beforeScore, r.afterScore], criteria: r.criteria, report: r.report, latex: r.latex, extractedText: r.extractedText };
   }
   await navigator.clipboard.writeText(JSON.stringify(out, null, 2));
   $('copyBtn').textContent = 'Copied';

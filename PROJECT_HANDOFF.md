@@ -7,7 +7,23 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.52.0
+## Version: 1.53.0
+
+- **v1.53.0 — Resume source switch (LaTeX source | Uploaded PDF):**
+  - Setting `resumeSource` ('tex' | 'pdf', SYNC/settings). `JafCheck.resumeSourceOf(st)` resolves it: the saved
+    choice wins when that resume exists, else the .tex, else the PDF, else 'none'.
+  - `resume-source.js` (`JafResumeSource.mount(el)`): the two-button switch, mounted in Settings
+    (`#resumeSourceSwitch`, top of the Resume card) and the popup Tailor section (`#tailorResumeSource`).
+    Both follow `chrome.storage.onChanged`; an option with nothing saved is disabled.
+  - Background: `profileText()` leaves `RESUME_SLOT`; `callProvider()` (now async) fills it via
+    `resolveResumeContent()`. LaTeX → the .tex's text, no PDF. PDF → Claude/Gemini get the PDF itself (no text),
+    other providers get the PDF's extracted text. Mode 'text' (internal) = use `profile.resume` as given:
+    the popup's after-score and job-scan's batch set it.
+  - Tailoring: LaTeX → `systemLatexEdit` + template; PDF → `systemLatex` from the PDF (no template).
+  - `getBaseResumePdf({from})`: LaTeX → compiled .tex (strict: no silent fallback to the uploaded PDF);
+    PDF → the uploaded file. Settings prebuilds the LaTeX PDF with `from: 'tex'` regardless of the switch.
+  - `RESUME_CONTEXT` message → `{mode, text}`; the Resume check and self-test use it (roles are compared
+    only against a LaTeX base; PDF mode says "not compared").
 
 - **v1.52.0 — the saved .tex is the single resume source:**
   - `getBaseResumePdf()` / `BASE_RESUME_PDF` (background.js): compiles `baseResumeTex` once per change and

@@ -130,6 +130,7 @@
     aiProvider:          { tier: SYNC, group: 'settings' },
     qualityProvider:     { tier: SYNC, group: 'settings' },
     fastProvider:        { tier: SYNC, group: 'settings' },
+    resumeSource:        { tier: SYNC, group: 'settings' },   // 'tex' | 'pdf' — which resume everything uses
     cerebrasModel:       { tier: SYNC, group: 'settings' },
     openrouterModel:     { tier: SYNC, group: 'settings' },
     deepseekModel:       { tier: SYNC, group: 'settings' },

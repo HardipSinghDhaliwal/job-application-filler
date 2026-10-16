@@ -1254,6 +1254,7 @@ async function jobScanScore(state) {
     }[provider];
     if (!providerKey) throw new Error(`No API key is configured for the ${provider} scoring provider.`);
     profile.resume = await resolveScoringResumeText(profile);
+    profile.resumeSource = 'text';   // score every job against this one extracted text
     delete profile.pdfBase64;
   }
 
