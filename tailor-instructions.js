@@ -427,7 +427,7 @@ C10. REPORT: with instructions present, the R9 JSON line has this shape (up to 8
       from = entry.start + a.from;
       to = entry.start + a.to;
     }
-    let next = oldDates;
+    let next;
     if (fact.end && PRESENT_RE.test(oldDates)) next = oldDates.replace(/present|current/i, E(fact.end));
     else if (fact.start && fact.end) next = E(fact.start) + dashOf(tex) + E(fact.end);
     else if (fact.end && /\d{4}/.test(oldDates)) next = oldDates.replace(/\s*$/, '') + dashOf(tex) + E(fact.end);
