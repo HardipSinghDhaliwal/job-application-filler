@@ -2,7 +2,7 @@
 importScripts(
   'storage.js', 'latex-guard.js',
   'sync-auth.js', 'sync-api.js', 'sync-crypto.js',
-  'sync-jobs.js', 'sync-settings.js', 'sync-secure.js', 'sync-engine.js',
+  'sync-jobs.js', 'sync-merge.js', 'sync-settings.js', 'sync-secure.js', 'sync-engine.js',
   'usage-tracking.js', 'bg-lib.js', 'job-scan.js', 'resume-check.js', 'tailor-instructions.js'
 );
 

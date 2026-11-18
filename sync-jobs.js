@@ -191,6 +191,7 @@
     if (!user?.id) return { skipped: 'signed-out' };
 
     const deviceId = await JafStorage.deviceId();
+    const snap = await JafStorage.dirtySnapshot();
     const meta = await JafStorage.getMeta();
     const since = full ? null : meta.jobsCursor;
 
@@ -247,7 +248,7 @@
     const newest = [...remote.map(r => r.updatedAt), ...toPush.map(r => r.updatedAt)]
       .filter(Boolean).sort().pop();
     if (newest) await JafStorage.setMeta({ jobsCursor: newest });
-    await JafStorage.clearDirty('jobs');
+    await JafStorage.clearDirty('jobs', snap);
 
     return { pulled: remote.length, pushed: toPush.length, total: merged.filter(r => !r.deletedAt).length };
   }

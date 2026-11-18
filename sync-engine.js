@@ -120,10 +120,15 @@
 
       const errors = Object.values(result).filter(r => r?.error);
       const offline = errors.some(e => e.offline);
+      // A profile conflict (only possible for data from before per-field
+      // times) used to be reported as 'ok', and the profile then never synced
+      // again. Show it: Settings opens the chooser from this status.
+      const conflict = !errors.length && result.profile?.conflict ? result.profile : null;
       await setStatus({
-        state: errors.length ? (offline ? 'offline' : 'error') : 'ok',
+        state: errors.length ? (offline ? 'offline' : 'error') : conflict ? 'conflict' : 'ok',
         at: nowIso(),
-        message: errors[0]?.error || ''
+        message: errors[0]?.error || '',
+        conflict
       });
       return result;
     } catch (error) {
