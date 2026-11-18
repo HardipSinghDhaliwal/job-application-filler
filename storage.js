@@ -123,7 +123,7 @@
     resumeTexHash:       { tier: ENCRYPT, group: 'secure' },   // Resume Text was generated from the .tex
     pdfBase64:           { tier: ENCRYPT, group: 'secure', large: true },
     pdfName:             { tier: ENCRYPT, group: 'secure' },
-    tailoredHistory:     { tier: ENCRYPT, group: 'secure', large: true },
+    tailoredHistory:     { tier: ENCRYPT, group: 'secure', large: true },   // entries carry the instructions used
 
     // ── Extension settings ───────────────────────────────── sync/settings ──
     theme:               { tier: SYNC, group: 'settings' },
@@ -139,6 +139,7 @@
     smartCLEnabled:      { tier: SYNC, group: 'settings' },
     axTreeEnabled:       { tier: SYNC, group: 'settings' },
     savedSoqPrompt:      { tier: SYNC, group: 'settings' },
+    tailorInstructionPresets: { tier: SYNC, group: 'settings' },   // [{id, text, on}] reusable tailoring instructions
     autopilotConfig:     { tier: SYNC, group: 'settings' },
     usageBudgetEnabled:  { tier: SYNC, group: 'settings' },
     usageBudgetScope:    { tier: SYNC, group: 'settings' },
@@ -184,6 +185,8 @@
     savedJobDesc:            { tier: LOCAL },
     savedCoverDesc:          { tier: LOCAL },
     savedTailorDesc:         { tier: LOCAL },
+    tailorInstructionsDraft: { tier: LOCAL },   // the Instructions box; personal details, so it never leaves this device
+    lastTailorInstructions:  { tier: LOCAL },   // {text, hash, report, compare, baseUpdate, decision} for the last run
     savedRecipient:          { tier: LOCAL },
     // Autopilot runtime. A synced queue would have two devices auto-applying
     // to the same posting, so run state stays where the run happens.

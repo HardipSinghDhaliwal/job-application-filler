@@ -605,6 +605,18 @@ FIELDS.forEach(id => {
   if (el.tagName === 'SELECT') el.addEventListener('change', () => autosaveField(id, el));
 });
 
+// The popup can change the resume fields while Settings is open ("Update base
+// resume", "Save to Resume Facts"). Show the new value, or Save / a blur here
+// would write the stale copy back over it. A field being edited is left alone.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  for (const id of ['baseResumeTex', 'resumeFacts', 'resume']) {
+    const el = document.getElementById(id);
+    if (!changes[id] || !el || document.activeElement === el) continue;
+    el.value = changes[id].newValue || '';
+  }
+});
+
 // ── Provider-scoped API key rows ───────────────────────────────────────────
 // Six password fields render as six identical rows of dots. Only the ones
 // backing a selected provider are shown; the rest stay one click away and

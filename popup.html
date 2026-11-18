@@ -658,6 +658,16 @@
       </div>
       <textarea id="tailorJobDesc" rows="4" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
 
+      <!-- Per-run instructions: what to change while tailoring. Kept apart from
+           the job description everywhere, including in the prompt. -->
+      <div style="display:flex;align-items:center;gap: var(--sp-2);margin: var(--sp-2) 0 var(--sp-1);">
+        <label for="tailorInstructions" class="cover-label" style="margin-bottom: 0">Instructions <span style="font-weight:400;color:var(--ink-secondary);">(optional)</span></label>
+        <button class="btn-sm" id="tailorPresetSave" style="margin-left: auto;flex:none;" title="Save the text in the box as a preset you can tick on and off">+ Save as preset</button>
+      </div>
+      <div id="tailorPresets" style="display:flex;flex-wrap:wrap;gap: var(--sp-1);margin-bottom: var(--sp-1);"></div>
+      <textarea id="tailorInstructions" rows="3" maxlength="4000" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:vertical;" placeholder="e.g. Add my new role: IT Analyst at Acme, Fresno CA, started Oct 2026. I reset passwords and image laptops.&#10;Keep it to one page.&#10;Lead with my Security+ and help desk experience.&#10;Remove the Face Recognition project for this one."></textarea>
+      <div id="tailorInstrStale" style="display:none;font-size: var(--text-xs);color:var(--ink-secondary);font-style:italic;margin-top: var(--sp-1);">Instructions changed since the resume below was made. Tailor again to apply them.</div>
+
       <!-- Output format picker (retired — LaTeX-only per user preference) -->
       <div class="ab-row" style="margin-top: var(--sp-2);display:none">
         <button class="ab-btn active" id="tailorFmtTextBtn" title="ATS-safe text that exports as a professionally formatted PDF — no Overleaf needed. Upload to the page, attach to emails, or download.">Plain (ATS)</button>
@@ -700,6 +710,7 @@
             <button class="btn-sm" id="tailorCheckRerun" style="flex:none;">Re-check</button>
           </div>
           <div id="tailorCheckStale" style="display:none;color:var(--ink-secondary);font-style:italic;margin-bottom: var(--sp-1);">You edited the resume since this check. Press Re-check.</div>
+          <div id="tailorInstrBox" style="display:none;line-height:1.45;margin-bottom: var(--sp-2);padding-bottom: var(--sp-2);border-bottom:1px solid var(--hairline);"></div>
           <div id="tailorCheckList" style="line-height:1.45;"></div>
           <div id="tailorCheckQuestions" style="line-height:1.4;"></div>
         </div>
@@ -780,6 +791,8 @@
   <script src="panel-context.js"></script>
   <script src="latex-guard.js"></script>
   <script src="resume-check.js"></script>
+  <script src="tailor-instructions.js"></script>
+  <script src="tailor-instructions-ui.js"></script>
   <script src="resume-source.js"></script>
   <script src="storage.js"></script>
   <script src="popup.js"></script>
