@@ -7,7 +7,33 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.53.0
+## Version: 1.54.0
+
+- **v1.54.0 — Tailoring instructions (per-run "Instructions (optional)" box):**
+  - `tailor-instructions.js` (`JafInstr`, pure, loaded by background + popup + tests): combine box + ticked
+    presets, hash, `neutralize()` (turns `===` / `%%JAF-REPORT` in the JD and the instructions into harmless text),
+    the C1–C10 rules, `parseReport()`, `presentConflicts()`, `escapeTyped()`, `roleCompare()`, `buildBaseUpdate()`
+    (clones an existing entry's markup — `\textbf{..} \hfill ..\\` or `\resumeSubheading` — and runs every typed
+    value through `JafLatex.escapeText`; roles, projects, certifications, date updates; anything else → Resume Facts).
+  - `handleTailorResume(..., instructions)`: with instructions, C1–C10 go before FINAL VALIDATION and a
+    `=== CANDIDATE INSTRUCTIONS ===` section goes before the JD section in the user message. Without
+    instructions the prompt is unchanged (the JD is still neutralized). Returns `{text, questions, instructions,
+    instructionsHash}`; the R9 JSON gains an `instructions` object (applied, notApplied, conflicts, newFacts).
+    The "Present" conflict and LaTeX escaping of typed text are also done in code.
+  - Popup (`tailor-instructions-ui.js`): box (draft `tailorInstructionsDraft`, LOCAL), presets
+    (`tailorInstructionPresets`, SYNC/settings), "Instructions applied" block in the Resume check (applied / not
+    applied / conflicts / pages / new-role checks / base-vs-this-resume table), and the base-update card with a
+    .tex diff: "Update base resume" | "This resume only". Nothing touches the base without that click.
+    `lastTailorInstructions` (LOCAL) holds the last run; stale note when the box changes after a run.
+  - Revision pass reuses the last run's instructions. Smart Apply uses ticked presets only.
+  - No tailoring result cache exists (every Tailor is a fresh AI call); the hash is stored on the last run and on
+    each `tailoredHistory` entry (`instructions`, `instructionsHash`).
+  - Fixed: popup `saveTailoredHistory()` read `lastTailoredResume`, which the LaTeX-only popup never writes.
+  - `ATS_TEXT_CHECK` now also returns `pages` (offscreen pdf.js `numPages`).
+  - Settings follows `baseResumeTex` / `resumeFacts` / `resume` changes made from the popup, so a stale open
+    Settings tab can't write the old value back.
+  - Tests: `node tests/tailor-instructions.test.js` (no AI); `tests/tailor-test.html` → "Run instruction tests"
+    (5 scenarios, about 5 AI calls + 2 compiles).
 
 - **v1.53.0 — Resume source switch (LaTeX source | Uploaded PDF):**
   - Setting `resumeSource` ('tex' | 'pdf', SYNC/settings). `JafCheck.resumeSourceOf(st)` resolves it: the saved

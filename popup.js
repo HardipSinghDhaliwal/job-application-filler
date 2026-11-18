@@ -1086,8 +1086,10 @@ document.getElementById('certsUploadBtn').addEventListener('click', async () => 
 
 // ── Resume history: save the exact version used for each application ─────────
 async function saveTailoredHistory() {
-  const s = await chrome.storage.local.get(['lastTailorScores', 'lastTailoredResume', 'lastTailorCL', 'tailoredHistory']);
-  const resumeText = (s.lastTailoredResume || '').trim();
+  const s = await chrome.storage.local.get(['lastTailorScores', 'lastTailoredLatex', 'lastTailoredResume', 'lastTailorCL', 'tailoredHistory', 'lastTailorInstructions']);
+  // The popup is LaTeX-only: the result lives in lastTailoredLatex.
+  const resumeText = (s.lastTailoredLatex || s.lastTailoredResume || '').trim();
+  const instr = s.lastTailorInstructions || {};
   if (!resumeText) return;
   const info = s.lastTailorScores || {};
   const entry = {
@@ -1098,7 +1100,9 @@ async function saveTailoredHistory() {
     scoreBefore: info.before ?? null,
     scoreAfter:  info.after  ?? null,
     resumeText,
-    coverLetter: (s.lastTailorCL || '').trim()
+    coverLetter: (s.lastTailorCL || '').trim(),
+    instructions: instr.text || '',
+    instructionsHash: instr.text ? instr.hash : ''
   };
   let hist = s.tailoredHistory || [];
   // Drop identical same-day saves for the same company
@@ -1168,7 +1172,7 @@ function startAtsTextCheck(source) {
   return chrome.runtime.sendMessage({ type: 'ATS_TEXT_CHECK', source })
     .then(r => {
       if (r && r.pdfBase64) lastCompiled = { key: srcKey(source), b64: r.pdfBase64 };
-      return (r && !r.error && typeof r.text === 'string') ? { text: r.text } : { error: (r && r.error) || 'compile failed' };
+      return (r && !r.error && typeof r.text === 'string') ? { text: r.text, pages: r.pages ?? null } : { error: (r && r.error) || 'compile failed' };
     })
     .catch(e => ({ error: (e && e.message) || 'compile failed' }));
 }
@@ -1201,6 +1205,7 @@ async function runResumeCheck({ source, questions = [], jobTitle = '', data = {}
   }
   report.sourceKey = srcKey(source);
   report.mode = ctx.mode || '';
+  report.pages = ats.pages ?? null;
   report.saved = [];
   tailorCheck = report;
   chrome.storage.local.set({ lastTailorCheck: report });
@@ -1334,7 +1339,9 @@ function updateCheckStale() {
 }
 
 // Restore state across popup opens
-chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'savedTailorDesc', 'lastTailorCL', 'lastTailorScores', 'baseResumeTex', 'lastTailorCheck'], (d) => {
+chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailoredFormat', 'savedTailorDesc', 'lastTailorCL', 'lastTailorScores', 'baseResumeTex', 'lastTailorCheck', 'lastTailorInstructions'], (d) => {
+  // Set here, not only in mount(), so the render below never races mount's read.
+  if (globalThis.JafInstrUI && d.lastTailorInstructions) JafInstrUI.state = d.lastTailorInstructions;
   if (d.savedTailorDesc) document.getElementById('tailorJobDesc').value = d.savedTailorDesc;
   tailorFormat = 'latex'; // LaTeX-only
   refreshTailorFormatUI();
@@ -1354,9 +1361,16 @@ chrome.storage.local.get(['lastTailoredResume', 'lastTailoredLatex', 'lastTailor
     // refreshTailorFormatUI() fills the preview from storage asynchronously;
     // a storage read issued after it resolves after it, so the "edited since
     // this check" note compares against the restored text.
-    chrome.storage.local.get(tailorStorageKey(), () => renderResumeCheck(tailorCheck));
+    chrome.storage.local.get(tailorStorageKey(), () => {
+      renderResumeCheck(tailorCheck);
+      globalThis.JafInstrUI?.render(tailorCheck.pages ?? null);
+      globalThis.JafInstrUI?.updateStale();
+    });
   }
 });
+
+globalThis.JafInstrUI?.mount();
+document.getElementById('tailorPreview')?.addEventListener('input', () => globalThis.JafInstrUI?.updateStale());
 
 if (globalThis.JafResumeSource) JafResumeSource.mount(document.getElementById('tailorResumeSource'));
 
@@ -1494,13 +1508,18 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
     clStatus.style.color = 'var(--ink-secondary)';
   }
 
+  // Box + ticked presets. Sent apart from the job description; the
+  // background keeps them in separate, labeled prompt sections.
+  const instructions = includeResume && globalThis.JafInstrUI ? JafInstrUI.current() : '';
+
   // Fire the AI calls in parallel: resume + cover letter + baseline ATS score
   const resumeReq = includeResume
     ? chrome.runtime.sendMessage({
         type: 'GENERATE_TAILORED_RESUME',
         profile: data,
         jobDescription: jobDesc,
-        format: tailorFormat
+        format: tailorFormat,
+        instructions
       }).catch(e => ({ error: e.message }))
     : Promise.resolve(null);
 
@@ -1549,6 +1568,9 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   preview.value = result.text;
   chrome.storage.local.set({ [tailorStorageKey()]: result.text });
   updateTailoredHint(result.text);
+  if (globalThis.JafInstrUI) {
+    await JafInstrUI.prepare({ text: result.text, used: instructions, hash: result.instructionsHash, report: result.instructions || null });
+  }
 
   // Compile + extract text for the Resume check while the after-score runs.
   const atsReq = startAtsTextCheck(result.text);
@@ -1570,6 +1592,7 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   btn.textContent = '⏳ Checking resume...';
   statusEl.textContent = '⏳ Checking resume...';
   await runResumeCheck({ source: result.text, questions: result.questions || [], jobTitle: tailorScores.jobTitle, data, atsReq });
+  globalThis.JafInstrUI?.render(tailorCheck?.pages ?? null);
 
   btn.disabled = false;
   btn.textContent = '✨ Tailor Resume + Cover Letter';
@@ -1606,7 +1629,8 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
       jobDescription: jobDesc,
       format: 'latex',
       fixKeywords: missing,
-      currentDraft: draft
+      currentDraft: draft,
+      instructions: globalThis.JafInstrUI?.state?.text || ''
     });
   } catch (e) {
     result = { error: e.message };
@@ -1635,8 +1659,14 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
   chrome.storage.local.set({ lastTailorScores: tailorScores });
   renderTailorScores(tailorScores);
 
+  if (globalThis.JafInstrUI) {
+    const prev = JafInstrUI.state;
+    await JafInstrUI.prepare({ text: result.text, used: prev?.text || '', hash: result.instructionsHash, report: result.instructions || null, keep: prev });
+  }
+
   btn.textContent = '⏳ Checking resume...';
   await runResumeCheck({ source: result.text, questions: result.questions || [], jobTitle: tailorScores.jobTitle || '', data });
+  globalThis.JafInstrUI?.render(tailorCheck?.pages ?? null);
 
   btn.disabled = false;
   btn.textContent = '🔧 Work these into my resume';

@@ -43,10 +43,24 @@
     <tbody id="grid"></tbody>
   </table>
   <div id="runs"></div>
+
+  <h1 style="margin-top: 32px;">Instructions Self-Test</h1>
+  <p class="sub">The five Part 5 scenarios for the tailoring Instructions box, against the Help desk posting. About 5 AI calls and 2 LaTeX compiles. Nothing is saved: no history, no base-resume change, no Resume Facts.</p>
+  <div class="bar">
+    <button class="primary" id="instrRunBtn">Run instruction tests</button>
+    <span id="instrStatus"></span>
+  </div>
+  <table>
+    <thead><tr><th>Scenario</th><th>Result</th></tr></thead>
+    <tbody id="instrGrid"></tbody>
+  </table>
 </main>
 <script src="../theme.js"></script>
+<script src="../latex-guard.js"></script>
 <script src="../resume-check.js"></script>
+<script src="../tailor-instructions.js"></script>
 <script src="postings.js"></script>
 <script src="tailor-test.js"></script>
+<script src="instructions-test.js"></script>
 </body>
 </html>

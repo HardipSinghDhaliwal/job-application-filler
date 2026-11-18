@@ -32,7 +32,7 @@ async function extractPdfText(pdfBase64, maxChars) {
       length += pageText.length + 2;
       page.cleanup();
     }
-    return pages.join('\n\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, limit);
+    return { text: pages.join('\n\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, limit), pages: documentHandle.numPages };
   } finally {
     await documentHandle.destroy().catch(() => {});
   }
@@ -41,7 +41,7 @@ async function extractPdfText(pdfBase64, maxChars) {
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.target !== 'pdf-offscreen' || message?.type !== 'PARSE_PDF_TEXT') return false;
   extractPdfText(message.pdfBase64, message.maxChars)
-    .then(text => sendResponse({ text }))
+    .then(({ text, pages }) => sendResponse({ text, pages }))
     .catch(error => sendResponse({ error: error.message || String(error) }));
   return true;
 });

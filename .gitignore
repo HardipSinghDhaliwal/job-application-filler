@@ -1,2 +1,20 @@
+# Working notes kept out of the repo
 UI_AUDIT_PHASE1.md
 UI_AUDIT_PHASE1_VERIFIED.md
+
+# Scratch output and old history snapshots
+tmp/
+*.bundle
+
+# Settings backups exported from the extension (contain profile data)
+job-filler-backup-*.json
+
+# Secrets: never commit
+.env
+.env.*
+*.pem
+*.key
+
+# Tooling
+node_modules/
+.DS_Store
