@@ -7,7 +7,16 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.56.0
+## Version: 1.57.0
+
+- **v1.57.0 — history sync per run (Nov 2026):** `sync-history.js` (runs inside `JafSyncSecure.sync`, needs the
+  unlocked key). tailoredHistory is no longer one 400 KB–1 MB blob: each entry is an encrypted secure_blobs row
+  `th:<id>`, plus an encrypted `th:index` (`entries {id:{hash,date}}`, `tombstones {id:t}`). Rows are pushed
+  before the index; only changed entries go up and only missing ones come down. Deletes/cap drops = tombstones
+  (row deleted, tombstone pruned after 90 days). Migration from the old `tailoredHistory` blob runs once,
+  verifies the index before setting `syncHistoryState.migratedAt`, and never deletes the old blob; entries an
+  older build still writes there are merged in. Per-field merge for profiles/pii and the "list names first,
+  download only what to merge" change shipped in v1.55.0.
 
 - **v1.56.0 — structure (Nov 2026):** popup.js and background.js split into files under 500 lines, code
   moved verbatim (see File Map). bg-lib.js became docgen.js + page-inject.js, shared with the panel, so
