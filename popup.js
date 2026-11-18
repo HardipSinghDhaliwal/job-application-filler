@@ -244,6 +244,10 @@ function jafNowIso() {
 
 // Route through JafStorage when it is loaded so the write is queued for sync;
 // fall back to a raw write so the popup still works if the module is absent.
+function jafSave(patch) {
+  return globalThis.JafStorage ? JafStorage.set(patch) : chrome.storage.local.set(patch);
+}
+
 async function jafWriteJobs(jobs) {
   if (globalThis.JafStorage) return JafStorage.set({ [JAF_STORE_KEY]: jobs });
   return chrome.storage.local.set({ [JAF_STORE_KEY]: jobs });
@@ -2529,14 +2533,14 @@ chrome.storage.local.get('smartApplyEnabled', (d) => {
   if (d.smartApplyEnabled === false) document.getElementById('smartApplyToggle').checked = false;
 });
 document.getElementById('smartApplyToggle').addEventListener('change', (e) => {
-  chrome.storage.local.set({ smartApplyEnabled: e.target.checked });
+  jafSave({ smartApplyEnabled: e.target.checked });
 });
 chrome.storage.local.get(['smartResumeEnabled', 'smartCLEnabled'], (d) => {
   if (d.smartResumeEnabled === false) document.getElementById('smartResumeChk').checked = false;
   if (d.smartCLEnabled === false) document.getElementById('smartCLChk').checked = false;
 });
-document.getElementById('smartResumeChk').addEventListener('change', (e) => chrome.storage.local.set({ smartResumeEnabled: e.target.checked }));
-document.getElementById('smartCLChk').addEventListener('change', (e) => chrome.storage.local.set({ smartCLEnabled: e.target.checked }));
+document.getElementById('smartResumeChk').addEventListener('change', (e) => jafSave({ smartResumeEnabled: e.target.checked }));
+document.getElementById('smartCLChk').addEventListener('change', (e) => jafSave({ smartCLEnabled: e.target.checked }));
 
 // Wrap a plain-text cover letter in a clean LaTeX letter so it compiles in the
 // same typography family as the LaTeX resume
@@ -2640,7 +2644,7 @@ function updateSoqEmailHint(text) {
 }
 
 document.getElementById('soqPromptInput').addEventListener('input', (e) => {
-  chrome.storage.local.set({ savedSoqPrompt: e.target.value });
+  jafSave({ savedSoqPrompt: e.target.value });
 });
 
 document.getElementById('soqPreview').addEventListener('input', (e) => {
