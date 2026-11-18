@@ -3018,8 +3018,14 @@ fillBtn.addEventListener('click', async () => {
   setStatus(`🤖 Found ${formFields.length} fields (${autoFilled} auto-answered${axInfo.enriched ? ', ' + axInfo.enriched + ' AX-labeled' : ''}) — asking AI...`, 'loading');
   setProgress(50);
 
+  // SSN never goes to an AI provider: fill it here from the saved SSN, or
+  // leave it for you (listed under "Still needs you"). profile-builder.js.
+  const ssnFields = aiFields.filter(f => isSsnField(f));
+  const ssnFills = ssnLocalFills(ssnFields, data.ssn);
+  const ssnLeft = ssnFields.filter(f => !(String(f.idx) in ssnFills)).map(f => f.label || 'Social Security number');
+
   // Strip frameId before sending to AI (not needed in prompt)
-  const fieldsForAI = aiFields.map(({ frameId, ...f }) => f);
+  const fieldsForAI = aiFields.filter(f => !ssnFields.includes(f)).map(({ frameId, ...f }) => f);
 
   let fills = { data: {} };
   if (fieldsForAI.length > 0) {
@@ -3040,6 +3046,8 @@ fillBtn.addEventListener('click', async () => {
       resetBtn(); return;
     }
   }
+
+  fills.data = Object.assign({}, fills.data, ssnFills);
 
   setProgress(85);
   fillBtn.innerHTML = '<div class="spinner"></div> Filling fields...';
@@ -3097,6 +3105,7 @@ fillBtn.addEventListener('click', async () => {
     });
     unfilled = [...new Set(reportResults.flatMap(r => r.result || []))];
   } catch (_) {}
+  unfilled = [...new Set([...ssnLeft, ...unfilled])];
 
   setProgress(100);
   const pdfNote = pdfFilled ? ' + resume PDF uploaded' : '';
