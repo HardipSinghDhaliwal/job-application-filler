@@ -1,0 +1,116 @@
+{
+ "page": "lever-palantir.html",
+ "profile": "tests/baseline/profile.js",
+ "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable.",
+ "fields": {
+  "name:name": {
+   "q": "Full name",
+   "expect": "Taylor Rivera"
+  },
+  "name:email": {
+   "q": "Email",
+   "expect": "taylor.rivera@example.com"
+  },
+  "name:phone": {
+   "q": "Phone",
+   "expect": "555-010-0199"
+  },
+  "#location-input": {
+   "q": "Current location",
+   "expect": [
+    "Fresno, CA",
+    "Fresno, California",
+    "Fresno, CA, USA",
+    "Fresno, CA, United States",
+    "Fresno, California, United States",
+    "Fresno, California, USA"
+   ]
+  },
+  "name:org": {
+   "q": "Current company",
+   "expect": "Example Systems"
+  },
+  "name:urls[LinkedIn]": {
+   "q": "LinkedIn URL",
+   "expect": "linkedin.com/in/taylor-rivera-example"
+  },
+  "name:urls[GitHub]": {
+   "q": "GitHub URL",
+   "expect": "github.com/taylor-rivera-example",
+   "or_empty": true
+  },
+  "name:urls[Portfolio]": {
+   "q": "Portfolio URL",
+   "expect": "github.com/taylor-rivera-example",
+   "or_empty": true
+  },
+  "cbgroup:cards[a69a985a-eae9-4c14-90fb-b5a4b891523e][field0]": {
+   "q": "Language skills (check all that apply)",
+   "expect": [
+    "English (ENG)",
+    "Spanish (SPA)"
+   ],
+   "required": true
+  },
+  "name:cards[a69a985a-eae9-4c14-90fb-b5a4b891523e][field1]": {
+   "q": "Preferred name",
+   "expect": [
+    "Taylor"
+   ],
+   "or_empty": true
+  },
+  "name:cards[a69a985a-eae9-4c14-90fb-b5a4b891523e][field2]": {
+   "q": "How do you pronounce your name?",
+   "expect": null
+  },
+  "radio:cards[1c719ca9-5069-4afe-9e82-39ca420e0edb][field0]": {
+   "q": "Legally authorized to work in the country?",
+   "expect": "Yes",
+   "required": true
+  },
+  "radio:cards[1c719ca9-5069-4afe-9e82-39ca420e0edb][field1]": {
+   "q": "Require visa sponsorship?",
+   "expect": "No",
+   "required": true
+  },
+  "name:cards[3da58b41-acf5-40a1-945e-c7f047ef8050][field0]": {
+   "q": "University attended",
+   "expect": "California State University - Fresno",
+   "required": true
+  },
+  "name:cards[a6197d84-549e-4a91-8bb0-6af972510013][field0]": {
+   "q": "How did you hear about this opportunity?",
+   "expect": null,
+   "required": true
+  },
+  "name:cards[ce72d538-c9ad-41f3-8e9a-618d40c82e3a][field0]": {
+   "q": "Favorite project or proudest accomplishment (essay)",
+   "expect": null
+  },
+  "name:cards[ce72d538-c9ad-41f3-8e9a-618d40c82e3a][field1]": {
+   "q": "Why Palantir? (essay)",
+   "expect": null
+  },
+  "radio:cards[73796cde-fc01-4758-9002-c85155f3503d][field0]": {
+   "q": "Consent to AI notetakers in interviews",
+   "expect": null,
+   "required": true
+  },
+  "radio:cards[a5557d1f-0fab-4dbd-9059-b8625900049a][field0]": {
+   "q": "Singapore citizen?",
+   "expect": "No",
+   "required": true,
+   "or_empty": true
+  },
+  "radio:cards[a5557d1f-0fab-4dbd-9059-b8625900049a][field1]": {
+   "q": "Singapore permanent resident?",
+   "expect": "No",
+   "required": true,
+   "or_empty": true
+  },
+  "#additional-information": {
+   "q": "Additional information / cover letter",
+   "expect": null
+  }
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "page": "ashby-notion.html",
+ "profile": "tests/baseline/profile.js",
+ "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable.",
+ "fields": {
+  "#_systemfield_name": {
+   "q": "Full Name",
+   "expect": "Taylor Rivera"
+  },
+  "#_systemfield_email": {
+   "q": "Email",
+   "expect": "taylor.rivera@example.com"
+  },
+  "#8039f8aa-c269-467e-bdea-dec068474224": {
+   "q": "Phone",
+   "expect": "555-010-0199"
+  },
+  "pos:text:3": {
+   "q": "Location",
+   "expect": [
+    "Fresno, CA",
+    "Fresno, California",
+    "Fresno, CA, USA",
+    "Fresno, CA, United States",
+    "Fresno, California, United States",
+    "Fresno, California, USA"
+   ]
+  },
+  "#dbb7e595-3d7b-4a1f-b0b6-76497b74b4cb": {
+   "q": "LinkedIn Profile",
+   "expect": "linkedin.com/in/taylor-rivera-example"
+  },
+  "radio:2b3b9529-e78e-4bc9-a510-256d133c2081_b0a5aba8-dbb7-41a9-b548-f72cc3e48956": {
+   "q": "Pronouns",
+   "expect": null
+  },
+  "cb:e01a85db-feaa-42b3-a9ad-69b1dcbbab3f": {
+   "q": "Commit to working from an office on Anchor Days? (checked = Yes; not in profile)",
+   "expect": false
+  },
+  "cb:790b5934-74f5-46f5-897a-675b7f37f2f3": {
+   "q": "Require Notion to sponsor an immigration case? (checked = Yes)",
+   "expect": false
+  },
+  "cb:2b3b9529-e78e-4bc9-a510-256d133c2081_0b3b7773-f6d9-4032-9ab1-368c4164e95a-labeled-checkbox-0": {
+   "q": "How did you hear: LinkedIn",
+   "expect": false
+  },
+  "cb:2b3b9529-e78e-4bc9-a510-256d133c2081_0b3b7773-f6d9-4032-9ab1-368c4164e95a-labeled-checkbox-1": {
+   "q": "How did you hear: Glassdoor",
+   "expect": false
+  },
+  "cb:2b3b9529-e78e-4bc9-a510-256d133c2081_0b3b7773-f6d9-4032-9ab1-368c4164e95a-labeled-checkbox-2": {
+   "q": "How did you hear: Notion Blog",
+   "expect": false
+  },
+  "cb:2b3b9529-e78e-4bc9-a510-256d133c2081_0b3b7773-f6d9-4032-9ab1-368c4164e95a-labeled-checkbox-3": {
+   "q": "How did you hear: Notion Employee",
+   "expect": false
+  },
+  "cb:2b3b9529-e78e-4bc9-a510-256d133c2081_0b3b7773-f6d9-4032-9ab1-368c4164e95a-labeled-checkbox-4": {
+   "q": "How did you hear: Notion Website",
+   "expect": false
+  },
+  "cb:2b3b9529-e78e-4bc9-a510-256d133c2081_0b3b7773-f6d9-4032-9ab1-368c4164e95a-labeled-checkbox-5": {
+   "q": "How did you hear: Billboard/Outdoor Ads",
+   "expect": false
+  },
+  "cb:2b3b9529-e78e-4bc9-a510-256d133c2081_0b3b7773-f6d9-4032-9ab1-368c4164e95a-labeled-checkbox-6": {
+   "q": "How did you hear: Conference or Meetup",
+   "expect": false
+  },
+  "radio:fa485548-e91d-4118-9d57-d788ee400142__systemfield_eeoc_gender": {
+   "q": "Gender (EEO)",
+   "expect": null
+  },
+  "radio:fa485548-e91d-4118-9d57-d788ee400142__systemfield_eeoc_race": {
+   "q": "Race (EEO)",
+   "expect": null
+  },
+  "radio:fa485548-e91d-4118-9d57-d788ee400142__systemfield_eeoc_veteran_status": {
+   "q": "Veteran status (EEO)",
+   "expect": null
+  }
+ }
+}

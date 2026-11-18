@@ -1,0 +1,76 @@
+{
+ "page": "lever-spotify.html",
+ "profile": "tests/baseline/profile.js",
+ "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable.",
+ "fields": {
+  "name:name": {
+   "q": "Full name",
+   "expect": "Taylor Rivera"
+  },
+  "cbgroup:pronouns": {
+   "q": "Pronouns",
+   "expect": []
+  },
+  "cb:customPronounsOption": {
+   "q": "Custom pronouns",
+   "expect": false
+  },
+  "name:email": {
+   "q": "Email",
+   "expect": "taylor.rivera@example.com"
+  },
+  "name:phone": {
+   "q": "Phone",
+   "expect": "555-010-0199"
+  },
+  "#location-input": {
+   "q": "Current location",
+   "expect": [
+    "Fresno, CA",
+    "Fresno, California",
+    "Fresno, CA, USA",
+    "Fresno, CA, United States",
+    "Fresno, California, United States",
+    "Fresno, California, USA"
+   ]
+  },
+  "name:org": {
+   "q": "Current company",
+   "expect": "Example Systems"
+  },
+  "name:urls[LinkedIn]": {
+   "q": "LinkedIn URL",
+   "expect": "linkedin.com/in/taylor-rivera-example"
+  },
+  "name:urls[GitHub]": {
+   "q": "GitHub URL",
+   "expect": "github.com/taylor-rivera-example",
+   "or_empty": true
+  },
+  "name:urls[Portfolio]": {
+   "q": "Portfolio URL",
+   "expect": "github.com/taylor-rivera-example",
+   "or_empty": true
+  },
+  "name:urls[Other]": {
+   "q": "Other website",
+   "expect": null
+  },
+  "cbgroup:cards[92a51f92-d683-4f7b-be57-e25376f60abe][field0]": {
+   "q": "Previously employed by Spotify?",
+   "expect": [
+    "No"
+   ],
+   "required": true,
+   "or_empty": true
+  },
+  "pos:select:24": {
+   "q": "What is your location? (country)",
+   "expect": "United States"
+  },
+  "cb:consent[marketing]": {
+   "q": "Consent to be contacted about future jobs",
+   "expect": false
+  }
+ }
+}
