@@ -494,25 +494,20 @@ Implementation notes:
 
 ---
 
-## Version Control (git bundle — IMPORTANT)
+## Version Control (git — restored Nov 2026)
 
-`version-history.bundle` in this folder is the project's git repository (full history + version tags). A live `.git` directory does NOT work here — the folder's sync layer corrupts git's lock files and blocks deletions. Never `git init` directly in this folder.
+The folder is a normal git repository again. `.git` was restored from `version-history.bundle` (all tags
+v1.7.0 → v1.53.0 kept) and v1.54.0 was committed on top. The folder is on the local disk (`~/Downloads`, not
+iCloud/Dropbox), so the old sandbox-mount problem that corrupted `.git` does not apply here.
 
-**After every significant change (per feature or version bump):**
-```bash
-rm -rf /tmp/jafrepo && git clone -q <folder>/version-history.bundle /tmp/jafrepo
-cd /tmp/jafrepo && git config user.name "Hardip Singh Dhaliwal" && git config user.email "you@example.com"
-rsync -a --exclude='.git' --exclude='job-filler-backup-*.json' --exclude='*.bundle' <folder>/ .
-git add -A && git commit -m "vX.Y.Z — <summary>" && git tag vX.Y.Z
-git bundle create /tmp/vh.bundle --all && cp /tmp/vh.bundle <folder>/version-history.bundle
-```
-(`<folder>` = the mounted job-application-filler path)
-
-**To revert to a version:** clone the bundle to /tmp, `git checkout vX.Y.Z`, then copy the checked-out files back over the folder's files (overwrites are allowed; deletions need user approval). Commit the revert as a new version.
-
-**GitHub remote:** `https://github.com/HardipSinghDhaliwal/job-application-filler` (private). After updating the bundle, also `git push origin main --tags`. Auth: Hardip provides a PAT in chat when needed (never store the token in files or memory). Note: `api.github.com` is blocked in the sandbox — only git-over-HTTPS to `github.com` works.
-
-Tags so far: v1.7.0 (first commit — full extension as of ATS scoring/gap-fix/history release).
+- `core.filemode=false`: the bundle stored every file as 755; the mode bits are ignored.
+- Commit per fix; tag each version (`git tag vX.Y.Z`). Commit identity is set in the repo config.
+- Remote: `origin` = https://github.com/HardipSinghDhaliwal/job-application-filler (private). The bundle's
+  `origin/main` pointed at v1.47.0, so GitHub may be behind. Push with `git push origin main --tags`; Hardip
+  supplies auth himself. Never store a token in a file, the repo config or memory.
+- `version-history.bundle` is now only a snapshot (ignored by `.gitignore`). To refresh it:
+  `git bundle create version-history.bundle --all`.
+- `.gitignore`: tmp/, *.bundle, job-filler-backup-*.json, node_modules/, .env*, *.pem, *.key, the UI audit notes.
 
 ---
 
