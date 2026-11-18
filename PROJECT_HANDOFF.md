@@ -7,7 +7,15 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.57.0
+## Version: 1.58.0
+
+- **v1.58.0 — tooling and permissions (Nov 2026):**
+  - `npm run check` (node --check all JS, manifest parses, every referenced file exists), `npm run lint`
+    (ESLint 10, 0 errors; 17 style warnings in older code), `npm test` (node:test, 66 tests), `npm run verify`.
+  - Permissions: job sites, `debugger` and `clipboardRead` are optional and requested at use (see the
+    permissions section). Settings → Site access shows what is allowed and can allow/remove all sites.
+  - After updating, open Settings → Site access once: if Chrome kept the old all-sites grant it says
+    "Allowed on all sites"; otherwise the first Fill on each site asks.
 
 - **v1.57.0 — history sync per run (Nov 2026):** `sync-history.js` (runs inside `JafSyncSecure.sync`, needs the
   unlocked key). tailoredHistory is no longer one 400 KB–1 MB blob: each entry is an encrypted secure_blobs row
@@ -546,18 +554,16 @@ Implementation notes:
 
 ---
 
-## manifest.json Permissions
+## manifest.json Permissions (v1.58.0)
 
-```json
-"permissions": ["activeTab", "scripting", "storage", "identity", "tabs"],
-"host_permissions": [
-  "https://api.anthropic.com/*",
-  "https://api.groq.com/*",
-  "https://generativelanguage.googleapis.com/*",
-  "https://gmail.googleapis.com/*",
-  "https://www.googleapis.com/*"
-]
-```
+- Required: activeTab, scripting, storage, unlimitedStorage, identity, tabs, alarms, offscreen, webNavigation,
+  sidePanel; hosts = the AI providers, gmail/googleapis, texlive.net, latexonline.cc, *.supabase.co.
+- Optional (asked at the moment of use): `https://*/*`, `http://*/*` (per job site: site-access.js in the panel,
+  Inspect/Start on the careers-scan page, or "Allow on all sites" in Settings → Site access), `debugger`
+  (Settings → Site access → accessibility labels), `clipboardRead` (first Paste).
+- content.js runs only on *.linkedin.com and *.indeed.com. No web_accessible_resources.
+- A new side-panel button that touches the page must be added to `PAGE_BUTTONS` in site-access.js, and its
+  code must use `jafExecuteScript` / `jafTabMessage`.
 
 ---
 
@@ -583,7 +589,7 @@ iCloud/Dropbox), so the old sandbox-mount problem that corrupted `.git` does not
 - **Folder-sync lag (critical):** after editing files via the file tools, the sandbox mount shows STALE/TRUNCATED copies for several minutes (size-capped at the pre-edit size; tails cut mid-line). NEVER `git add` from the mount right after edits — verify first (`node --check` all JS + manifest JSON parse + html tails = `</html>`). The proven workflow: apply every edit TWICE — once to the real files via Edit/Write, once to `/tmp/jafrepo` via python string-replacement patches with identical old/new strings — then commit/tag/bundle/push from the repo. Re-clone `/tmp/jafrepo` from `version-history.bundle` if the sandbox restarted.
 - **GitHub:** private repo `HardipSinghDhaliwal/job-application-filler`. Push needs a PAT that Hardip pastes in chat (never persist it). `api.github.com` is blocked in the sandbox; git-over-HTTPS to `github.com` works. Auth via `GIT_ASKPASS=/tmp/ap.sh` script.
 - **texlive.net / latexonline.cc are blocked in the sandbox** — compile features can't be tested here; verify against docs and have Hardip test.
-- **bg-lib.js duplication:** coverToPdf/resumeToPdf/clToLatex/injectPdfIntoFileInput/injectCoverPdfIntoFileInput exist in BOTH popup.js and bg-lib.js — any change must be made in both.
+- **No more bg-lib.js duplication (v1.56):** the generators and page injectors live once, in docgen.js and page-inject.js, loaded by both the panel and the worker.
 - **Hardip's decisions:** LaTeX-only output (no plain mode, no fallbacks — v1.16.0); professional filenames from fullName; truthful tailoring only (no Jobright-style date fabrication).
 - **Hardip's pending to-dos:** paste his Overleaf .tex into ⚙️ Settings → "Resume LaTeX Source" (until then fresh-LaTeX generation runs); set Referral Source in Settings; combobox fix (v1.16.1) awaiting his re-test on the SPINS Greenhouse application; Smart Apply background flow (v1.14.0) tested once — resume uploaded, CL upload was the open question.
 - **Debug loop that works:** he reports a broken site + field names → the post-fill "⚠️ Still needs you:" status line identifies what the extension couldn't fill → fix per ATS (site-specific fixes so far: iCIMS iframes, Paycom events/rich-text/consent, Greenhouse comboboxes).
