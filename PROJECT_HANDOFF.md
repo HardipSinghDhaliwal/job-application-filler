@@ -7,7 +7,33 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.54.0
+## Version: 1.55.0
+
+- **v1.55.0 — sync fixes, per-task profiles, untrusted-text delimiters (Nov 2026):**
+  - **Settings sync:** every Settings write goes through `JafStorage.set/remove` (options.js `save`/`drop`), so
+    SYNC and ENCRYPT keys are marked dirty; before this a phone/address change in Settings never got pushed.
+    Popup Smart Apply toggles, SOQ draft and theme too. Backup import accepts only the keys Settings exports.
+  - **Dirty tracking (storage.js):** one storage key per group (`syncDirty_<group>`, atomic across worker and
+    pages), cleared only if unchanged since the push started (`dirtySnapshot` → `clearDirty(groups, snap)`).
+    Encrypted keys mark their own blob (`secure:pii|resume|pdf|tailoredHistory`). Legacy `syncMeta.dirty`
+    migrates once. `JafStorage.set` marks/stamps only values that actually changed.
+  - **Per-field merge (sync-merge.js, new):** per-key edit times (`syncT_<key>`, hybrid clock `syncClock`); the
+    newer edit wins per field; remote stamps >5 min ahead are treated as now; a stamp with no value = cleared;
+    no value and no stamp never clears the other side. Profiles: times travel in `profiles.data.__fieldTimes`
+    (no schema change). Secure blobs: payload `{__v:2, data, t}`; v1 bare objects still read.
+  - **sync-secure.js:** lists `name, updated_at` only; downloads a blob's ciphertext only to merge it; pushes only
+    changed blobs; never blindly overwrites a newer remote blob; a removed PDF no longer comes back.
+  - **Routine profile conflict** (pre-v1.55 untimed data only) shows as status 'conflict' and opens the chooser;
+    it used to report 'ok' and stall profile sync forever.
+  - **profile-builder.js (new, shared):** `profileText(profile, purpose, fields)`. Only 'fill' gets ENCRYPT-tier
+    answers, and only those the form's fields ask for (`sensitiveFieldsAsked`). SSN is never in any prompt: the
+    panel fills SSN fields locally (`ssnLocalFills`) or lists them in "Still needs you"; the worker drops SSN
+    fields from fill requests. Fill rule 30 no longer hard-codes "Race is Asian".
+  - **Untrusted text:** `untrusted(label, text)` (background.js) = `JafInstr.neutralize` + `=== LABEL (UNTRUSTED
+    DATA) ===` markers, plus `UNTRUSTED_DATA_RULE` in the system prompt: fill fields + posting, cover letter, SOQ,
+    email, follow-up, Gmail sync; scoring text neutralized inside its existing wrapper.
+  - **Tests:** `npm test` (node:test): tests/sync.test.js, tests/prompts.test.js, tests/tailor-instructions.test.js.
+  - **All devices should run v1.55+:** older builds ignore the v2 secure payload and `__fieldTimes`.
 
 - **v1.54.0 — Tailoring instructions (per-run "Instructions (optional)" box):**
   - `tailor-instructions.js` (`JafInstr`, pure, loaded by background + popup + tests): combine box + ticked

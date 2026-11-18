@@ -1,6 +1,6 @@
 {
   "name": "job-application-filler",
-  "version": "1.54.0",
+  "version": "1.55.0",
   "private": true,
   "description": "AI Job Application Filler (Chrome MV3 extension). No build step: the folder loads as is.",
   "scripts": {
