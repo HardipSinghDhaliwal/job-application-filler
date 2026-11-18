@@ -3,7 +3,7 @@ importScripts(
   'storage.js', 'latex-guard.js', 'profile-builder.js',
   'sync-auth.js', 'sync-api.js', 'sync-crypto.js',
   'sync-jobs.js', 'sync-merge.js', 'sync-settings.js', 'sync-secure.js', 'sync-engine.js',
-  'usage-tracking.js', 'bg-lib.js', 'job-scan.js', 'resume-check.js', 'tailor-instructions.js'
+  'usage-tracking.js', 'bg-lib.js', 'job-scan.js', 'resume-check.js', 'tailor-instructions.js', 'history.js'
 );
 
 // Sync runs on an alarm, never a timer: the service worker sleeps and a
@@ -1361,6 +1361,7 @@ async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
   // one specific job, and Smart Apply may run on another.
   const { tailorInstructionPresets } = await chrome.storage.local.get('tailorInstructionPresets');
   const smartInstr = JafInstr.combine('', tailorInstructionPresets || []);
+  const smartRunId = JafHistory.newId();
   const resumeP = wantResume
     ? handleTailorResume(profile, jobDescription, 'latex', null, null, smartInstr).catch(e => ({ error: e.message }))
     : Promise.resolve(null);
@@ -1406,15 +1407,14 @@ async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
   else if (clTarget === 'textarea' && c && c.text) clUploaded = await bgInjectWithRetry(tabId, injectCoverTextIntoTextarea, [c.text]);
 
   // Save this version to the resume history
+  // One entry per Smart Apply run (history.js).
   try {
-    const s = await new Promise(res => chrome.storage.local.get(['lastTailorScores', 'tailoredHistory'], res));
+    const s = await new Promise(res => chrome.storage.local.get(['lastTailorScores'], res));
     const info = s.lastTailorScores || {};
-    let hist = s.tailoredHistory || [];
-    hist.unshift({
-      id: Date.now().toString(36),
+    await JafHistory.addHistoryEntry({
+      runId: smartRunId,
       company: info.company || '',
       jobTitle: info.jobTitle || '',
-      date: new Date().toISOString().slice(0, 10),
       scoreBefore: info.before ?? null,
       scoreAfter: info.after ?? null,
       resumeText: (r && r.text) || '',
@@ -1422,8 +1422,6 @@ async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
       instructions: smartInstr,
       instructionsHash: smartInstr ? JafInstr.hash(smartInstr) : ''
     });
-    if (hist.length > 50) hist = hist.slice(0, 50);
-    chrome.storage.local.set({ tailoredHistory: hist });
   } catch (_) {}
 
   await setP('done', { resumeUploaded, clUploaded, clSkipped: wantCL && !clTarget, clTarget, resumeOff: !wantResume, clOff: !wantCL, errors });
