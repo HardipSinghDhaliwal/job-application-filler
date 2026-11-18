@@ -26,9 +26,9 @@
     const stored = (await read).tailoredHistory;
     let hist = Array.isArray(stored) ? stored.slice() : [];
     const full = {
-      id: newId(),
-      date: new Date().toISOString().slice(0, 10),
-      ...entry
+      ...entry,
+      id: entry.id || newId(),
+      date: entry.date || new Date().toISOString().slice(0, 10)
     };
     if (full.runId) {
       const i = hist.findIndex(h => runKey(h) === runKey(full));
