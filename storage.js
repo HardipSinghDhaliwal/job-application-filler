@@ -179,6 +179,7 @@
     lastTailorCL:            { tier: LOCAL },
     lastTailorScores:        { tier: LOCAL },
     lastTailorCheck:         { tier: LOCAL },
+    lastTailorRunId:         { tier: LOCAL },   // the side panel's current tailoring run (history.js)
     baseResumePdf:           { tier: LOCAL },   // {key, pdfBase64} compiled from baseResumeTex
     lastCoverLetterStyle:    { tier: LOCAL },
     lastSOQ:                 { tier: LOCAL },

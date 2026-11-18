@@ -1089,31 +1089,31 @@ document.getElementById('certsUploadBtn').addEventListener('click', async () => 
 });
 
 // ── Resume history: save the exact version used for each application ─────────
+// One entry per tailoring run (history.js): Fill, Upload and Email all call
+// this, and saving the same run again updates its entry.
 async function saveTailoredHistory() {
-  const s = await chrome.storage.local.get(['lastTailorScores', 'lastTailoredLatex', 'lastTailoredResume', 'lastTailorCL', 'tailoredHistory', 'lastTailorInstructions']);
+  const s = await chrome.storage.local.get(['lastTailorScores', 'lastTailoredLatex', 'lastTailoredResume', 'lastTailorCL', 'lastTailorInstructions', 'lastTailorRunId']);
   // The popup is LaTeX-only: the result lives in lastTailoredLatex.
   const resumeText = (s.lastTailoredLatex || s.lastTailoredResume || '').trim();
   const instr = s.lastTailorInstructions || {};
   if (!resumeText) return;
+  let runId = s.lastTailorRunId;
+  if (!runId) {                         // a result tailored before run ids existed
+    runId = JafHistory.newId();
+    await chrome.storage.local.set({ lastTailorRunId: runId });
+  }
   const info = s.lastTailorScores || {};
-  const entry = {
-    id:          Date.now().toString(36),
+  await JafHistory.addHistoryEntry({
+    runId,
     company:     info.company  || '',
     jobTitle:    info.jobTitle || '',
-    date:        new Date().toISOString().slice(0, 10),
     scoreBefore: info.before ?? null,
     scoreAfter:  info.after  ?? null,
     resumeText,
     coverLetter: (s.lastTailorCL || '').trim(),
     instructions: instr.text || '',
     instructionsHash: instr.text ? instr.hash : ''
-  };
-  let hist = s.tailoredHistory || [];
-  // Drop identical same-day saves for the same company
-  hist = hist.filter(h => !(h.company === entry.company && h.date === entry.date && h.resumeText === entry.resumeText));
-  hist.unshift(entry);
-  if (hist.length > 50) hist = hist.slice(0, 50);
-  await chrome.storage.local.set({ tailoredHistory: hist });
+  });
 }
 
 // Professional filename based on the candidate's name (never "tailored")
@@ -1570,7 +1570,8 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   }
 
   preview.value = result.text;
-  chrome.storage.local.set({ [tailorStorageKey()]: result.text });
+  // A new run: its history entry is created on first use (Fill/Upload/Email).
+  chrome.storage.local.set({ [tailorStorageKey()]: result.text, lastTailorRunId: JafHistory.newId() });
   updateTailoredHint(result.text);
   if (globalThis.JafInstrUI) {
     await JafInstrUI.prepare({ text: result.text, used: instructions, hash: result.instructionsHash, report: result.instructions || null });
