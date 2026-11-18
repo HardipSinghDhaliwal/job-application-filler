@@ -7,7 +7,17 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
 
 ---
 
-## Version: 1.55.0
+## Version: 1.56.0
+
+- **v1.56.0 — structure (Nov 2026):** popup.js and background.js split into files under 500 lines, code
+  moved verbatim (see File Map). bg-lib.js became docgen.js + page-inject.js, shared with the panel, so
+  coverToPdf/resumeToPdf/clToLatex/soqToLatex and the injectors exist once (the panel now uses the
+  worker's Workday-safe injectCoverPdfIntoFileInput). history.js `addHistoryEntry` is the single
+  tailoredHistory writer: one entry per run (`lastTailorRunId` for the panel, a fresh id per Smart
+  Apply), cap 50, through JafStorage. Removed: autopilot-apply.js (unused), tmp/. UI audit notes → docs/.
+  - **Adding panel code:** a new top-level `let/const` goes in panel-state.js (it loads before every
+    function); new functions go in a topic file; event wiring goes at the end of panel-wiring-5.js.
+  - **Adding worker code:** new handler files go in background.js's importScripts list, before job-scan.js.
 
 - **v1.55.0 — sync fixes, per-task profiles, untrusted-text delimiters (Nov 2026):**
   - **Settings sync:** every Settings write goes through `JafStorage.set/remove` (options.js `save`/`drop`), so
@@ -144,18 +154,40 @@ A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his j
   - NOTE: same pattern still exists in the SOQ/CL compile buttons (`soqPdfBase64`, `clPdfBase64`) — they'd benefit from the same reuse, but the background cache already makes their retries network-free.
 
 
-## File Map
+## File Map (v1.56.0 — trust this over older notes)
 
 ```
-background.js   — Service worker: all AI calls, Gmail send/sync, email generation
-content.js      — Content script: Easy Apply detection + form fill automation
-manifest.json   — MV3 manifest
-options.html    — Settings page UI
-options.js      — Settings page logic (save/load profile fields, PDF upload)
-popup.html      — Main popup UI (opens when clicking extension icon)
-popup.js        — Main popup logic
-tracker.html    — Full-page application tracker
-tracker.js      — Tracker logic
+manifest.json            MV3 manifest
+background.js            Service worker entry: importScripts list, side panel, PDF offscreen doc, message router
+  bg-common.js           resume source per the switch, deAiDashes, enforceLimit, parseJSON, untrusted(), banned vocab
+  bg-providers.js        callProvider + OpenAI-compatible / Claude / Groq / Gemini callers
+  bg-analyze.js          job-fit scoring (handleAnalyzeJob, also used by job-scan.js)
+  bg-fill.js             form fill prompt + handleFillForm
+  bg-writing.js          cover letter, SOQ, application email, follow-up
+  bg-tailor.js           resume tailoring rules + handleTailorResume + splitTailorReport
+  bg-latex.js            LaTeX compile (cache/retry/diagnosis) + base resume PDF
+  bg-smart-apply.js      Smart Apply (tailor → compile → upload in the worker)
+  bg-gmail.js            Gmail OAuth, account detection, send, Gmail sync
+  job-scan.js            careers-site scan engine
+Shared (worker + pages)
+  storage.js             key table + tiers, JafStorage, dirty tracking, per-field edit times
+  profile-builder.js     profileText(profile, purpose, fields), SSN + sensitive-field helpers
+  history.js             addHistoryEntry — the only tailoredHistory writer
+  docgen.js              coverToPdf, resumeToPdf, clToLatex, soqToLatex
+  page-inject.js         functions injected into job pages (PDF/cover letter/SOQ uploads)
+  resume-check.js        Resume check (no AI)       tailor-instructions.js   per-run instructions (JafInstr)
+  latex-guard.js         LaTeX escape/validate/repair   usage-tracking.js    token log
+  sync-*.js              sync: auth, api, crypto, merge, settings (profile), secure (blobs), jobs, engine, ui
+popup.html               Side panel. Scripts, in order: panel-context, latex-guard, resume-check,
+                         tailor-instructions(+ -ui), profile-builder, history, resume-source, storage,
+                         docgen, page-inject, panel-state, panel-core, panel-docs, panel-tailor-check,
+                         panel-inject-collect, panel-inject-apply, panel-wiring-1..5, theme
+  panel-state.js         top-level element handles + state (all let/const; loads before any function runs)
+  panel-*.js             the old popup.js, moved verbatim (functions first, wiring in original order)
+options.html / .js       Settings     tracker.html / .js   tracker     job-search.html / .js   careers scan
+content.js               LinkedIn / Indeed Easy Apply detection
+tests/                   npm test (node:test): *.test.js; tailor-test.html runs in the extension
+Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobright-apply.js
 ```
 
 ---
