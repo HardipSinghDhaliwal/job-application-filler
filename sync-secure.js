@@ -203,7 +203,7 @@
       }
     }
 
-    let history = null;
+    let history;
     try {
       history = await JafSyncHistory.sync({ key, user, deviceId, listing: rows, snap });
     } catch (error) {
