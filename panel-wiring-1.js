@@ -392,7 +392,7 @@ document.getElementById('certsUploadBtn').addEventListener('click', async () => 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let placed = 0;
   try {
-    const results = await chrome.scripting.executeScript({
+    const results = await jafExecuteScript({
       target: { tabId: tab.id, allFrames: true },
       func: injectCertFiles,
       args: [checked.map(c => ({ name: c.name, base64: c.base64 }))]

@@ -28,6 +28,8 @@ document.getElementById('pasteJobBtnTailor').addEventListener('click', async (e)
   const ta  = document.getElementById('tailorJobDesc');
   const orig = btn.textContent;
   try {
+    // clipboardRead is optional (asked for on the first Paste, inside the click).
+    if (!(await chrome.permissions.request({ permissions: ['clipboardRead'] }))) throw new Error('denied');
     const text = await navigator.clipboard.readText();
     if (text && text.trim()) {
       ta.value = text.trim();
@@ -392,7 +394,7 @@ document.getElementById('tailorCLUploadBtn').addEventListener('click', async () 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let ok = false;
   try {
-    const results = await chrome.scripting.executeScript({
+    const results = await jafExecuteScript({
       target: { tabId: tab.id, allFrames: true },
       func: injectCoverPdfIntoFileInput,
       args: [b64, await candidateFileName('Cover_Letter.pdf')]

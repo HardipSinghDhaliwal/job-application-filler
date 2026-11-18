@@ -59,6 +59,11 @@ fillBtn.addEventListener('click', async () => {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
+  // Site access first (site-access.js): Smart Apply injects from the worker,
+  // so the answer must be in before it starts.
+  try { await JafSiteAccess.ready(tab.id); }
+  catch (e) { setStatus('❌ ' + e.message, 'error'); resetBtn(); return; }
+
   // Smart Apply runs ENTIRELY in the background worker so it survives the
   // popup closing — kick it off now, in parallel with the form fill
   if (smartApply) {
@@ -85,14 +90,14 @@ fillBtn.addEventListener('click', async () => {
     if (frames && frames.length) {
       await Promise.all(frames.map(async (fr) => {
         try {
-          const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [fr.frameId] }, func: collectFormFields });
+          const [res] = await jafExecuteScript({ target: { tabId: tab.id, frameIds: [fr.frameId] }, func: collectFormFields });
           if (res && res.result && res.result.length) for (const field of res.result) ff.push({ ...field, frameId: fr.frameId });
         } catch (_) {}
       }));
       return { fields: ff, frames: frames.length };
     }
     try {
-      const res = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: collectFormFields });
+      const res = await jafExecuteScript({ target: { tabId: tab.id, allFrames: true }, func: collectFormFields });
       let fc = 0;
       for (const fr of res) { fc++; if (fr.result && fr.result.length) for (const field of fr.result) ff.push({ ...field, frameId: fr.frameId }); }
       return { fields: ff, frames: fc };
@@ -173,7 +178,7 @@ fillBtn.addEventListener('click', async () => {
     }
     for (const [frameId, fillMap] of Object.entries(eligFrameMap)) {
       try {
-        const [res] = await chrome.scripting.executeScript({
+        const [res] = await jafExecuteScript({
           target: { tabId: tab.id, frameIds: [parseInt(frameId)] },
           func: applyFills,
           args: [fillMap]
@@ -236,7 +241,7 @@ fillBtn.addEventListener('click', async () => {
   let totalFilled = autoFilled;
   for (const [frameId, fillMap] of Object.entries(frameMap)) {
     try {
-      const [res] = await chrome.scripting.executeScript({
+      const [res] = await jafExecuteScript({
         target: { tabId: tab.id, frameIds: [parseInt(frameId)] },
         func: applyFills,
         args: [fillMap]
@@ -254,7 +259,7 @@ fillBtn.addEventListener('click', async () => {
     try {
       const base = await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF' });
       if (base && base.pdfBase64) {
-        const pdfResults = await chrome.scripting.executeScript({
+        const pdfResults = await jafExecuteScript({
           target: { tabId: tab.id, allFrames: true },
           func: injectPdfIntoFileInput,
           args: [base.pdfBase64, base.pdfName]
@@ -269,7 +274,7 @@ fillBtn.addEventListener('click', async () => {
   // ── Post-fill check: which required fields are still empty? ───────────────
   let unfilled = [];
   try {
-    const reportResults = await chrome.scripting.executeScript({
+    const reportResults = await jafExecuteScript({
       target: { tabId: tab.id, allFrames: true },
       func: reportEmptyRequired
     });
@@ -372,7 +377,7 @@ document.getElementById('tailorCLFillBtn').addEventListener('click', async () =>
   if (!text) return;
   const btn = document.getElementById('tailorCLFillBtn');
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await chrome.scripting.executeScript({
+  await jafExecuteScript({
     target: { tabId: tab.id, allFrames: true },
     func: (t) => {
       const sels = ['textarea[name*="cover" i]', 'textarea[id*="cover" i]',

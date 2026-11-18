@@ -42,7 +42,7 @@ document.getElementById('tailorCompileUploadBtn').addEventListener('click', asyn
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let ok = false;
   try {
-    const results = await chrome.scripting.executeScript({
+    const results = await jafExecuteScript({
       target: { tabId: tab.id, allFrames: true },
       func: injectPdfIntoFileInput,
       args: [result.pdfBase64, pdfName]
@@ -84,7 +84,7 @@ document.getElementById('tailorUploadBtn').addEventListener('click', async () =>
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let ok = false;
   try {
-    const results = await chrome.scripting.executeScript({
+    const results = await jafExecuteScript({
       target: { tabId: tab.id, allFrames: true },
       func: injectPdfIntoFileInput,
       args: [pdfB64, pdfName]
@@ -354,7 +354,7 @@ chrome.runtime.onMessage.addListener((msg) => {
 // Also check on popup open (in case content script already sent the event)
 chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
   if (!tab) return;
-  chrome.scripting.executeScript({
+  jafExecuteScript({
     target: { tabId: tab.id },
     func: () => {
       const LINKEDIN = ['button[aria-label*="Easy Apply"]','.jobs-apply-button--top-card','.jobs-s-apply button'];
@@ -385,7 +385,7 @@ document.getElementById('easyApplyBtn').addEventListener('click', async () => {
     if (msg.type !== 'EASY_APPLY_FILL_STEP') return;
     // Run fill on the current visible frame
     try {
-      const [fieldsRes] = await chrome.scripting.executeScript({
+      const [fieldsRes] = await jafExecuteScript({
         target: { tabId: tab.id }, func: collectFormFields
       });
       if (!fieldsRes.result?.length) { sendResponse({ filled: 0 }); return true; }
@@ -410,7 +410,7 @@ document.getElementById('easyApplyBtn').addEventListener('click', async () => {
           const v = fills.data[String(f.idx)];
           if (v && v !== '__SKIP__') fillMap[String(f.idx)] = v;
         });
-        await chrome.scripting.executeScript({
+        await jafExecuteScript({
           target: { tabId: tab.id }, func: applyFills, args: [fillMap]
         });
       }
@@ -422,7 +422,7 @@ document.getElementById('easyApplyBtn').addEventListener('click', async () => {
 
   let result;
   try {
-    result = await chrome.tabs.sendMessage(tab.id, { type: 'START_EASY_APPLY' });
+    result = await jafTabMessage(tab.id, { type: 'START_EASY_APPLY' });
   } catch (e) {
     setStatus('❌ Easy Apply failed: ' + e.message, 'error');
     btn.disabled = false; btn.textContent = '⚡ Easy Apply';

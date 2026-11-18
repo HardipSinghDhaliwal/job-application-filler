@@ -174,7 +174,7 @@ function jafParseTabTitle(tabTitle) {
 // richest frame. Returns null when no frame could be reached at all.
 async function jafCaptureJobFromPage(tabId) {
   try {
-    await chrome.scripting.executeScript({
+    await jafExecuteScript({
       target: { tabId, allFrames: true },
       files: ['job-scraper-content.js']
     });
@@ -184,7 +184,7 @@ async function jafCaptureJobFromPage(tabId) {
 
   let frameResults;
   try {
-    frameResults = await chrome.scripting.executeScript({
+    frameResults = await jafExecuteScript({
       target: { tabId, allFrames: true },
       func: () => {
         const scraper = globalThis.__jafJobScraper;

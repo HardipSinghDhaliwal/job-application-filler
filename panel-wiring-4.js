@@ -11,7 +11,7 @@ document.getElementById('eaSubmitBtn').addEventListener('click', async () => {
 
   let result;
   try {
-    result = await chrome.tabs.sendMessage(tab.id, { type: 'EASY_APPLY_SUBMIT' });
+    result = await jafTabMessage(tab.id, { type: 'EASY_APPLY_SUBMIT' });
   } catch (e) {
     setStatus('❌ Submit failed: ' + e.message, 'error'); return;
   }
@@ -32,7 +32,7 @@ document.getElementById('eaSubmitBtn').addEventListener('click', async () => {
 // Clear all filled fields (all frames)
 document.getElementById('clearBtn').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await chrome.scripting.executeScript({
+  await jafExecuteScript({
     target: { tabId: tab.id, allFrames: true },
     func: () => {
       document.querySelectorAll('[data-ai-filled]').forEach(el => {
@@ -206,7 +206,7 @@ document.getElementById('soqUploadBtn').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let ok = false;
   try {
-    const results = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: injectSoqPdfIntoFileInput, args: [b64, await candidateFileName('SOQ.pdf')] });
+    const results = await jafExecuteScript({ target: { tabId: tab.id, allFrames: true }, func: injectSoqPdfIntoFileInput, args: [b64, await candidateFileName('SOQ.pdf')] });
     ok = results.some(r => r.result === true);
   } catch (_) {}
   btn.disabled = false;
