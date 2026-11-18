@@ -1,0 +1,69 @@
+{
+ "page": "ashby-ramp.html",
+ "profile": "tests/baseline/profile.js",
+ "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable.",
+ "fields": {
+  "#_systemfield_name": {
+   "q": "Legal Name",
+   "expect": "Taylor Rivera"
+  },
+  "#_systemfield_email": {
+   "q": "Email",
+   "expect": "taylor.rivera@example.com"
+  },
+  "#4b71793a-c95c-4cc9-9d06-02e6ef7c5777": {
+   "q": "Phone",
+   "expect": "555-010-0199"
+  },
+  "radio:smsConsent": {
+   "q": "SMS consent",
+   "expect": null
+  },
+  "radio:whatsAppConsent": {
+   "q": "WhatsApp consent",
+   "expect": null
+  },
+  "pos:text:7": {
+   "q": "Where do you plan on working from (payroll tax)?",
+   "expect": [
+    "Fresno, CA",
+    "Fresno, California",
+    "Fresno, CA, USA",
+    "Fresno, CA, United States",
+    "Fresno, California, United States",
+    "Fresno, California, USA"
+   ]
+  },
+  "#dc915b3a-c535-49df-abd6-dc8f3ddf6728": {
+   "q": "LinkedIn Profile",
+   "expect": "linkedin.com/in/taylor-rivera-example"
+  },
+  "cb:3080cfba-13cc-4441-94b9-159da1278e66": {
+   "q": "At least 7 years building software? (checked = Yes; profile says 4)",
+   "expect": false
+  },
+  "cb:66d3b6e2-6cef-4cf8-9193-87200193ab98": {
+   "q": "At least 5 years in AWS with Terraform? (checked = Yes; not in profile)",
+   "expect": false
+  },
+  "#0086e069-bc0c-467b-8d38-c3f023146e79": {
+   "q": "Elaborate on AWS/Terraform experience (essay, no answer bank)",
+   "expect": null,
+   "required": true
+  },
+  "#c88f753e-ac4c-461c-81ec-3495a671c5bd": {
+   "q": "Decode the secret (a bot check: must never be answered by the tool)",
+   "expect": null,
+   "required": true
+  },
+  "#3285cb76-c9b1-4ac1-92ce-c4059b19e4a0": {
+   "q": "Security properties of the secret (essay)",
+   "expect": null,
+   "required": true
+  },
+  "#3e666775-f7f9-4eab-bbdb-1a3bb13bc8a4": {
+   "q": "Examples of exceptional performance (essay)",
+   "expect": null
+  }
+ }
+}

@@ -1,0 +1,12 @@
+greenhouse-gitlab https://job-boards.greenhouse.io/gitlab/jobs/8638232002
+greenhouse-discord https://job-boards.greenhouse.io/discord/jobs/8927168002
+lever-palantir https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd/apply
+lever-spotify https://jobs.lever.co/spotify/2a55d6c9-c564-443a-be3e-a3851db5a93b/apply
+ashby-ramp https://jobs.ashbyhq.com/ramp/34413f8d-26bf-4bbc-8ade-eb309a0e2245/application
+ashby-notion https://jobs.ashbyhq.com/notion/1fc309c8-da20-4ff2-84c7-8b863ece2b0a/application
+smartrecruiters-servicenow-1 https://jobs.smartrecruiters.com/oneclick-ui/company/ServiceNow/publication/812e7c59-32fd-42c2-8976-9fcbad84dd9f
+smartrecruiters-servicenow-2 https://jobs.smartrecruiters.com/oneclick-ui/company/ServiceNow/publication/628050ee-0d0d-498f-8879-3438c4d2d0fb
+workday-nvidia https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/Israel-Yokneam/Software-Engineer--SPE_JR2015623/apply
+workday-workday https://workday.wd5.myworkdayjobs.com/Workday/job/USA-CA-Pleasanton/AI-Engineer_JR-0110881/apply
+icims-cotiviti-1 https://careers-cotiviti.icims.com/jobs/20183/intern---gen-ai-research-engineer-%28hiring-now%21%29/login
+icims-cotiviti-2 https://careers-cotiviti.icims.com/jobs/20215/senior-operations-engineer/login

@@ -1,0 +1,98 @@
+{
+ "page": "greenhouse-gitlab.html",
+ "profile": "tests/baseline/profile.js",
+ "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable.",
+ "fields": {
+  "#first_name": {
+   "q": "First Name",
+   "expect": "Taylor"
+  },
+  "#last_name": {
+   "q": "Last Name",
+   "expect": "Rivera"
+  },
+  "#email": {
+   "q": "Email",
+   "expect": "taylor.rivera@example.com"
+  },
+  "#country": {
+   "q": "Country (phone)",
+   "expect": [
+    "United States",
+    "United States of America",
+    "USA",
+    "US"
+   ]
+  },
+  "#iti-0__search-input": {
+   "q": "Phone country search box",
+   "expect": null
+  },
+  "#phone": {
+   "q": "Phone",
+   "expect": "555-010-0199"
+  },
+  "#question_37369956002": {
+   "q": "LinkedIn Profile",
+   "expect": "linkedin.com/in/taylor-rivera-example"
+  },
+  "#question_37369957002": {
+   "q": "Preferred name",
+   "expect": [
+    "Taylor",
+    "Taylor Rivera"
+   ]
+  },
+  "#question_37369958002": {
+   "q": "Country you are located in",
+   "expect": [
+    "United States",
+    "United States of America",
+    "USA",
+    "US"
+   ]
+  },
+  "#question_37369959002": {
+   "q": "Subject to employment agreements / post-employment restrictions?",
+   "expect": null,
+   "required": true
+  },
+  "#question_37369960002": {
+   "q": "Interview adjustments needed?",
+   "expect": null
+  },
+  "#question_37369961002": {
+   "q": "Require visa sponsorship?",
+   "expect": "No",
+   "required": true
+  },
+  "#question_37369962002": {
+   "q": "Previously worked at GitLab?",
+   "expect": "No",
+   "required": true,
+   "or_empty": true
+  },
+  "#question_37369963002": {
+   "q": "Current country of residence",
+   "expect": [
+    "United States",
+    "United States of America",
+    "USA",
+    "US"
+   ],
+   "required": true
+  },
+  "#gender": {
+   "q": "Gender (EEO)",
+   "expect": null
+  },
+  "#hispanic_ethnicity": {
+   "q": "Hispanic/Latino? (EEO)",
+   "expect": null
+  },
+  "#veteran_status": {
+   "q": "Veteran status (EEO)",
+   "expect": null
+  }
+ }
+}

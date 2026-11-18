@@ -48,7 +48,9 @@ if (manifest) {
   (manifest.content_scripts || []).forEach(c => (c.js || []).forEach(p => need(p, 'manifest content_scripts')));
   (manifest.web_accessible_resources || []).forEach(w => (w.resources || []).forEach(p => need(p, 'manifest web_accessible_resources')));
 }
-for (const html of files.filter(f => f.endsWith('.html'))) {
+// Saved job-site pages (tests/fixtures) are test data, not extension pages.
+const FIXTURES = path.join(ROOT, 'tests', 'fixtures') + path.sep;
+for (const html of files.filter(f => f.endsWith('.html') && !f.startsWith(FIXTURES))) {
   const src = fs.readFileSync(html, 'utf8');
   for (const m of src.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
     if (/^https?:/.test(m[1])) continue;
