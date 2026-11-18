@@ -114,7 +114,17 @@ function invalidatePreflight() {
   setNotice('Scan settings changed. Inspect the URL again before starting.', 'info');
 }
 
+// Site access is optional (v1.58): ask for the scanned site's origins inside
+// the click, before the worker fetches anything from them.
+function requestOrigins(urls) {
+  const origins = [...new Set([].concat(urls || []).map(u => { try { return new URL(u).origin + '/*'; } catch (_) { return ''; } }).filter(o => /^https?:/.test(o)))];
+  if (!origins.length) return Promise.resolve(true);
+  return chrome.permissions.request({ origins }).catch(() => false);
+}
+const SITE_DENIED = 'Site access was not allowed. Allow it when Chrome asks, or turn on "Allow on all sites" in Settings → Site access.';
+
 async function inspectUrl() {
+  if (!(await requestOrigins([ui.scanUrl.value]))) { setNotice(SITE_DENIED, 'error'); return; }
   setNotice('Inspecting the listing page and detecting its adapter...', 'info');
   ui.inspectBtn.disabled = true;
   ui.startBtn.disabled = true;
@@ -134,6 +144,7 @@ async function inspectUrl() {
 
 async function startScan() {
   if (!preflight) return;
+  if (!(await requestOrigins([preflight.normalizedUrl, ...(preflight.allowedOrigins || [])]))) { setNotice(SITE_DENIED, 'error'); return; }
   setNotice('Starting the persisted scan...', 'info');
   ui.startBtn.disabled = true;
   try {

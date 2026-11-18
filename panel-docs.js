@@ -16,7 +16,7 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
   let result;
   try {
     // Run in ALL frames — sites like iCIMS embed the job description in an iframe
-    const frameResults = await chrome.scripting.executeScript({
+    const frameResults = await jafExecuteScript({
       target: { tabId: tab.id, allFrames: true },
       func: () => {
         // Elements whose text is never human-readable page content. Removed
@@ -390,7 +390,7 @@ async function injectCoverFile(content, filename, mimeType, btnEl) {
   const orig = btnEl.textContent; btnEl.disabled = true;
   const b64 = btoa(unescape(encodeURIComponent(content)));
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const results = await chrome.scripting.executeScript({
+  const results = await jafExecuteScript({
     target: { tabId: tab.id, allFrames: true },
     func: (b64, filename, mimeType) => {
       const byteStr = atob(b64), bytes = new Uint8Array(byteStr.length);

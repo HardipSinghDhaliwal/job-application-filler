@@ -14,6 +14,10 @@ async function enrichFieldsWithAX(tabId, fields) {
   try {
     const gate = await chrome.storage.local.get('axTreeEnabled');
     if (gate.axTreeEnabled === false) { return { enriched: 0, skipped: true }; }
+    // debugger is an optional permission, granted in Settings → Site access.
+    if (!chrome.debugger || !(await chrome.permissions.contains({ permissions: ['debugger'] }))) {
+      return { enriched: 0, skipped: true };
+    }
     await chrome.debugger.attach({ tabId }, '1.3');
     attached = true;
     try { await chrome.debugger.sendCommand({ tabId }, 'DOM.enable'); } catch (_) {}

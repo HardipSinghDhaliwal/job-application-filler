@@ -1039,6 +1039,21 @@
     </div>
   </div>
 
+  <!-- Site access (optional permissions, v1.58) -->
+  <div class="card" id="siteAccessCard">
+    <h2>Site access</h2>
+    <p class="hint">The extension reads and fills a job page only on sites you allow. Chrome asks the first time you use Fill, Grab, Save Job or an upload on a new site. To skip those prompts, allow every site here. Your AI providers, Gmail, cloud sync and the LaTeX compiler always have access.</p>
+    <p id="siteAccessStatus" class="hint" style="font-weight:600;">Checking…</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn-secondary" id="siteAccessAllBtn" type="button">Allow on all sites</button>
+      <button class="btn-secondary" id="siteAccessRemoveBtn" type="button">Remove access to all sites</button>
+    </div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;">
+      <input type="checkbox" id="axTreeToggle" />
+      <span>Read accessibility labels during Fill. Gives the AI the exact name a screen reader hears for each field. Uses Chrome's debugger permission, so Chrome shows a "started debugging" bar while a fill runs.</span>
+    </label>
+  </div>
+
   <!-- Custom Instructions -->
   <div class="card">
     <h2>Custom Instructions <span class="badge">Optional</span></h2>

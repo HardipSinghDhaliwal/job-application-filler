@@ -924,3 +924,54 @@ function syncKeyRows() {
 
   refresh();
 })();
+
+// ── Site access (optional permissions, v1.58) ────────────────────────────────
+// Job sites are optional host permissions; the side panel asks per site. This
+// card grants or removes all of them at once, and owns the debugger opt-in
+// used by the accessibility-label step of Fill.
+(() => {
+  const ALL_SITES = { origins: ['https://*/*', 'http://*/*'] };
+  const DEBUGGER = { permissions: ['debugger'] };
+  const $ = (id) => document.getElementById(id);
+  if (!$('siteAccessCard') || !chrome.permissions) return;
+
+  async function render() {
+    const all = await chrome.permissions.contains(ALL_SITES).catch(() => false);
+    const granted = (await chrome.permissions.getAll().catch(() => ({}))).origins || [];
+    const required = new Set(chrome.runtime.getManifest().host_permissions || []);
+    const sites = granted.filter(o => !required.has(o) && !ALL_SITES.origins.includes(o));
+    $('siteAccessStatus').textContent = all
+      ? 'Allowed on all sites.'
+      : sites.length ? `Allowed on ${sites.length} site${sites.length > 1 ? 's' : ''}: ${sites.map(o => o.replace(/^https?:\/\//, '').replace(/\/\*$/, '')).join(', ')}.`
+      : 'Not allowed on any job site yet. Chrome will ask when you first use the extension on a site.';
+    $('siteAccessRemoveBtn').disabled = !all && !sites.length;
+    const ax = await chrome.permissions.contains(DEBUGGER).catch(() => false);
+    const st = await chrome.storage.local.get('axTreeEnabled');
+    $('axTreeToggle').checked = ax && st.axTreeEnabled !== false;
+  }
+
+  $('siteAccessAllBtn').addEventListener('click', async () => {
+    await chrome.permissions.request(ALL_SITES).catch(() => false);
+    render();
+  });
+  $('siteAccessRemoveBtn').addEventListener('click', async () => {
+    const granted = (await chrome.permissions.getAll()).origins || [];
+    const required = new Set(chrome.runtime.getManifest().host_permissions || []);
+    const origins = granted.filter(o => !required.has(o));
+    if (origins.length) await chrome.permissions.remove({ origins }).catch(() => false);
+    render();
+  });
+  $('axTreeToggle').addEventListener('change', async (e) => {
+    if (e.target.checked) {
+      const ok = await chrome.permissions.request(DEBUGGER).catch(() => false);
+      await save({ axTreeEnabled: ok });
+    } else {
+      await save({ axTreeEnabled: false });
+      await chrome.permissions.remove(DEBUGGER).catch(() => false);
+    }
+    render();
+  });
+  chrome.permissions.onAdded?.addListener(render);
+  chrome.permissions.onRemoved?.addListener(render);
+  render();
+})();
