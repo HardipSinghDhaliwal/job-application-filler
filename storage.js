@@ -203,6 +203,23 @@
     secureVerifier:          { tier: LOCAL }
   };
 
+  // Which encrypted blob each ENCRYPT key travels in (sync-secure.js). One
+  // dirty flag per blob, so a Resume Facts edit pushes the resume blob only,
+  // not the 670 KB PDF and the history along with it.
+  const SECURE_BLOBS = {
+    pii: [
+      'ssn', 'dateOfBirth', 'driversLicenseNumber', 'driversLicenseExpiry',
+      'gender', 'ethnicity', 'race', 'veteranStatus', 'disabilityStatus',
+      'felonyRecord', 'felonyDetails', 'snapBenefits', 'tanfBenefits',
+      'ssiBenefits', 'unemployed27weeks', 'vocationalRehab'
+    ],
+    resume: ['resume', 'baseResumeTex', 'resumeFacts', 'resumeTexHash'],
+    pdf: ['pdfBase64', 'pdfName'],
+    tailoredHistory: ['tailoredHistory']
+  };
+  const BLOB_OF = {};
+  for (const [blob, keys] of Object.entries(SECURE_BLOBS)) keys.forEach(k => { BLOB_OF[k] = blob; });
+
   // Retired keys. Reading one is a bug — v1.48 renamed the tracker store and
   // Autopilot kept writing to the old name, which is exactly what this guards.
   const RETIRED = {
@@ -272,9 +289,24 @@
     return d[key] === undefined ? fallback : d[key];
   }
 
+  // '' and a missing key mean the same thing to every reader.
+  const sameValue = (a, b) => JSON.stringify(a === '' ? undefined : a) === JSON.stringify(b === '' ? undefined : b);
+
   async function set(values, options = {}) {
     const keys = Object.keys(values);
     warnUnknown('set', keys);
+    // Only a real change is an edit. The Settings Save button writes every
+    // field; stamping unchanged (often empty) ones would let them beat a
+    // value another device set, in the per-field merge.
+    const syncing = keys.filter(k => {
+      const tier = tierOf(k);
+      return tier === SYNC || tier === ENCRYPT;
+    });
+    let changed = syncing;
+    if (!options.fromSync && syncing.length) {
+      const before = await chrome.storage.local.get(syncing);
+      changed = syncing.filter(k => !sameValue(before[k], values[k]));
+    }
     const local = {}, session = {};
     for (const key of keys) {
       (areaFor(key) === 'session' ? session : local)[key] = values[key];
@@ -285,20 +317,25 @@
     }
     // Anything that syncs gets queued for push. The queue is drained by the
     // sync engine; with no engine loaded this is a no-op that costs one write.
-    if (!options.fromSync) await markDirty(keys.filter(k => {
-      const tier = tierOf(k);
-      return tier === SYNC || tier === ENCRYPT;
-    }));
+    if (!options.fromSync) await markDirty(changed);
   }
 
-  async function remove(keys) {
+  // A removal syncs too: it is recorded as a dated tombstone (fieldTime with
+  // del: true), so the next push deletes the value on the other devices
+  // instead of the next pull bringing it back.
+  async function remove(keys, options = {}) {
     const list = normalizeKeys(keys);
     const local   = list.filter(k => areaFor(k) !== 'session');
     const session = list.filter(k => areaFor(k) === 'session');
+    const existed = options.fromSync ? {} : await chrome.storage.local.get(local);
     if (local.length) await chrome.storage.local.remove(local);
     if (session.length) {
       try { await chrome.storage.session.remove(session); } catch (_) {}
     }
+    if (!options.fromSync) await markDirty(list.filter(k => {
+      const tier = tierOf(k);
+      return (tier === SYNC || tier === ENCRYPT) && existed[k] !== undefined;
+    }), { deleted: true });
   }
 
   // Every profile field the form filler needs, with no credentials and no bulk
@@ -315,38 +352,106 @@
   // A local write marks its group dirty. The sync engine pushes dirty groups
   // and clears them only after the server confirms, so a failed push retries
   // instead of losing the write.
-  let dirtyQueue = Promise.resolve();
+  //
+  // Each group has its own storage key (syncDirty_<group>) holding a stamp.
+  // One key per group makes a mark atomic across the worker and the pages
+  // (they share chrome.storage but not this module's queue), and the stamp
+  // lets a push clear only the marks it actually covered: an edit made while
+  // the push was in flight changes the stamp and stays dirty.
+  //
+  // Secure keys mark their own blob: 'secure:pii', 'secure:resume', …
+  const DIRTY_GROUPS = ['profile', 'settings', 'jobs', 'usage',
+    ...Object.keys(SECURE_BLOBS).map(b => 'secure:' + b)];
+  const dirtyKey = (g) => 'syncDirty_' + g;
+  const dirtyGroupOf = (key) => (groupOf(key) === 'secure' && BLOB_OF[key] ? 'secure:' + BLOB_OF[key] : groupOf(key));
+  // 'secure' (the old single flag) stands for every blob.
+  const expandGroups = (groups) => [...new Set((Array.isArray(groups) ? groups : [groups])
+    .flatMap(g => (g === 'secure' ? Object.keys(SECURE_BLOBS).map(b => 'secure:' + b) : [g])))];
 
-  function markDirty(keys) {
+  // Per-field edit times, for the per-field merge (sync-settings.js,
+  // sync-secure.js). syncT_<key> = { t, del? }. t is a hybrid clock: never
+  // behind the newest stamp this device has seen, so a device whose clock
+  // runs slow still orders its own later edit after what it pulled.
+  const timeKey = (k) => 'syncT_' + k;
+  let seq = 0;
+  async function nextStamp() {
+    const d = await chrome.storage.local.get('syncClock');
+    const t = Math.max(Date.now(), (Number(d.syncClock) || 0) + 1);
+    await chrome.storage.local.set({ syncClock: t });
+    return t;
+  }
+  // Remember the newest remote stamp seen (already clamped by the caller).
+  async function observeStamp(t) {
+    const d = await chrome.storage.local.get('syncClock');
+    if (Number(t) > (Number(d.syncClock) || 0)) await chrome.storage.local.set({ syncClock: Number(t) });
+  }
+
+  let dirtyQueue = Promise.resolve();
+  const queued = (fn) => { dirtyQueue = dirtyQueue.then(fn).catch(() => {}); return dirtyQueue; };
+
+  function markDirty(keys, options = {}) {
     if (!keys || !keys.length) return dirtyQueue;
-    const groups = [...new Set(keys.map(groupOf).filter(Boolean))];
+    const groups = [...new Set(keys.map(dirtyGroupOf).filter(Boolean))];
     if (!groups.length) return dirtyQueue;
-    dirtyQueue = dirtyQueue.then(async () => {
-      const d = await chrome.storage.local.get('syncMeta');
-      const meta = d.syncMeta || {};
-      const dirty = new Set(meta.dirty || []);
-      groups.forEach(g => dirty.add(g));
-      meta.dirty = [...dirty];
-      await chrome.storage.local.set({ syncMeta: meta });
-    }).catch(() => {});
-    return dirtyQueue;
+    return queued(async () => {
+      const t = await nextStamp();
+      const patch = {};
+      groups.forEach(g => { patch[dirtyKey(g)] = `${t}.${++seq}.${Math.random().toString(36).slice(2, 7)}`; });
+      keys.filter(k => groupOf(k)).forEach(k => { patch[timeKey(k)] = options.deleted ? { t, del: true } : { t }; });
+      await chrome.storage.local.set(patch);
+    });
+  }
+
+  // Marks written by versions before per-group keys (syncMeta.dirty) are
+  // carried over once, so an unpushed edit from before the update still goes up.
+  async function migrateLegacyDirty() {
+    const d = await chrome.storage.local.get('syncMeta');
+    const legacy = d.syncMeta?.dirty;
+    if (!Array.isArray(legacy) || !legacy.length) return;
+    const patch = {};
+    expandGroups(legacy).forEach(g => { patch[dirtyKey(g)] = `legacy.${Date.now()}`; });
+    await chrome.storage.local.set(patch);
+    const meta = (await chrome.storage.local.get('syncMeta')).syncMeta || {};
+    delete meta.dirty;
+    await chrome.storage.local.set({ syncMeta: meta });
+  }
+
+  // { group: stamp } for every dirty group. Take it BEFORE reading what to
+  // push and hand it back to clearDirty.
+  async function dirtySnapshot() {
+    await queued(migrateLegacyDirty);
+    const d = await chrome.storage.local.get(DIRTY_GROUPS.map(dirtyKey));
+    const out = {};
+    DIRTY_GROUPS.forEach(g => { if (d[dirtyKey(g)]) out[g] = d[dirtyKey(g)]; });
+    return out;
   }
 
   async function getDirty() {
-    const d = await chrome.storage.local.get('syncMeta');
-    return new Set(d.syncMeta?.dirty || []);
+    return new Set(Object.keys(await dirtySnapshot()));
   }
 
-  async function clearDirty(groups) {
-    dirtyQueue = dirtyQueue.then(async () => {
-      const d = await chrome.storage.local.get('syncMeta');
-      const meta = d.syncMeta || {};
-      const dirty = new Set(meta.dirty || []);
-      (Array.isArray(groups) ? groups : [groups]).forEach(g => dirty.delete(g));
-      meta.dirty = [...dirty];
-      await chrome.storage.local.set({ syncMeta: meta });
-    }).catch(() => {});
-    return dirtyQueue;
+  // With a snapshot, a group is cleared only if nothing re-marked it since.
+  function clearDirty(groups, snapshot = null) {
+    return queued(async () => {
+      const list = expandGroups(groups);
+      const d = await chrome.storage.local.get(list.map(dirtyKey));
+      const drop = list.filter(g => d[dirtyKey(g)] && (!snapshot || snapshot[g] === d[dirtyKey(g)]));
+      if (drop.length) await chrome.storage.local.remove(drop.map(dirtyKey));
+    });
+  }
+
+  async function getFieldTimes(keys) {
+    const d = await chrome.storage.local.get(keys.map(timeKey));
+    const out = {};
+    keys.forEach(k => { if (d[timeKey(k)]) out[k] = d[timeKey(k)]; });
+    return out;
+  }
+
+  // Written by sync after a merge, so the local times match what was kept.
+  async function setFieldTimes(times) {
+    const patch = {};
+    for (const [k, v] of Object.entries(times || {})) if (v && Number.isFinite(Number(v.t))) patch[timeKey(k)] = v;
+    if (Object.keys(patch).length) await chrome.storage.local.set(patch);
   }
 
   async function getMeta() {
@@ -354,9 +459,13 @@
     return d.syncMeta || {};
   }
 
-  async function setMeta(patch) {
-    const meta = await getMeta();
-    await chrome.storage.local.set({ syncMeta: { ...meta, ...patch } });
+  // Through the same queue as the dirty marks, so two writers in this
+  // context never overwrite each other's read-modify-write.
+  function setMeta(patch) {
+    return queued(async () => {
+      const meta = await getMeta();
+      await chrome.storage.local.set({ syncMeta: { ...meta, ...patch } });
+    });
   }
 
   // ── Device identity ───────────────────────────────────────────────────────
@@ -379,10 +488,11 @@
 
   globalThis.JafStorage = {
     SYNC, ENCRYPT, DEVICE, LOCAL,
-    KEYS, RETIRED, PROFILE_FIELDS,
+    KEYS, RETIRED, PROFILE_FIELDS, SECURE_BLOBS, DIRTY_GROUPS,
     allKeys, tierOf, groupOf, isKnown, keysInTier, keysInGroup, syncableKeys,
     get, getValue, set, remove, getProfile,
-    markDirty, getDirty, clearDirty, getMeta, setMeta,
+    markDirty, getDirty, dirtySnapshot, clearDirty, getMeta, setMeta,
+    getFieldTimes, setFieldTimes, observeStamp, dirtyGroupOf,
     deviceId, snapshot
   };
 })();

@@ -60,6 +60,7 @@
     }[status.state] || `Last synced ${stamp}`;
     $('syncStatusLine').textContent = text;
     $('syncStatusLine').dataset.state = status.state || '';
+    if (status.state === 'conflict' && status.conflict?.differences) showConflict(status.conflict);
 
     const enabled = await JafStorage.getValue('syncEnabled', true);
     if ($('syncEnabledToggle')) $('syncEnabledToggle').checked = Boolean(enabled);

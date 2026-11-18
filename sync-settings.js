@@ -58,65 +58,97 @@
   // ── Profile sync ──────────────────────────────────────────────────────────
   // resolve: 'auto' | 'local' | 'remote'
   //
-  // Returns { conflict: true, ... } rather than guessing when both sides have
-  // data and differ. The caller shows the chooser; nothing is overwritten until
-  // the user answers.
+  // Per field (sync-merge.js): each key keeps the newer edit, using the edit
+  // times JafStorage records. The times travel inside the row's jsonb as
+  // __fieldTimes, so no schema change; older builds ignore that key because
+  // it is not in their allowed list.
+  //
+  // Returns { conflict: true, ... } only for data written before per-field
+  // times existed: both sides differ, neither side has a time for those
+  // fields, and both moved since the last sync. Nothing is overwritten until
+  // the user chooses.
+  const TIMES_KEY = '__fieldTimes';
+
   async function syncProfile({ resolve = 'auto' } = {}) {
     const user = await JafAuth.currentUser();
     if (!user?.id) return { skipped: 'signed-out' };
 
     const deviceId = await JafStorage.deviceId();
+    // Snapshot first: an edit made after this point stays dirty for next tick.
+    const snap = await JafStorage.dirtySnapshot();
+    const keys = plainKeys();
     const local = await readLocalProfile();
+    const localTimes = await JafStorage.getFieldTimes(keys);
     const rows = await JafApi.select(PROFILE_TABLE,
       `select=data,updated_at&user_id=eq.${user.id}&limit=1`);
     const remoteRow = rows?.[0] || null;
-    const remote = remoteRow?.data || null;
+    const remoteAll = remoteRow?.data || null;
+    const remoteTimes = (remoteAll && remoteAll[TIMES_KEY]) || {};
+    const remote = remoteAll ? Object.fromEntries(Object.entries(remoteAll).filter(([k]) => k !== TIMES_KEY)) : null;
 
-    const dirty = (await JafStorage.getDirty()).has('profile')
-               || (await JafStorage.getDirty()).has('settings');
+    const dirty = Boolean(snap.profile || snap.settings);
 
-    const push = async () => {
+    const push = async (data, times) => {
       const stamp = new Date().toISOString();
       await JafApi.upsert(PROFILE_TABLE, {
-        user_id: user.id, data: local, updated_at: stamp, device_id: deviceId
+        user_id: user.id, data: { ...data, [TIMES_KEY]: times || {} }, updated_at: stamp, device_id: deviceId
       }, 'user_id');
       // Record what we just wrote as "seen". Without this a device that has
       // only ever pushed reads its OWN upload back as a newer remote and
       // conflicts with itself on the next edit.
       await JafStorage.setMeta({ profilePulledAt: stamp });
-      await JafStorage.clearDirty(['profile', 'settings']);
-      return { direction: 'push', fields: Object.keys(local).length };
+      await JafStorage.clearDirty(['profile', 'settings'], snap);
+      return { direction: 'push', fields: Object.keys(data).length };
     };
 
     const pull = async () => {
       const count = await writeLocalProfile(remote);
+      await JafStorage.setFieldTimes(remoteTimes);
       await JafStorage.setMeta({ profilePulledAt: remoteRow.updated_at });
+      await JafStorage.clearDirty(['profile', 'settings'], snap);
       return { direction: 'pull', fields: count };
     };
 
-    if (resolve === 'local')  return push();
-    if (resolve === 'remote') return remote ? pull() : push();
+    if (resolve === 'local')  return push(local, localTimes);
+    if (resolve === 'remote') return remote ? pull() : push(local, localTimes);
 
     // Nothing on the server yet, or nothing here: no conflict is possible.
-    if (isEmpty(remote)) return isEmpty(local) ? { direction: 'none' } : push();
+    if (isEmpty(remote)) return isEmpty(local) ? { direction: 'none' } : push(local, localTimes);
     if (isEmpty(local))  return pull();
-
-    const differences = diffFields(local, remote);
-    if (!differences.length) {
-      await JafStorage.clearDirty(['profile', 'settings']);
-      return { direction: 'none' };
-    }
 
     const lastPulled = (await JafStorage.getMeta()).profilePulledAt;
     const remoteIsNew = !lastPulled || remoteRow.updated_at > lastPulled;
 
-    // The rule the whole design turns on.
-    if (remoteIsNew && !dirty) return pull();
-    if (dirty && !remoteIsNew) return push();
+    // Legacy data only: differing fields with no edit time on either side,
+    // and both sides moved. That is a real "which one?" — ask, never guess.
+    const differences = diffFields(local, remote);
+    const untimed = differences.filter(d => !localTimes[d.key] && !remoteTimes[d.key]);
+    if (untimed.length && remoteIsNew && dirty) {
+      return { conflict: true, differences: untimed, localCount: Object.keys(local).length,
+               remoteCount: Object.keys(remote).length, remoteUpdatedAt: remoteRow.updated_at };
+    }
+    if (!differences.length && remoteAll[TIMES_KEY]) {
+      await JafStorage.setMeta({ profilePulledAt: remoteRow.updated_at });
+      await JafStorage.clearDirty(['profile', 'settings'], snap);
+      return { direction: 'none' };
+    }
 
-    // Both sides moved since the last sync. Never guess here.
-    return { conflict: true, differences, localCount: Object.keys(local).length,
-             remoteCount: Object.keys(remote).length, remoteUpdatedAt: remoteRow.updated_at };
+    const m = JafMerge.merge(keys,
+      { data: local, times: localTimes },
+      { data: remote, times: remoteTimes, versioned: Boolean(remoteAll[TIMES_KEY]) },
+      { tieRemote: remoteIsNew && !dirty });
+    const taken = Object.keys(m.setLocal).length ? await writeLocalProfile(m.setLocal) : 0;
+    if (m.removeLocal.length) await JafStorage.remove(m.removeLocal, { fromSync: true });
+    await JafStorage.setFieldTimes(m.remoteTimes);
+    if (m.newest) await JafStorage.observeStamp(m.newest);
+
+    if (m.pushNeeded) {
+      const r = await push(m.data, m.times);
+      return { ...r, direction: taken ? 'merge' : 'push', pulledFields: taken };
+    }
+    await JafStorage.setMeta({ profilePulledAt: remoteRow.updated_at });
+    await JafStorage.clearDirty(['profile', 'settings'], snap);
+    return { direction: taken ? 'pull' : 'none', fields: taken };
   }
 
   // ── Usage log ─────────────────────────────────────────────────────────────
@@ -137,6 +169,7 @@
     if (!user?.id) return { skipped: 'signed-out' };
 
     const deviceId = await JafStorage.deviceId();
+    const snap = await JafStorage.dirtySnapshot();
     const meta = await JafStorage.getMeta();
     const local = (await JafStorage.getValue('usageLog', [])) || [];
 
@@ -191,7 +224,7 @@
       usageCursor: newestLocal ? new Date(newestLocal).toISOString() : meta.usageCursor,
       usagePulledAt: remote.length ? remote[remote.length - 1].ts : since
     });
-    await JafStorage.clearDirty('usage');
+    await JafStorage.clearDirty('usage', snap);
 
     return { pushed: fresh.length, pulled: remote.length };
   }

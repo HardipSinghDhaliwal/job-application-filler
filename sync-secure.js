@@ -17,17 +17,8 @@
   const TABLE = 'secure_blobs';
   const META_TABLE = 'crypto_meta';
 
-  const BLOBS = {
-    pii: [
-      'ssn', 'dateOfBirth', 'driversLicenseNumber', 'driversLicenseExpiry',
-      'gender', 'ethnicity', 'race', 'veteranStatus', 'disabilityStatus',
-      'felonyRecord', 'felonyDetails', 'snapBenefits', 'tanfBenefits',
-      'ssiBenefits', 'unemployed27weeks', 'vocationalRehab'
-    ],
-    resume: ['resume', 'baseResumeTex', 'resumeFacts', 'resumeTexHash'],
-    pdf: ['pdfBase64', 'pdfName'],
-    tailoredHistory: ['tailoredHistory']
-  };
+  // The blob → keys table lives in storage.js (one dirty flag per blob).
+  const BLOBS = JafStorage.SECURE_BLOBS;
 
   // ── Setup, on this device, once ───────────────────────────────────────────
   async function isSetUp() {
@@ -123,6 +114,12 @@
     return out;
   }
 
+  // Per blob, per field. The row list is fetched without ciphertext; a blob's
+  // ciphertext is downloaded only when it has to be merged (remote changed,
+  // local changed, or nothing here yet). Each field keeps the newer edit
+  // (sync-merge.js), so two devices editing different fields both keep their
+  // change, and a deletion travels as a dated tombstone. resolve 'local' /
+  // 'remote' is the first-sync chooser: one side wins wholesale.
   async function sync({ resolve = 'auto' } = {}) {
     const user = await JafAuth.currentUser();
     if (!user?.id) return { skipped: 'signed-out' };
@@ -133,60 +130,78 @@
     if (!key) return { skipped: 'locked' };
 
     const deviceId = await JafStorage.deviceId();
-    const dirty = (await JafStorage.getDirty()).has('secure');
+    const snap = await JafStorage.dirtySnapshot();
     const meta = await JafStorage.getMeta();
 
-    const rows = await JafApi.select(TABLE, `select=*&user_id=eq.${user.id}`) || [];
+    const rows = await JafApi.select(TABLE, `select=name,updated_at&user_id=eq.${user.id}`) || [];
     const remoteByName = new Map(rows.map(r => [r.name, r]));
 
-    let pushed = 0, pulled = 0, failed = [];
+    let pushed = 0, pulled = 0, merged = 0;
+    const failed = [];
 
     for (const name of Object.keys(BLOBS)) {
-      const local = await readBlob(name);
-      const hasLocal = Object.keys(local).length > 0;
+      const keys = BLOBS[name];
+      const group = 'secure:' + name;
+      const dirty = Boolean(snap[group]);
+      const localData = await readBlob(name);
+      const local = { data: localData, times: await JafStorage.getFieldTimes(keys) };
+      const hasLocal = Object.keys(localData).length > 0 || Object.values(local.times).some(t => t.del);
       const remote = remoteByName.get(name);
       const lastPulled = meta[`secure_${name}_pulledAt`];
-      const remoteIsNew = remote && (!lastPulled || remote.updated_at > lastPulled);
+      const remoteIsNew = Boolean(remote) && (!lastPulled || remote.updated_at > lastPulled);
 
-      const push = async () => {
-        if (!hasLocal) return;
-        const ciphertext = await JafCrypto.encryptJson(key, local);
+      const push = async (data, times) => {
+        const stamp = new Date().toISOString();
+        const ciphertext = await JafCrypto.encryptJson(key, JafMerge.pack(data, times));
         await JafApi.upsert(TABLE, {
-          user_id: user.id, name, ciphertext,
-          updated_at: new Date().toISOString(), device_id: deviceId
+          user_id: user.id, name, ciphertext, updated_at: stamp, device_id: deviceId
         }, 'user_id,name');
+        // Our own write is not news on the next tick.
+        await JafStorage.setMeta({ [`secure_${name}_pulledAt`]: stamp });
         pushed++;
       };
 
-      const pull = async () => {
-        let data;
+      try {
+        if (!remote) {
+          if (hasLocal) await push(local.data, local.times);
+          await JafStorage.clearDirty(group, snap);
+          continue;
+        }
+        if (!remoteIsNew && !dirty && hasLocal && resolve === 'auto') continue;
+
+        const fetched = await JafApi.select(TABLE,
+          `select=ciphertext,updated_at&user_id=eq.${user.id}&name=eq.${encodeURIComponent(name)}&limit=1`);
+        let remotePayload;
         try {
-          data = await JafCrypto.decryptJson(key, remote.ciphertext);
+          remotePayload = JafMerge.unpack(await JafCrypto.decryptJson(key, fetched?.[0]?.ciphertext));
         } catch (_) {
           // Written under a different key — a passphrase that was reset without
           // re-encrypting. Never silently drop it; surface it and move on.
           failed.push(name);
-          return;
+          continue;
         }
-        const allowed = new Set(BLOBS[name]);
-        const patch = {};
-        for (const [k, v] of Object.entries(data)) if (allowed.has(k)) patch[k] = v;
-        if (Object.keys(patch).length) await JafStorage.set(patch, { fromSync: true });
-        await JafStorage.setMeta({ [`secure_${name}_pulledAt`]: remote.updated_at });
-        pulled++;
-      };
 
-      if (resolve === 'local')  { await push(); continue; }
-      if (resolve === 'remote') { if (remote) await pull(); continue; }
+        if (resolve === 'local') { await push(local.data, local.times); await JafStorage.clearDirty(group, snap); continue; }
 
-      if (!remote)                    { await push(); continue; }
-      if (!hasLocal)                  { await pull(); continue; }
-      if (remoteIsNew && !dirty)      { await pull(); continue; }
-      if (dirty)                      { await push(); continue; }
+        const m = JafMerge.merge(keys, local, remotePayload, {
+          tieRemote: resolve === 'remote' || (remoteIsNew && !dirty)
+        });
+        if (Object.keys(m.setLocal).length) await JafStorage.set(m.setLocal, { fromSync: true });
+        if (m.removeLocal.length) await JafStorage.remove(m.removeLocal, { fromSync: true });
+        await JafStorage.setFieldTimes(m.remoteTimes);
+        if (m.newest) await JafStorage.observeStamp(m.newest);
+        if (Object.keys(m.setLocal).length || m.removeLocal.length) pulled++;
+
+        if (m.pushNeeded && resolve !== 'remote') { await push(m.data, m.times); merged++; }
+        else await JafStorage.setMeta({ [`secure_${name}_pulledAt`]: fetched?.[0]?.updated_at || remote.updated_at });
+        await JafStorage.clearDirty(group, snap);
+      } catch (error) {
+        if (error.offline) throw error;
+        failed.push(name);
+      }
     }
 
-    if (!failed.length) await JafStorage.clearDirty('secure');
-    return { pushed, pulled, failed };
+    return { pushed, pulled, merged, failed };
   }
 
   globalThis.JafSyncSecure = {
