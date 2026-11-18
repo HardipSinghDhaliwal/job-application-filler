@@ -27,7 +27,11 @@
     var btn = document.getElementById('themeToggle');
     if (btn) btn.addEventListener('click', function () {
       var next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
-      try { chrome.storage.local.set({ theme: next }, function () { apply(next); }); }
+      // JafStorage (when the page loads it) queues the setting for cloud sync.
+      try {
+        var write = globalThis.JafStorage ? JafStorage.set({ theme: next }) : chrome.storage.local.set({ theme: next });
+        Promise.resolve(write).then(function () { apply(next); });
+      }
       catch (e) { apply(next); }
     });
   });

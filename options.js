@@ -32,6 +32,14 @@ const FIELDS = [
   'snapBenefits','tanfBenefits','ssiBenefits','unemployed27weeks','vocationalRehab'
 ];
 
+// Every Settings write goes through JafStorage, which marks the keys that
+// sync (SYNC and ENCRYPT tiers) for the next push and records a deletion as a
+// tombstone. DEVICE keys (API keys, Gmail accounts) are never marked, so they
+// never leave this machine. The raw fallback only runs if storage.js failed
+// to load.
+const save = (patch) => (globalThis.JafStorage ? JafStorage.set(patch) : chrome.storage.local.set(patch));
+const drop = (keys) => (globalThis.JafStorage ? JafStorage.remove(keys) : chrome.storage.local.remove(keys));
+
 // ── Load saved values ────────────────────────────────────────────────────────
 chrome.storage.local.get([...FIELDS, 'pdfBase64', 'pdfName'], (data) => {
   FIELDS.forEach(id => {
@@ -134,7 +142,7 @@ function processPdf(file) {
   reader.onload = (e) => {
     // Store raw base64 (strip data URL prefix)
     const base64 = e.target.result.split(',')[1];
-    chrome.storage.local.set({ pdfBase64: base64, pdfName: file.name }, () => {
+    save({ pdfBase64: base64, pdfName: file.name }).then(() => {
       showPdfStored(file.name);
       label.textContent = 'Click to upload your resume PDF';
     });
@@ -144,7 +152,7 @@ function processPdf(file) {
 
 // Remove stored PDF
 document.getElementById('clearPdf').addEventListener('click', () => {
-  chrome.storage.local.remove(['pdfBase64', 'pdfName'], () => {
+  drop(['pdfBase64', 'pdfName']).then(() => {
     showPdfUpload();
   });
 });
@@ -178,7 +186,7 @@ function renderCertList() {
 function saveCerts() {
   // certNames feeds the AI profile so it knows which certifications exist
   const certNames = certifications.map(c => c.name.replace(/\.pdf$/i, '')).join(', ');
-  chrome.storage.local.set({ certifications, certNames }, renderCertList);
+  save({ certifications, certNames }).then(renderCertList);
 }
 
 function removeCert(i) {
@@ -358,7 +366,7 @@ document.getElementById('addAccountBtn').addEventListener('click', async () => {
       statusEl.style.color = '#92400e'; return;
     }
     accounts.push({ email: result.email, name: result.name, isDefault: accounts.length === 0 });
-    chrome.storage.local.set({ gmailAccounts: accounts }, () => {
+    save({ gmailAccounts: accounts }).then(() => {
       renderConnectedAccounts(accounts);
       statusEl.textContent = `✅ Connected ${result.email}`;
       statusEl.style.color = '#16a34a';
@@ -371,7 +379,7 @@ window.removeAccount = function(index) {
     const accounts = (d.gmailAccounts || []).filter((_, i) => i !== index);
     // If we removed the default, make first remaining the default
     if (accounts.length > 0 && !accounts.some(a => a.isDefault)) accounts[0].isDefault = true;
-    chrome.storage.local.set({ gmailAccounts: accounts }, () => renderConnectedAccounts(accounts));
+    save({ gmailAccounts: accounts }).then(() => renderConnectedAccounts(accounts));
   });
 };
 
@@ -379,7 +387,7 @@ window.setDefaultAccount = function(index) {
   chrome.storage.local.get('gmailAccounts', (d) => {
     const accounts = d.gmailAccounts || [];
     accounts.forEach((a, i) => { a.isDefault = (i === index); });
-    chrome.storage.local.set({ gmailAccounts: accounts }, () => renderConnectedAccounts(accounts));
+    save({ gmailAccounts: accounts }).then(() => renderConnectedAccounts(accounts));
   });
 };
 
@@ -438,9 +446,20 @@ document.getElementById('importFile').addEventListener('change', (e) => {
       s.style.color = '#b91c1c'; return;
     }
 
-    chrome.storage.local.set(data, () => {
+    // Only the keys this page exports. A backup file is outside input: it
+    // must not be able to write sync sessions, the crypto verifier or any
+    // other internal key.
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      s.textContent = '❌ Invalid file — must be a .json backup file.';
+      s.style.color = '#b91c1c'; return;
+    }
+    const allowed = new Set(ALL_KEYS);
+    const patch = {};
+    const skipped = [];
+    for (const [k, v] of Object.entries(data)) (allowed.has(k) ? (patch[k] = v) : skipped.push(k));
+    save(patch).then(() => {
       // Reload page to reflect imported values
-      s.textContent = '✅ Data imported! Reloading settings...';
+      s.textContent = `✅ Data imported!${skipped.length ? ` Ignored ${skipped.length} unknown field${skipped.length > 1 ? 's' : ''}.` : ''} Reloading settings...`;
       s.style.color = '#16a34a';
       setTimeout(() => location.reload(), 1200);
     });
@@ -479,8 +498,7 @@ document.getElementById('saveBtn').addEventListener('click', () => {
       status.textContent = '❌ Please paste your LaTeX source or resume text, or upload a resume PDF.';
       status.className = 'error'; return;
     }
-    chrome.storage.local.set(data, () => {
-      markResumeDirty(data);
+    save(data).then(() => {
       if (data.baseResumeTex) syncFromTex();
       if (missing.length) {
         status.textContent = '✅ Saved — but add an API key for: ' + missing.join(', ');
@@ -527,15 +545,6 @@ function setSaveState(state, text) {
 }
 
 // ── Autosave on blur ───────────────────────────────────────────────────────
-// Settings writes go straight to chrome.storage, which does not queue them for
-// sync. The resume fields must reach the encrypted 'resume' blob on other
-// devices, so flag that group when any of them change.
-const RESUME_BLOB_KEYS = ['resume', 'baseResumeTex', 'resumeFacts', 'resumeTexHash'];
-function markResumeDirty(patch) {
-  const keys = RESUME_BLOB_KEYS.filter(k => k in patch);
-  if (globalThis.JafStorage && keys.length) JafStorage.markDirty(keys);
-}
-
 // The saved .tex is the single source of the base resume. When it changes,
 // refresh Resume Text from it (unless you typed your own text there) and
 // build its PDF now, so uploads and email attachments never wait on it.
@@ -549,8 +558,7 @@ async function syncFromTex() {
   if (!current || JafCheck.textHash(current) === st.resumeTexHash) {
     const text = JafCheck.texToResumeText(tex);
     if (text && text !== current) {
-      await chrome.storage.local.set({ resume: text, resumeTexHash: JafCheck.textHash(text) });
-      markResumeDirty({ resume: text });
+      await save({ resume: text, resumeTexHash: JafCheck.textHash(text) });
       const resEl = document.getElementById('resume');
       if (resEl) resEl.value = text;
     }
@@ -585,14 +593,11 @@ function autosaveField(id, el) {
   }
 
   setSaveState(null, 'Saving…');
-  chrome.storage.local.set(patch, () => {
-    if (chrome.runtime.lastError) {
-      setSaveState('error', 'Not saved — ' + chrome.runtime.lastError.message);
-    } else {
-      setSaveState('saved', 'Saved');
-      markResumeDirty(patch);
-      if (id === 'baseResumeTex') syncFromTex();
-    }
+  save(patch).then(() => {
+    setSaveState('saved', 'Saved');
+    if (id === 'baseResumeTex') syncFromTex();
+  }, (err) => {
+    setSaveState('error', 'Not saved — ' + ((err && err.message) || err));
   });
 }
 
@@ -605,15 +610,17 @@ FIELDS.forEach(id => {
   if (el.tagName === 'SELECT') el.addEventListener('change', () => autosaveField(id, el));
 });
 
-// The popup can change the resume fields while Settings is open ("Update base
-// resume", "Save to Resume Facts"). Show the new value, or Save / a blur here
-// would write the stale copy back over it. A field being edited is left alone.
+// Another tab or the popup can change a field while Settings is open ("Update
+// base resume", "Save to Resume Facts", Settings in a second tab, a sync
+// pull). Show the new value, or Save / a blur here would write the stale copy
+// back over it. A field being edited is left alone.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
-  for (const id of ['baseResumeTex', 'resumeFacts', 'resume']) {
+  for (const id of FIELDS) {
     const el = document.getElementById(id);
     if (!changes[id] || !el || document.activeElement === el) continue;
-    el.value = changes[id].newValue || '';
+    if (el.type === 'checkbox') el.checked = Boolean(changes[id].newValue);
+    else el.value = changes[id].newValue ?? '';
   }
 });
 
@@ -896,7 +903,7 @@ function syncKeyRows() {
     field.addEventListener('change', () => {
       const value = field.type === 'checkbox' ? field.checked
         : (field.type === 'number' ? Number(field.value) || 0 : field.value);
-      chrome.storage.local.set({ [id]: value }, () => {
+      save({ [id]: value }).then(() => {
         renderBudgetNote();
         setStatus('Budget settings saved.');
       });
