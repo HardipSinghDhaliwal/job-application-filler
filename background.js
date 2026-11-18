@@ -1,6 +1,6 @@
 // Background service worker - handles all AI provider calls (Claude, Gemini, Groq)
 importScripts(
-  'storage.js', 'latex-guard.js',
+  'storage.js', 'latex-guard.js', 'profile-builder.js',
   'sync-auth.js', 'sync-api.js', 'sync-crypto.js',
   'sync-jobs.js', 'sync-merge.js', 'sync-settings.js', 'sync-secure.js', 'sync-engine.js',
   'usage-tracking.js', 'bg-lib.js', 'job-scan.js', 'resume-check.js', 'tailor-instructions.js'
@@ -299,30 +299,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 });
 
-// ── Profile summary (text) ────────────────────────────────────────────────────
-// ── Normalize a link/handle into a complete https:// URL (ATS validators
-// reject bare domains like "LinkedIn.com/in/..."). LinkedIn gets www.; GitHub
-// and generic domains just get https://. ──
-function fullUrl(v) {
-  if (!v) return '';
-  let s = String(v).trim().replace(/^\/+/, '');
-  if (/^https?:\/\//i.test(s)) return s.replace(/^https?:\/\/(www\.)?linkedin\.com/i, 'https://www.linkedin.com');
-  s = s.replace(/^www\./i, '');
-  if (/^linkedin\.com/i.test(s)) return 'https://www.' + s;
-  if (/^github\.com/i.test(s))   return 'https://' + s;
-  if (/\.[a-z]{2,}(\/|$)/i.test(s)) return 'https://' + s;
-  return v;
-}
-
-// ── Resume source: the Settings/popup switch (LaTeX source | Uploaded PDF) ──
-// One rule for every AI feature and every upload. profileText() leaves
-// RESUME_SLOT where the resume goes; callProvider() fills it per the switch
-// and the provider: in PDF mode Claude and Gemini read the PDF itself, every
-// other provider gets the PDF's text; in LaTeX mode everyone gets the .tex's
-// text (about 1.7k tokens vs 5-9k for a 3-page PDF on Claude).
-// Mode 'text' is internal: the caller already put the exact resume text in
-// profile.resume (a tailored draft being scored, the batch scan's text).
-const RESUME_SLOT = '\u0000JAF_RESUME_TEXT\u0000';
+// fullUrl(), RESUME_SLOT and profileText() live in profile-builder.js (shared
+// with the side panel, which uses its SSN and sensitive-field helpers).
 
 async function resumeContext(profile = {}) {
   if (profile.resumeSource === 'text') return { mode: 'text', tex: '', pdfBase64: null };
@@ -352,110 +330,6 @@ async function resolveResumeContent(provider, profile, pdfArg) {
   let text = '';
   try { text = await resumeTextFor(profile, ctx); } catch (_) {}
   return { text, pdf: null };
-}
-
-function profileText(profile) {
-  const city    = profile.city    || '';
-  const state   = profile.state   || '';
-  const zip     = profile.zipCode || '';
-  const country = profile.country || 'United States';
-  const street  = profile.streetAddress || '';
-  const locationShort = profile.location || [city, state].filter(Boolean).join(', ');
-
-  // Legal name components
-  const legalFirst = profile.legalFirstName || profile.fullName?.split(' ')[0] || '';
-  const legalLast  = profile.legalLastName  || profile.fullName?.split(' ').slice(-1)[0] || '';
-  const legalMiddle = profile.middleName || '';
-  const suffix = profile.suffix || '';
-
-  return `CANDIDATE PROFILE:
-
-=== IDENTITY ===
-- Full Name: ${profile.fullName || ''}
-- Legal First Name: ${legalFirst}
-- Legal Middle Name: ${legalMiddle || 'None / No middle name'}
-- Legal Last Name: ${legalLast}
-- Suffix: ${suffix || 'None'}
-- Date of Birth: ${profile.dateOfBirth || ''}
-- SSN: ${profile.ssn || ''}
-- Gender: ${profile.gender || 'Male'}
-- Ethnicity: ${profile.ethnicity || ''}
-- Race: ${profile.race || 'Asian'}
-
-=== CONTACT ===
-- Email: ${profile.email || ''}
-- Primary Phone: ${profile.phone || ''}
-- Secondary Phone: ${profile.secondaryPhone || ''} (${profile.secondaryPhoneType || ''})
-- LinkedIn: ${fullUrl(profile.linkedin)}
-- Portfolio: ${fullUrl(profile.portfolio)}
-- SMS Consent: ${profile.smsConsent || 'Yes'}
-
-=== ADDRESS ===
-- Street Address: ${street}
-- Apt/Suite: ${street.includes(',') ? street.split(',').slice(1).join(',').trim() : ''}
-- City: ${city}
-- State/Province: ${state}
-- Zip/Postal Code: ${zip}
-- County: ${profile.county || ''}
-- Country: ${country}
-- Location (short): ${locationShort}
-
-=== IDENTIFICATION ===
-- Driver's License Number: ${profile.driversLicenseNumber || ''}
-- Driver's License Expiry: ${profile.driversLicenseExpiry || ''}
-
-=== WORK / JOB INFO ===
-- Desired Job Title: ${profile.jobTitle || ''}
-- Years of Experience: ${profile.yearsExp || ''}
-- Desired Salary: ${profile.salary || ''}
-- Work Authorization: ${profile.workAuth || ''}
-- Certifications & Licenses: ${profile.certNames || 'None listed'}
-- Date Available to Start: ${profile.availableStartDate || 'Immediately'}
-- Referral Source: ${profile.referralSource || ''}
-- Referral Name: ${profile.referralName || ''}
-
-=== EDUCATION ===
-- Institution Type: ${profile.institutionType || ''}
-- Institution Name: ${profile.institutionName || ''}
-- Institution City: ${profile.institutionCity || ''}
-- Institution State: ${profile.institutionState || ''}
-- Degree: ${profile.degree || ''}
-- Major: ${profile.major || ''}
-- Minor: ${profile.minor || ''}
-- Graduation Year: ${profile.graduationYear || ''}
-- GPA: ${profile.gpa || ''}
-- Graduated: ${profile.graduated || 'Yes'}
-
-=== ELIGIBILITY & WORK PREFERENCES ===
-Use these EXACT answers for yes/no eligibility questions — do not guess.
-- Are you 18 or older? ${profile.isOver18 || 'Yes'}
-- Reliable transportation? ${profile.hasTransportation || 'Yes'}
-- Valid driver's license? ${profile.hasDriversLicense || 'Yes'}
-- Willing to work overtime? ${profile.willingOvertime || 'Yes'}
-- Willing to work weekends? ${profile.willingWeekends || 'Yes'}
-- Willing to relocate? ${profile.willingRelocate || 'Yes'}
-- Willing to travel? ${profile.willingTravel || 'Yes'}
-- Can lift 50+ lbs? ${profile.canLift || 'Yes'}
-- Willing to submit to background check? ${profile.willingBackgroundCheck || 'Yes'}
-- Willing to submit to drug test? ${profile.willingDrugTest || 'Yes'}
-- Schedule preference: ${profile.schedulePreference || 'Full-time'}
-- Felony conviction in past 7 years? ${profile.felonyRecord || 'No'}
-- Felony details (if any): ${profile.felonyDetails || 'N/A'}
-- Languages spoken: ${profile.languages || 'English'}
-
-=== VOLUNTARY / EEO / TAX CREDIT ===
-- Veteran Status: ${profile.veteranStatus || 'I am not a protected veteran'}
-- Disability Status: ${profile.disabilityStatus || 'No, I do not have a disability and have not had one in the past'}
-- Received SNAP benefits? ${profile.snapBenefits || 'No'}
-- Received TANF payments? ${profile.tanfBenefits || 'No'}
-- Received SSI benefits? ${profile.ssiBenefits || 'No'}
-- Unemployed 27+ consecutive weeks? ${profile.unemployed27weeks || 'No'}
-- Referred by Vocational Rehabilitation? ${profile.vocationalRehab || 'No'}
-${RESUME_SLOT}
-${profile.instructions ? `\n=== SPECIAL INSTRUCTIONS ===\n${profile.instructions}` : ''}
-${profile.references?.length ? `\n=== REFERENCES ===\n${profile.references.filter(r => r.name).map((r, i) =>
-  `Reference ${i+1}: ${r.name} | ${r.title} at ${r.company} | Phone: ${r.phone} | Email: ${r.email} | Relationship: ${r.relationship}`
-).join('\n')}` : ''}`;
 }
 
 // Remove the em-dash (—) / en-dash (–) "AI tells" from written prose and replace
@@ -713,12 +587,14 @@ async function callProvider(provider, profile, system, user, raw = false, pdf, f
 }
 
 async function handleFillForm(profile, fields, jobDescription = '') {
+  // SSN is never sent to an AI provider: the side panel fills SSN fields
+  // itself (profile-builder.js ssnLocalFills) or leaves them for the user.
+  fields = (fields || []).filter(f => !isSsnField(f));
   const fastP = profile.fastProvider || profile.aiProvider || 'gemini';
   const qualP = profile.qualityProvider || profile.aiProvider || fastP;
 
   const system = `You are an expert job application assistant helping a candidate fill out job application forms.
-
-${profileText(profile)}
+${profileText(profile, 'fill', fields)}
 
 RULES:
 1. Return ONLY a valid JSON object mapping field index (as string) to fill value.
@@ -786,7 +662,7 @@ RULES:
 
 29. ACCESSIBILITY LABEL — a field may include "axLabel" (the accessible name a screen reader announces for the control), plus "axRole", "axDescription", and "axRequired". "axLabel" is the MOST authoritative statement of what the field is asking — prefer it over "label" and "htmlContext" when deciding what to put. If "axRequired" is true, treat the field as required and never return "__SKIP__".
 
-30. VOLUNTARY EEO / SELF-IDENTIFICATION (gender, race, ethnicity, "Hispanic/Latino?", veteran status, disability status) — ALWAYS answer these; NEVER "__SKIP__" and never leave blank. Use the candidate's profile values (this candidate's Race is "Asian" unless the profile says otherwise). These are usually select/combobox/radio — return the exact option text that matches (e.g. "Asian", "Male", "No"). Only if a value is genuinely unavailable, choose the "Decline to self-identify" / "Prefer not to answer" option.
+30. VOLUNTARY EEO / SELF-IDENTIFICATION (gender, race, ethnicity, "Hispanic/Latino?", veteran status, disability status) — ALWAYS answer these; NEVER "__SKIP__" and never leave blank. Use the candidate's profile values. These are usually select/combobox/radio — return the exact option text that matches (e.g. "Asian", "Male", "No"). Only if a value is genuinely unavailable, choose the "Decline to self-identify" / "Prefer not to answer" option.
 31. URL / LINK fields (LinkedIn, GitHub, portfolio, personal website, or any field asking for a URL) — output a COMPLETE, valid URL beginning with "https://". LinkedIn → "https://www.linkedin.com/in/…"; GitHub → "https://github.com/…"; other sites → "https://<domain>/…". NEVER output a bare domain like "LinkedIn.com/in/…" — application forms reject it as invalid.
 
 32. WORKDAY DROPDOWNS (idx starts "wd:", type "wdselect") are "Select One" dropdowns whose options are hidden until opened — answer with the exact SHORT option text you expect the menu to show: "Yes" / "No" for yes/no questions, a country name, a source, etc. Apply the eligibility defaults from rule 15 (authorized to work in the country → Yes; currently/previously employed there unless the profile says so → answer truthfully, default "No"). NEVER answer "true"/"false" for a wd: field.
@@ -823,7 +699,7 @@ Example: {"0": "Hardip Singh", "r:custService": "Yes – 3+ years", "r:over18": 
     const qualityFields = fields.filter(f => !isCtx(f) && (isEssay(f) || isSensitive(f)));
     const qSet = new Set(qualityFields);
     const fastFields = fields.filter(f => !qSet.has(f));
-    const leanSystem = system.replace(profileText(profile), () => leanProfileText(profile));
+    const leanSystem = system.replace(profileText(profile, 'fill', fields), () => leanProfileText(profile, fields));
     const jobs = [];
     if (fastFields.length)    jobs.push(callP(fastP, leanSystem, buildUser(fastFields)).catch(e => ({ error: e.message })));
     if (qualityFields.length) jobs.push(callP(qualP, system,     buildUser(qualityFields)).catch(e => ({ error: e.message })));
@@ -875,15 +751,15 @@ const BANNED_PHRASES = `- Phrases: proven track record, hit the ground running, 
 // ── COVER LETTER ──────────────────────────────────────────────────────────────
 // Lean profile for the FAST/free tier — strips data a simple field never needs
 // and that shouldn't be sent to a cheaper/3rd-party model.
-function leanProfileText(profile) {
-  return profileText(Object.assign({}, profile, { ssn: '', dateOfBirth: '', driversLicenseNumber: '', driversLicenseExpiry: '' }));
+function leanProfileText(profile, fields) {
+  return profileText(Object.assign({}, profile, { ssn: '', dateOfBirth: '', driversLicenseNumber: '', driversLicenseExpiry: '' }), 'fill', fields);
 }
 
 async function handleCoverLetter(profile, jobDescription, style = 'A') {
   const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
 
   // Both styles obey one strict hiring-manager rubric; they differ only in how P1 opens.
-  const RUBRIC = `${profileText(profile)}
+  const RUBRIC = `${profileText(profile, 'coverLetter')}
 
 Write ONE cover letter for the job below, using ONLY facts from the candidate profile and resume above. Output the finished letter ONLY — plain text, ready to paste. No headings, no preamble, no notes, no validation report, no commentary of any kind.
 
@@ -1033,7 +909,7 @@ FINAL VALIDATION — PERFORM SILENTLY BEFORE OUTPUT
 
   const systemText = `You are an expert resume writer and ATS (Applicant Tracking System) optimization specialist.
 
-${profileText(profile)}${factsBlock}
+${profileText(profile, 'tailor')}${factsBlock}
 
 Tailor the candidate's resume to the supplied job description under the following mandatory rules:
 ${rules}
@@ -1044,7 +920,7 @@ Return ONLY the complete resume text, followed only by the R9 REPORT block. No J
 
   const systemLatex = `You are an expert resume writer, ATS (Applicant Tracking System) optimization specialist, and LaTeX typesetter.
 
-${profileText(profile)}${factsBlock}
+${profileText(profile, 'tailor')}${factsBlock}
 
 Tailor the candidate's resume to the supplied job description and output it as a COMPLETE, compilable, single-file LaTeX document ready to paste into Overleaf. Follow these mandatory rules:
 ${rules}
@@ -1058,7 +934,7 @@ Return the complete LaTeX source, starting with \\documentclass, followed only b
   // (preserve their template/fonts/layout) instead of generating a fresh design
   const systemLatexEdit = `You are an expert resume writer, ATS (Applicant Tracking System) optimization specialist, and LaTeX typesetter.
 
-${profileText(profile)}${factsBlock}
+${profileText(profile, 'tailor')}${factsBlock}
 
 You are given the candidate's EXISTING LaTeX resume source. Tailor its CONTENT to the job description while preserving the document's design exactly. Guidelines:
 ${rules}
@@ -1549,8 +1425,7 @@ async function handleGenerateSOQ(profile, jobDescription, soqPrompt) {
   const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
 
   const system = `You are a professional career coach who writes outstanding Statements of Qualifications (SOQs) for government job applications.
-
-${profileText(profile)}
+${profileText(profile, 'soq')}
 
 Write a Statement of Qualifications that responds DIRECTLY to the prompt(s) below, taken from the job posting. Guidelines:
 - If the prompt contains multiple numbered questions/criteria, answer EACH one in order, in the same order given — one or more paragraphs per prompt
@@ -1659,8 +1534,7 @@ async function handleGenerateFollowup(profile, application) {
   const dateApplied = application.date    || '';
 
   const system = `You are a professional job application assistant writing a follow-up email.
-
-${profileText(profile)}
+${profileText(profile, 'email')}
 
 Write a brief, professional follow-up email checking on the status of a job application.
 Guidelines:
@@ -1744,7 +1618,6 @@ async function handleSyncGmail(profile) {
   // Use AI to parse emails — send in batches of 50 to stay within token limits
   const provider = profile.fastProvider || profile.aiProvider || 'gemini';
   const parseSystem = `You are a job application tracker. Given a list of email subjects, senders, and snippets, identify which ones relate to job applications and extract structured data.
-
 Return ONLY a valid JSON array. Each item should be:
 {
   "company": <company name, inferred from sender domain or subject>,
@@ -1901,8 +1774,7 @@ async function handleGenerateEmail(profile, jobDescription, recipientEmail) {
   const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
 
   const system = `You are a professional job application writer.
-
-${profileText(profile)}
+${profileText(profile, 'email')}
 
 Write a job application email. Return ONLY a JSON object with two fields:
 - "subject": a concise, professional email subject line
