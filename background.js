@@ -5,7 +5,7 @@
 importScripts(
   'storage.js', 'latex-guard.js', 'profile-builder.js',
   'sync-auth.js', 'sync-api.js', 'sync-crypto.js',
-  'sync-jobs.js', 'sync-merge.js', 'sync-settings.js', 'sync-secure.js', 'sync-engine.js',
+  'sync-jobs.js', 'sync-merge.js', 'sync-settings.js', 'sync-history.js', 'sync-secure.js', 'sync-engine.js',
   'usage-tracking.js', 'resume-check.js', 'tailor-instructions.js', 'history.js',
   'docgen.js', 'page-inject.js',
   'bg-common.js', 'bg-providers.js', 'bg-analyze.js', 'bg-fill.js', 'bg-writing.js',

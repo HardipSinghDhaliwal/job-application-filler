@@ -140,6 +140,8 @@
     const failed = [];
 
     for (const name of Object.keys(BLOBS)) {
+      // tailoredHistory syncs one row per run (sync-history.js), below.
+      if (name === 'tailoredHistory') continue;
       const keys = BLOBS[name];
       const group = 'secure:' + name;
       const dirty = Boolean(snap[group]);
@@ -201,7 +203,16 @@
       }
     }
 
-    return { pushed, pulled, merged, failed };
+    let history = null;
+    try {
+      history = await JafSyncHistory.sync({ key, user, deviceId, listing: rows, snap });
+    } catch (error) {
+      if (error.offline) throw error;
+      failed.push('tailoredHistory');
+      history = { error: error.message };
+    }
+
+    return { pushed, pulled, merged, failed, history };
   }
 
   globalThis.JafSyncSecure = {
