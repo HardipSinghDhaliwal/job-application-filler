@@ -1,15 +1,10 @@
 // Unit tests for tailor-instructions.js (no AI calls, no browser).
-// Run: node tests/tailor-instructions.test.js
+// Run: npm test   (or: node --test tests/tailor-instructions.test.js)
 
+const test = require('node:test');
 const assert = require('assert');
 const path = require('path');
 const I = require(path.join(__dirname, '..', 'tailor-instructions.js'));
-
-let passed = 0;
-const test = (name, fn) => {
-  try { fn(); passed++; console.log('ok   ' + name); }
-  catch (e) { console.log('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; }
-};
 
 // The candidate's template shape: \textbf{Title} \hfill Dates\\ + \textit{Company, City}
 const HFILL = String.raw`\documentclass{article}
@@ -171,4 +166,3 @@ test('lineDiff: only changed hunks with context', () => {
   assert.deepStrictEqual(d.map(x => x.type).join(''), '  +  ');
 });
 
-console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
