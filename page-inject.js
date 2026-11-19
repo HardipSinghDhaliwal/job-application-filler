@@ -19,9 +19,22 @@ function injectPdfIntoFileInput(pdfBase64, pdfName) {
   const file = new File([blob], pdfName || 'resume.pdf', { type: 'application/pdf' });
 
   const deep = sel => { const o = []; const v = n => { try { n.querySelectorAll(sel).forEach(e => o.push(e)); } catch (_) {} try { n.querySelectorAll('*').forEach(e => { if (e.shadowRoot) v(e.shadowRoot); }); } catch (_) {} }; v(document); return o; };
+  // What a person reads next to the input, not only its name/id (Ashby and
+  // others use random ids): the same reading scanCoverLetterTarget uses.
+  const labelText = (el) => {
+    let t = (el.name || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('aria-label') || '');
+    try { if (el.id) { const l = document.querySelector('label[for="' + CSS.escape(el.id) + '"]'); if (l) t += ' ' + (l.innerText || ''); } } catch (_) {}
+    const lab = el.closest && el.closest('label'); if (lab) t += ' ' + (lab.innerText || '');
+    const box = el.closest && el.closest('div,fieldset,li,section'); if (box) { const h = box.querySelector('label,legend,h1,h2,h3,h4'); if (h) t += ' ' + (h.innerText || ''); }
+    return t.toLowerCase();
+  };
+  const clRe = /cover\s*-?\s*letter|motivation letter|covering letter/;
+  const resumeRe = /resume|\bcv\b|curriculum/;
+  // Never the cover-letter input; a resume/CV label first, then the old hints.
+  const allFileInputs = deep('input[type="file"]').filter(el => { const t = labelText(el); return !(clRe.test(t) && !resumeRe.test(t)); });
   const resumeKeywords = ['resume', 'cv', 'curriculum', 'document', 'upload', 'attach', 'file'];
-  const allFileInputs = deep('input[type="file"]');
   const target =
+    allFileInputs.find(el => resumeRe.test(labelText(el))) ||
     allFileInputs.find(el => { const hint = (el.name + el.id + (el.getAttribute('aria-label') || '') + (el.getAttribute('accept') || '')).toLowerCase(); return resumeKeywords.some(k => hint.includes(k)); }) ||
     allFileInputs.find(el => (el.getAttribute('accept') || '').includes('pdf')) ||
     allFileInputs[0];
@@ -68,22 +81,32 @@ function injectCoverPdfIntoFileInput(b64, filename) {
   const bytes = new Uint8Array(byteStr.length);
   for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
   const file = new File([new Blob([bytes], { type: 'application/pdf' })], filename, { type: 'application/pdf' });
-  const kw = ['cover', 'letter', 'motivation', 'statement'];
-  const resumeKw = ['resume', 'cv', 'curriculum'];
   const all = (()=>{const o=[];const v=n=>{try{n.querySelectorAll('input[type="file"]').forEach(e=>o.push(e))}catch(_){}try{n.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)v(e.shadowRoot)})}catch(_){}};v(document);return o;})();
-  const hint = el => (el.name + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
+  // Same reading as scanCoverLetterTarget: name, id, aria-label AND the label
+  // a person sees. (Reading only name/id missed every form with random ids,
+  // so Smart Apply wrote a cover letter and then found nowhere to put it.)
+  const labelText = (el) => {
+    let t = (el.name || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('aria-label') || '');
+    try { if (el.id) { const l = document.querySelector('label[for="' + CSS.escape(el.id) + '"]'); if (l) t += ' ' + (l.innerText || ''); } } catch (_) {}
+    const lab = el.closest && el.closest('label'); if (lab) t += ' ' + (lab.innerText || '');
+    const box = el.closest && el.closest('div,fieldset,li,section'); if (box) { const h = box.querySelector('label,legend,h1,h2,h3,h4'); if (h) t += ' ' + (h.innerText || ''); }
+    return t.toLowerCase();
+  };
+  const clRe = /cover\s*-?\s*letter|motivation letter|covering letter/;
+  const resumeRe = /resume|\bcv\b|curriculum/;
   // Only place the cover letter in an input that is EXPLICITLY a cover-letter
   // field. No generic fallback — that used to dump the CL into an unrelated file
   // input (e.g. on Workday). Workday's shared Resume/CV area is handled by
   // injectCoverPdfIntoDocArea instead.
-  const target = all.find(el => kw.some(k => hint(el).includes(k)) && !resumeKw.some(k => hint(el).includes(k)));
+  const target = all.find(el => { const t = labelText(el); return clRe.test(t) && !resumeRe.test(t); });
   if (!target) return false;
   try {
     const dt = new DataTransfer();
     dt.items.add(file);
     target.files = dt.files;
+    target.dispatchEvent(new Event('input', { bubbles: true }));
     target.dispatchEvent(new Event('change', { bubbles: true }));
-    target.style.outline = '2px solid #16a34a';
+    try { target.style.outline = '2px solid #16a34a'; } catch (_) {}
     return true;
   } catch (_) { return false; }
 }

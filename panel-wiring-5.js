@@ -116,7 +116,8 @@ fillBtn.addEventListener('click', async () => {
           s.clOff ? '✍️ cover letter off' : (s.clSkipped ? '✍️ no cover-letter field (skipped)' : (s.clUploaded ? '✍️ cover letter uploaded' : '✍️ cover letter NOT uploaded'))
         ];
         const errNote = s.errors && s.errors.length ? ` (${s.errors.join('; ')})` : '';
-        setStatus(`🚀 Smart Apply done · ${notes.join(' · ')}${errNote}. ${summary}`,
+        const shown = (!s.resumeOff || (s.clTarget && !s.clOff)) && jafShowSmartApplyDocs();
+        setStatus(`🚀 Smart Apply done · ${notes.join(' · ')}${errNote}.${shown ? ' 📂 The tailored documents are open below in ✨ Tailor Resume (download, compile or edit them there).' : ''} ${summary}`,
           (s.errors && s.errors.length) || !s.resumeUploaded ? 'info' : 'success');
       } else if (s.state === 'error') {
         setStatus('❌ Smart Apply failed: ' + s.error, 'error');
@@ -146,6 +147,31 @@ fillBtn.addEventListener('click', async () => {
     });
   }
 });
+
+// Smart Apply wrote lastTailoredLatex / lastTailorCL: show them where a manual
+// Tailor run shows its results, with the same download / compile / edit
+// buttons. Returns true when something was shown.
+function jafShowSmartApplyDocs() {
+  chrome.storage.local.get(['lastTailoredLatex', 'lastTailorCL'], (d) => {
+    const section = document.getElementById('tailorSection');
+    if (!d.lastTailoredLatex && !d.lastTailorCL) return;
+    if (section && !section.classList.contains('open')) document.getElementById('tailorToggleBtn').click();
+    if (d.lastTailoredLatex) {
+      document.getElementById('tailorPanel').style.display = 'block';
+      refreshTailorFormatUI();                       // loads the stored LaTeX into the preview
+      const st = document.getElementById('tailorStatus');
+      if (st) { st.textContent = '✅ From Smart Apply: download or compile it below'; st.style.color = '#16a34a'; }
+    }
+    if (d.lastTailorCL) {
+      document.getElementById('tailorCLPreview').value = d.lastTailorCL;
+      document.getElementById('tailorCLPanel').style.display = 'block';
+      const cs = document.getElementById('tailorCLStatus');
+      if (cs) { cs.textContent = '✅ From Smart Apply: edit or download it below'; cs.style.color = '#16a34a'; }
+    }
+    if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  return true;
+}
 
 // ── Quick-log to tracker ──────────────────────────────────────────────────────
 // Same capture path as Save Job, but the entry lands as Applied. If the job was
