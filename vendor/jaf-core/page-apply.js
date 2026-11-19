@@ -93,6 +93,15 @@
     el.click();
   }
   const key = (el, k) => { fire(el, 'keydown', KeyboardEvent, { key: k, code: k }); fire(el, 'keyup', KeyboardEvent, { key: k, code: k }); };
+  // el.blur() fires nothing while the page itself lacks focus (the side panel
+  // has it during a Fill), so Angular never marks a field touched and blur
+  // validators (appcast's email check) never run. Then the events are sent here.
+  function leave(el) {
+    if (!el || !el.blur) return;
+    const synth = !document.hasFocus();
+    el.blur();
+    if (synth) { fire(el, 'blur', FocusEvent, { bubbles: false, cancelable: false }); fire(el, 'focusout', FocusEvent, { cancelable: false }); }
+  }
 
   function typeInto(el, value) {
     el.focus({ preventScroll: true });
@@ -226,7 +235,7 @@
       el.focus({ preventScroll: true });
       nativeSet(el, el.options[i].value);
       fire(el, 'input'); fire(el, 'change');
-      el.blur();
+      leave(el);
       const after = read(id);
       return { ok: same(after, texts[i]), before, value: after };
     }
@@ -240,7 +249,7 @@
       const opts = await waitOptions(el, already);
       if (!opts.length) {
         if (!isInput) { key(el, 'Escape'); return { ok: false, before, note: 'the list did not open' }; }
-        fire(el, 'change'); el.blur();
+        fire(el, 'change'); leave(el);
         await sleep(150);
         const kept = read(id);
         // A dropdown that only takes its own choices drops typed text on blur.
@@ -251,7 +260,7 @@
       const i = pickOption(texts, variants);
       if (i < 0) {
         if (isInput) { typeInto(el, ''); }
-        key(el, 'Escape'); el.blur && el.blur();
+        key(el, 'Escape'); leave(el);
         return { ok: false, before, note: `no option matches "${String(value).slice(0, 40)}"` };
       }
       pointerClick(opts[i]);
@@ -267,7 +276,7 @@
       range.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(range);
       const okExec = document.execCommand && document.execCommand('insertText', false, String(value));
       if (!okExec || !clean(el.textContent)) { el.textContent = String(value); fire(el, 'input', InputEvent, { inputType: 'insertText', data: String(value) }); }
-      el.blur();
+      leave(el);
       const after = read(id);
       return { ok: same(after, value), before, value: after };
     }
@@ -279,7 +288,7 @@
     typeInto(el, v);
     fire(el, 'change');
     fire(el, 'keyup', KeyboardEvent, { key: 'Unidentified' });
-    el.blur();
+    leave(el);
     await sleep(30);
     const after = read(id);
     return { ok: same(after, v) || same(after, value), before, value: after, note: same(after, v) ? undefined : 'the page changed the value after it was typed' };
@@ -294,7 +303,7 @@
       return { ok: true };
     }
     if ((kind === 'text' || kind === 'textarea' || kind === 'email' || kind === 'tel' || kind === 'url' || kind === 'number' || kind === 'date' || kind === 'combobox') && !before) {
-      if (els[0].tagName === 'INPUT' || els[0].tagName === 'TEXTAREA') { typeInto(els[0], ''); fire(els[0], 'change'); els[0].blur(); }
+      if (els[0].tagName === 'INPUT' || els[0].tagName === 'TEXTAREA') { typeInto(els[0], ''); fire(els[0], 'change'); leave(els[0]); }
       return { ok: true };
     }
     if (kind === 'select' && !before) { nativeSet(els[0], ''); fire(els[0], 'change'); return { ok: true }; }
@@ -325,7 +334,7 @@
   function commit(id) {
     const el = members(id)[0];
     if (!el) return false;
-    fire(el, 'change'); el.blur();
+    fire(el, 'change'); leave(el);
     return true;
   }
   function options(id) {
@@ -346,7 +355,7 @@
     const opts = await waitOptions(el, already, 1200);
     const texts = [...new Set(opts.map(o => clean(o.textContent)).filter(t => t && !/^(no options|loading|type to search)/i.test(t)))].slice(0, 300);
     key(el, 'Escape');
-    if (el.blur) el.blur();
+    leave(el);
     await sleep(80);
     return texts;
   }
