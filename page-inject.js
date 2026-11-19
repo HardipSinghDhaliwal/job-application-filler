@@ -11,7 +11,7 @@
 // input (the Workday fix).
 
 // ── Injected into each frame: set PDF on file inputs ──────────────────────────
-function injectPdfIntoFileInput(pdfBase64, pdfName) {
+async function injectPdfIntoFileInput(pdfBase64, pdfName) {
   const byteString = atob(pdfBase64);
   const bytes = new Uint8Array(byteString.length);
   for (let i = 0; i < byteString.length; i++) bytes[i] = byteString.charCodeAt(i);
@@ -36,6 +36,32 @@ function injectPdfIntoFileInput(pdfBase64, pdfName) {
   // Never the cover-letter input; a resume/CV label first, then the old hints.
   const allFileInputs = deep('input[type="file"]').filter(el => { const t = labelText(el); return !(clRe.test(t) && !resumeRe.test(t)); });
   const resumeKeywords = ['resume', 'cv', 'curriculum', 'document', 'upload', 'attach', 'file'];
+  // An open application pop-up (LinkedIn Easy Apply) is the form: inputs of
+  // the page behind it (messaging attachments) are never used. LinkedIn has
+  // no input until its "Upload resume" button makes one (on <body>, outside
+  // the pop-up) and asks for the file picker; without a user gesture the
+  // browser shows no picker, and the new input gets the file instead.
+  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'; };
+  const modal = [...document.querySelectorAll('dialog[open],[role=dialog][aria-modal="true"]')].filter(visible).pop() || null;
+  // Once per pop-up: Smart Apply and Fill's per-step upload both get here,
+  // and every upload is one more resume stored on the site.
+  if (modal && modal.getAttribute('data-jaf-resume') === '1') return true;
+  if (modal) {
+    const inside = allFileInputs.filter(el => modal.contains(el));
+    allFileInputs.length = 0;
+    allFileInputs.push(...inside);
+    const uploadBtn = [...modal.querySelectorAll('button,label,[role=button]')].filter(visible)
+      .find(b => /^\s*upload (a |your )?(resume|cv)\s*$/i.test(b.innerText || ''));
+    if (!inside.length && uploadBtn) {
+      const before = new Set(deep('input[type="file"]'));
+      uploadBtn.click();
+      for (let i = 0; i < 15 && !allFileInputs.length; i++) {
+        await new Promise(r => setTimeout(r, 100));
+        const made = deep('input[type="file"]').filter(el => (!before.has(el) || !el.files || !el.files.length) && /pdf/i.test(el.accept || 'pdf'));
+        if (made.length) allFileInputs.push(made[made.length - 1]);
+      }
+    }
+  }
   const target =
     allFileInputs.find(el => resumeRe.test(labelText(el))) ||
     allFileInputs.find(el => { const hint = (el.name + el.id + (el.getAttribute('aria-label') || '') + (el.getAttribute('accept') || '')).toLowerCase(); return resumeKeywords.some(k => hint.includes(k)); }) ||
@@ -52,15 +78,17 @@ function injectPdfIntoFileInput(pdfBase64, pdfName) {
       target.dispatchEvent(new Event('change', { bubbles: true }));
       try { target.style.outline = '2px solid #16a34a'; } catch (_) {}
       ok = true;
+      if (modal) modal.setAttribute('data-jaf-resume', '1');
     } catch (_) {}
   }
 
   // Fallback for widget-based uploaders (PCRecruiter AttachmentJabber, plupload,
   // Dropzone.js, jQuery File Upload): simulate a drag-drop of the file onto the
   // upload container. Many read the drop's dataTransfer instead of a file input.
-  if (!ok) {
+  if (!ok && !modal) {
+    // Not "dropdown" or "drop-down": a menu is not an upload zone.
     const zone = deep('[class*="upload"],[class*="attach"],[class*="drop"],[class*="jabber"],[id*="upload"],[id*="attach"],[id*="resume"]')
-      .filter(z => z && z.offsetParent !== null && !/^(html|body)$/i.test(z.tagName))[0];
+      .filter(z => z && z.offsetParent !== null && !/^(html|body)$/i.test(z.tagName) && !/drop-?down|dropup/i.test((z.className && z.className.baseVal != null ? z.className.baseVal : z.className) + ' ' + z.id))[0];
     if (zone) {
       try {
         const dt = new DataTransfer(); dt.items.add(file);

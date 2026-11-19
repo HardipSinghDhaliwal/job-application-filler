@@ -200,11 +200,21 @@ async function jafGoNext(tabId, btn) {
   return { ok: false, message: 'The next page did not finish loading. Check it, then press Fill again.' };
 }
 
-// Is there an empty file input on this page (any frame)?
+// Is there an empty file input on this page (any frame)? In an open
+// application pop-up (LinkedIn Easy Apply), its "Upload resume" button counts:
+// the input only exists once that is pressed.
 async function jafPageWantsFile(tabId) {
   try {
     const res = await jafExecuteScript({ target: { tabId, allFrames: true },
-      func: () => [...document.querySelectorAll('input[type=file]')].some(i => !i.files || !i.files.length) });
+      func: () => {
+        const modal = [...document.querySelectorAll('dialog[open],[role=dialog][aria-modal="true"]')].filter(d => d.getClientRects().length).pop();
+        if (modal) {
+          if (modal.getAttribute('data-jaf-resume') === '1') return false;   // already uploaded into it
+          return [...modal.querySelectorAll('input[type=file]')].some(i => !i.files || !i.files.length)
+            || [...modal.querySelectorAll('button,label,[role=button]')].some(b => /^\s*upload (a |your )?(resume|cv)\s*$/i.test(b.innerText || ''));
+        }
+        return [...document.querySelectorAll('input[type=file]')].some(i => !i.files || !i.files.length);
+      } });
     return res.some(r => r.result === true);
   } catch (_) { return false; }
 }

@@ -279,8 +279,53 @@
     return String(el.value || '');
   }
 
+  // Button text → what it does in a form.
+  function buttonKind(text) {
+    if (/^(sign in|log in|login|create account|sign up|register)\b/i.test(text)) return 'account';
+    if (/\b(submit|send application|finish|complete application)\b|^apply( now)?$|^review and submit/i.test(text)) return 'submit';
+    if (/^(next|continue|save (and|&) continue|next step|proceed|continue to next step|save and next|review( your application)?$)\b/i.test(text)) return 'next';
+    return 'other';
+  }
+  const btnText = (b) => clean(b.value && b.tagName === 'INPUT' ? b.value : (b.getAttribute('aria-label') || b.textContent)).slice(0, 80);
+  const BUTTONS = 'button,input[type=submit],input[type=button],a[role=button],[role=button]';
+
+  // An open modal that holds a form (LinkedIn Easy Apply, most "Apply"
+  // pop-ups) is the whole application: the page behind it (search box, job
+  // list, its results "Next") is neither read nor clicked. It counts when it
+  // has a field (styled radios hide their inputs, so hidden ones count too)
+  // or a Next / Submit (a review step has no fields). A cookie banner with a
+  // checkbox and "Accept" does not.
+  const FORM_INPUT = 'input:not([type=hidden]):not([type=checkbox]):not([type=submit]):not([type=button]),select,textarea,[role=radio],[role=combobox]';
+  function activeRoot() {
+    const open = deepAll(document, '[role=dialog][aria-modal=true],[role=alertdialog][aria-modal=true],dialog[open]')
+      .filter(d => shown(d) && (deepAll(d, FORM_INPUT).length
+        || deepAll(d, BUTTONS).some(b => shown(b) && /next|submit/.test(buttonKind(btnText(b))))));
+    return open.length ? open[open.length - 1] : document;
+  }
+
+  // Results paging ("Previous · Page 12 · Page 13 · Next"): never a form step.
+  // Page numbers beside it decide; a form's own Back / Previous does not.
+  function isPager(b) {
+    if (b.closest('nav,[role=navigation],[class*="pagination" i],[aria-label*="pagination" i]')) return true;
+    for (let n = b.parentElement, i = 0; n && i < 3 && n !== document.body && !n.matches('dialog,[role=dialog],form'); n = n.parentElement, i++) {
+      const near = [...n.querySelectorAll('button,a')];
+      if (near.length > 15) break;
+      if (near.some(x => x !== b && /^(page \d+|\d+)$/i.test(clean(x.getAttribute('aria-label') || x.textContent)))) return true;
+    }
+    return false;
+  }
+
+  // A frame nobody can see (LinkedIn's opacity:0 "preload" copy of the
+  // site) is not part of the form: nothing in it is read or clicked.
+  function frameHidden() {
+    if (G.top === G) return false;
+    try { if (G.frameElement) return !shown(G.frameElement); } catch (_) { /* cross-origin parent */ }
+    return (G.innerWidth || 0) < 2 || (G.innerHeight || 0) < 2;
+  }
+
   function collect() {
-    const els = deepAll(document, CONTROL)
+    if (frameHidden()) return { url: location.href, title: document.title, fields: [] };
+    const els = deepAll(activeRoot(), CONTROL)
       .filter(e => !(e.tagName === 'INPUT' && SKIP_TYPES.has((e.type || '').toLowerCase())))
       .filter(e => !e.disabled && !e.readOnly);
     const used = new Set();
@@ -370,15 +415,15 @@
 
   // What the page offers next and what must stop an automatic run.
   function scan() {
-    const btnEls = deepAll(document, 'button,input[type=submit],input[type=button],a[role=button],[role=button]').filter(shown);
-    const buttons = btnEls.map((b, i) => {
-      const text = clean(b.value && b.tagName === 'INPUT' ? b.value : (b.getAttribute('aria-label') || b.textContent)).slice(0, 80);
+    if (frameHidden()) return { url: location.href, buttons: [], signals: { captcha: false, password: false, signaturePad: false, signature: false, errors: [] } };
+    const root = activeRoot();
+    const btnEls = deepAll(root, BUTTONS).filter(shown);
+    const buttons = btnEls.map((b) => {
+      const text = btnText(b);
       const id = 'btn:' + domPath(b);
       b.setAttribute('data-jaf-btn', id);
-      let kind = 'other';
-      if (/^(next|continue|save (and|&) continue|next step|proceed|continue to next step|save and next)\b/i.test(text)) kind = 'next';
-      if (/\b(submit|send application|finish|complete application)\b|^apply( now)?$|^review and submit/i.test(text)) kind = 'submit';
-      if (/^(sign in|log in|login|create account|sign up|register)\b/i.test(text)) kind = 'account';
+      let kind = buttonKind(text);
+      if (kind === 'next' && isPager(b)) kind = 'other';
       return { id, text, kind, disabled: !!(b.disabled || b.getAttribute('aria-disabled') === 'true') };
     }).filter(b => b.text);
     const has = (sel) => deepAll(document, sel).some(shown);
@@ -398,12 +443,13 @@
       // signature) are signature, but signaturePad stays false.
       signaturePad: has('canvas[class*="sign" i],[class*="signature" i] canvas,[data-automation-id*="signature" i] canvas'),
       signature: has('canvas[class*="sign" i],[class*="signature" i] canvas,[data-automation-id*="signature" i]') || /\belectronic signature\b|\be-?signature\b/.test(pageText),
-      errors: deepAll(document, '[aria-invalid=true],[role=alert],.error,.errors,[class*="error-message" i]').filter(shown).map(e => clean(e.textContent).slice(0, 120)).filter(Boolean).slice(0, 8)
+      errors: deepAll(root, '[aria-invalid=true],[role=alert],.error,.errors,[class*="error-message" i]').filter(shown).map(e => clean(e.textContent).slice(0, 120)).filter(Boolean).slice(0, 8)
     };
     return { url: location.href, buttons, signals };
   }
 
   P.collect = collect;
   P.scan = scan;
+  P.activeRoot = activeRoot;
   P._u = { clean, deepAll, shown, shownOrLabel, optionLabel, kindOf, readValue, textOf };
 })();

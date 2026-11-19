@@ -12,7 +12,10 @@
 // and never presses Submit. While it runs, the Fill button is Stop.
 let jafFillRun = null;   // { stop } while a fill is walking pages
 
-fillBtn.addEventListener('click', async () => {
+fillBtn.addEventListener('click', () => jafFill());
+
+// opts.allPages: walk every page whatever the switch says (Easy Apply).
+async function jafFill(opts = {}) {
   if (jafFillRun) { jafFillRun.stop = true; fillBtn.disabled = true; fillBtn.textContent = 'Stopping…'; return; }
   const data = await chrome.storage.local.get(['apiKey', 'geminiKey', 'groqKey', 'aiProvider', 'qualityProvider',
     'resume', 'pdfBase64', 'baseResumeTex']);
@@ -29,7 +32,7 @@ fillBtn.addEventListener('click', async () => {
   const { savedTailorDesc } = await chrome.storage.local.get('savedTailorDesc');
   const smartToggleOn = document.getElementById('smartApplyToggle').checked;
   const smartApply = smartToggleOn && (savedTailorDesc || '').trim().length > 50;
-  const allPages = document.getElementById('allPagesToggle').checked;
+  const allPages = !!opts.allPages || document.getElementById('allPagesToggle').checked;
   const wantResume = document.getElementById('smartResumeChk').checked;
 
   jafFillRun = { stop: false };
@@ -79,13 +82,17 @@ fillBtn.addEventListener('click', async () => {
     if (page > 1 && !(await jafPageWantsFile(tab.id))) return false;
     try {
       if (smartApply) {
-        if (page === 1) return false;   // Smart Apply uploads on the first page itself
+        // Smart Apply uploads on the first page itself; walking on, wait for
+        // it first, or Next would leave with the old resume (LinkedIn).
+        if (page === 1 && (!allPages || !(await jafPageWantsFile(tab.id)))) return false;
+        let st = {};
         for (let i = 0; i < 360 && !jafFillRun.stop; i++) {   // up to 3 minutes for tailoring
-          const st = await smartDone();
+          st = await smartDone();
           if (st.state === 'done' || st.state === 'error') break;
           setStatus('Waiting for the tailored resume and cover letter before uploading them on this page…', 'loading');
           await new Promise(r => setTimeout(r, 500));
         }
+        if (page === 1 && st.resumeUploaded) return true;
         const r = await chrome.runtime.sendMessage({ type: 'SMART_APPLY_REUPLOAD', tabId: tab.id });
         return !!(r && r.resumeUploaded);
       }
@@ -190,7 +197,7 @@ fillBtn.addEventListener('click', async () => {
       logBar.dataset.tabUrl   = tab?.url   || '';
     });
   }
-});
+}
 
 // "Every page" and "Agree & sign for me" switches: remembered.
 (() => {

@@ -25,6 +25,14 @@ const PAGES = {
       <div><button type="button">Attach</button><label for="resume">Attach</label><input id="resume" type="file"></div></div>
     <div role="group" aria-labelledby="upload-label-question_8"><div id="upload-label-question_8">Portfolio or Cover Letter</div>
       <div><button type="button">Attach</button><label for="question_8">Attach</label><input id="question_8" type="file"></div></div>`,
+  // LinkedIn Easy Apply (Nov 2026): a <dialog>; "Upload resume" makes an
+  // input on <body> and asks for the picker. The messaging attachment input
+  // of the page behind must never get the resume.
+  linkedin: `<div class="msg-overlay"><input type="file" id="msg"></div>
+    <dialog id="ea"><h2>Resume</h2><button type="button" id="up">Upload resume</button><button>Next</button></dialog>
+    <script>document.getElementById('ea').showModal();
+      document.getElementById('up').addEventListener('click', () => { const i = document.createElement('input'); i.type = 'file'; i.id = 'li';
+        i.accept = 'application/msword,application/pdf'; i.style.display = 'none'; document.body.appendChild(i); i.click(); });</script>`,
   // No cover-letter input anywhere: nothing to do.
   none: `<div><label for="x9">Resume</label><input type="file" id="x9"></div>`
 };
@@ -79,4 +87,13 @@ test('No cover-letter input: none is guessed', { skip: !haveChrome }, async () =
   const r = await run('none', { scan: 'scanCoverLetterTarget()', cl: `injectCoverPdfIntoFileInput(${JSON.stringify(PDF)}, 'x.pdf')` });
   assert.strictEqual(r.scan, null);
   assert.strictEqual(r.cl, false);
+});
+
+test('LinkedIn Easy Apply: "Upload resume" makes the input; the resume goes there once, never into messaging', { skip: !haveChrome }, async () => {
+  const call = `injectPdfIntoFileInput(${JSON.stringify(PDF)}, 'Tailored.pdf')`;
+  const r = await run('linkedin', { first: call, again: call, inputs: `document.querySelectorAll('input[type=file]').length` });
+  assert.strictEqual(r.first, true);
+  assert.strictEqual(r.again, true, 'already uploaded into this pop-up');
+  assert.strictEqual(r.inputs, 2, 'the second call made no new upload');
+  assert.deepStrictEqual(r.files, ['msg=', 'li=Tailored.pdf']);
 });
