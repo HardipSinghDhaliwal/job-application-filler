@@ -383,8 +383,16 @@
     }).filter(b => b.text);
     const has = (sel) => deepAll(document, sel).some(shown);
     const pageText = clean(document.body ? document.body.innerText : '').slice(0, 20000).toLowerCase();
+    // Only a challenge a person can see stops a run. Invisible reCAPTCHA (the
+    // corner badge, size=invisible) and invisible hCaptcha check in the
+    // background when the person's own Continue is pressed; if they escalate,
+    // the visible challenge shows up on the next scan and stops the run there.
+    const invisibleCaptcha = (el) => /[?&]size=invisible\b/.test(el.src || '') || el.getAttribute('data-size') === 'invisible'
+      || !!el.closest('.grecaptcha-badge,[data-size="invisible"]');
+    const captchaShown = deepAll(document, 'iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="turnstile"],iframe[src*="captcha"],.g-recaptcha,.h-captcha,[data-sitekey],.cf-turnstile')
+      .some(el => shown(el) && !invisibleCaptcha(el));
     const signals = {
-      captcha: has('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="turnstile"],iframe[src*="captcha"],.g-recaptcha,.h-captcha,[data-sitekey],.cf-turnstile'),
+      captcha: captchaShown,
       password: has('input[type=password]'),
       // A pad you draw on: no host can sign it. The words alone (a typed-name
       // signature) are signature, but signaturePad stays false.
