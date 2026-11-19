@@ -9,6 +9,7 @@
 //   host.read(field)               → current value
 //   host.ai(system, user)          → reply text   (optional; no AI without it)
 //   host.peek(field)               → a dropdown's choices, read by opening it (optional)
+//   host.unlock()                  → scroll disclosures that lock agreements (optional; Agree & sign)
 //   host.log(event)                               (optional)
 //   host.control()                 → 'run' | 'pause' | 'stop' (optional)
 //
@@ -61,6 +62,8 @@
     let aiError = null, rounds, stopped = false;
 
     for (rounds = 1; rounds <= MAX_ROUNDS && !stopped; rounds++) {
+      // Agree & sign: agreements locked behind a disclosure to scroll through.
+      if (opts.autoAgree && host.unlock) { try { await host.unlock(); } catch (_) {} }
       const frames = await host.collect();
       const all = [];
       for (const fr of frames) for (const f of fr.fields || []) all.push({ ...f, frame: fr.frame, url: fr.url });

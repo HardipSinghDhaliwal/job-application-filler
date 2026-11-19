@@ -34,10 +34,13 @@ function jafParseAnswerBank(text) {
   }).filter(Boolean);
 }
 
+// CAPTCHA widgets are never read or filled (their inner fields are not questions).
+const JAF_CAPTCHA_FRAME = /hcaptcha\.com|recaptcha|google\.com\/recaptcha|challenges\.cloudflare\.com|turnstile|arkoselabs|funcaptcha|captcha/i;
+
 async function jafFrameIds(tabId) {
   try {
     const frames = await chrome.webNavigation.getAllFrames({ tabId });
-    if (frames && frames.length) return frames.filter(f => /^(https?:|about:|data:)/.test(f.url || '')).map(f => f.frameId);
+    if (frames && frames.length) return frames.filter(f => /^(https?:|about:|data:)/.test(f.url || '') && !JAF_CAPTCHA_FRAME.test(f.url || '')).map(f => f.frameId);
   } catch (_) {}
   return [0];
 }
@@ -67,6 +70,14 @@ function jafEngineHost(tabId, opts = {}) {
     },
     read(field) {
       return inFrame(field.frame, (id) => globalThis.JafPage.read(id), [local(field.id)]).catch(() => undefined);
+    },
+    async unlock() {
+      for (const frameId of opts.frameIds || await jafFrameIds(tabId)) {
+        try {
+          await jafExecuteScript({ target: { tabId, frameIds: [frameId] }, files: JAF_ENGINE_FILES });
+          await inFrame(frameId, () => globalThis.JafPage.unlockAgreements());
+        } catch (_) {}
+      }
     },
     peek(field) {
       return inFrame(field.frame, (id) => globalThis.JafPage.peekOptions(id), [local(field.id)]).catch(() => []);
@@ -148,7 +159,8 @@ async function jafPageSignature(tabId) {
 async function jafNextStep(tabId, rep) {
   const scan = await jafScanTab(tabId);
   const { autoAgree } = await chrome.storage.local.get('autoAgree');
-  if (scan.signals.captcha) return { stop: 'This page has a CAPTCHA: solve it yourself, then press Fill again to continue.' };
+  const lastPage = !scan.buttons.some(b => b.kind === 'next') && scan.buttons.some(b => b.kind === 'submit');
+  if (scan.signals.captcha) return { stop: lastPage ? 'Last page: solve the CAPTCHA, check everything, then press Submit yourself.' : 'This page has a CAPTCHA: solve it yourself, then press Fill again to continue.', final: lastPage };
   if (scan.signals.password || scan.buttons.some(b => b.kind === 'account')) return { stop: 'This is a sign-in or account page: sign in yourself, then press Fill again.' };
   if (scan.signals.signaturePad) return { stop: 'This page needs a signature drawn by hand: sign it, then press Fill again.' };
   if ((scan.signals.signature && autoAgree !== true) || rep.needsYou.some(n => /attestation|signature/.test(n.reason))) return { stop: 'This page asks for your signature or attestation: that one is yours (or turn on "Agree & sign for me"). Then press Fill again.' };

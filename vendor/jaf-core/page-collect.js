@@ -84,6 +84,7 @@
   function textOf(node) {
     if (!node) return '';
     if (node.nodeType === 3) return clean(node.textContent);
+    if (node.nodeType !== 1) return '';            // comments and the like say nothing
     const c = node.cloneNode(true);
     c.querySelectorAll('input,select,textarea,button,[role=listbox],[role=option],script,style,svg,noscript,template').forEach(x => x.remove());
     return clean(c.textContent);
@@ -105,6 +106,7 @@
       for (let sib = node.previousSibling; sib; sib = sib.previousSibling) {
         if (sib.nodeType === 1 && holdsOther(sib)) return '';
         if (sib.nodeType === 1 && (sib.tagName === 'BUTTON' || sib.getAttribute('role') === 'button')) continue;   // an action, not a question
+        if (sib.nodeType !== 1 && sib.nodeType !== 3) continue;   // an HTML comment
         const t = sib.nodeType === 3 ? clean(sib.textContent) : textOf(sib);
         if (t && t.length >= 2) return t.length > 400 ? t.slice(0, 400) : t;
       }
