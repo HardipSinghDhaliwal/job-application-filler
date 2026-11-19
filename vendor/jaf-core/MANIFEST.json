@@ -1,6 +1,6 @@
 {
   "source": "jaf-core",
-  "commit": "9c7c6f2a6cc8d0afcf898b50a0109f02055edb56",
+  "commit": "90f12dac75d1667844599127f6b8c77829baabf4",
   "files": {
     "match.js": "119b2dff6b622d6d6da8a5bd337d25b60ca48287db386ed7eb398d7c111025e1",
     "facts.js": "af39e47d8b46bb72360f05fef2da2a26f8ff8474fffa95f5b5ba0a08ea973b96",
@@ -8,7 +8,7 @@
     "plan.js": "ef16667112edc729bc8592fc84fe9ed0d71cc6b7afda789061ccd8d6f7512476",
     "ai.js": "5af779855007d5d69322183318768175acb6207b7be993da9644e6eed6c341cf",
     "fill.js": "7cdb2ce2e7bcaf9bd32f124681f6fa4b11020c407170d6ec4605dbeb0fe847e3",
-    "page-collect.js": "381c5d14a330ac7f994b7349e7e7a3e311e957ceda933e2eabb3b12f255ccaa6",
+    "page-collect.js": "3b49fb7e646127d2c716d832295ea76d1a84b2e68c958200fc45be9e75243367",
     "page-apply.js": "82f7bf7eedbd8c822a008e80679e5a0ebd20a625f94b1ef57a8704ab3603ce2c"
   }
 }

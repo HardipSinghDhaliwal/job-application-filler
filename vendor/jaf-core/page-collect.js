@@ -65,6 +65,19 @@
     return !!(lab && shown(lab));
   }
 
+  // File inputs are usually hidden behind a styled drop zone or button: the
+  // field counts as visible when its label or that zone is.
+  function dropZoneShown(el) {
+    const lab = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('label');
+    if (lab && shown(lab)) return true;
+    let n = el.parentElement;
+    for (let i = 0; i < 3 && n; i++, n = n.parentElement) {
+      if (n.querySelectorAll('input[type=file]').length > 1) return false;
+      if (shown(n) && /upload|drop|attach|resume|cv\b|browse|choose file/i.test(n.textContent || '')) return true;
+    }
+    return false;
+  }
+
   const HONEYPOT = /honey ?pot|leave (this |it )?(field |box )?(blank|empty)|do not (fill|enter|type|complete)|don'?t fill/i;
 
   // Text of a node without the controls' own text (option lists, buttons).
@@ -91,6 +104,7 @@
     for (let depth = 0; depth < 6 && node && node !== document.body; depth++) {
       for (let sib = node.previousSibling; sib; sib = sib.previousSibling) {
         if (sib.nodeType === 1 && holdsOther(sib)) return '';
+        if (sib.nodeType === 1 && (sib.tagName === 'BUTTON' || sib.getAttribute('role') === 'button')) continue;   // an action, not a question
         const t = sib.nodeType === 3 ? clean(sib.textContent) : textOf(sib);
         if (t && t.length >= 2) return t.length > 400 ? t.slice(0, 400) : t;
       }
@@ -312,7 +326,7 @@
           value: readValue(gk, el, members), hint: hint(el) }, members);
         continue;
       }
-      if (!shown(el)) continue;
+      if (!shown(el) && !(kind === 'file' && dropZoneShown(el))) continue;
       used.add(el);
       const [labelRaw, from] = labelFor(el, [el]);
       const label = tidy(labelRaw);
