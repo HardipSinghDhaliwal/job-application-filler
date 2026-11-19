@@ -735,6 +735,11 @@
           <button class="btn-sm" id="tailorCompileUploadBtn" style="display:none">Compile &amp; Upload to Page</button>
           <button class="btn-sm" id="tailorOverleafBtn" style="display:none">Overleaf</button>
         </div>
+        <div class="cover-actions" style="margin-top: var(--sp-2)">
+          <button class="btn-sm" id="tailorMakeDefaultBtn" title="Replace your saved base resume with this one (your current default is kept and can be restored)">⭐ Make this my default resume</button>
+          <button class="btn-sm" id="tailorRestoreDefaultBtn" style="display:none">↩ Restore previous default</button>
+        </div>
+        <div id="tailorDefaultNote" style="font-size: var(--text-xs);margin-top: var(--sp-1);"></div>
       </div>
 
       <!-- Cover letter panel (generated together with the resume) -->
@@ -817,6 +822,7 @@
   <script src="panel-wiring-3.js"></script>
   <script src="panel-wiring-4.js"></script>
   <script src="panel-wiring-5.js"></script>
+  <script src="default-resume.js"></script>
   <script src="theme.js"></script>
 </body>
 </html>
