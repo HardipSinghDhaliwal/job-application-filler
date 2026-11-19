@@ -76,7 +76,14 @@
           const text = await host.ai(prompt.system, prompt.user);
           const r = JafAI.parseAnswers(text, prompt, { ssn: facts.ssn });
           r.needs.filter(n => !n.quiet).forEach(n => needs.set(n.field.id, { ...brief(n.field), reason: n.reason }));
-          fills = fills.concat(r.fills);
+          // A link the profile already put in another field is not an
+          // answer to "Other website": the AI only repeated it.
+          const used = new Set([...fills, ...filled.values()].map(f => JafMatch.norm(f.value)).filter(v => v.length > 8));
+          for (const f of r.fills) {
+            const isLink = typeof f.value === 'string' && /^(https?:\/\/|www\.)|\.(com|io|dev|org|net)\b/i.test(f.value);
+            if (isLink && used.has(JafMatch.norm(f.value))) { needs.set(f.field.id, { ...brief(f.field), reason: 'same link as another field; left empty' }); continue; }
+            fills.push(f);
+          }
         } catch (e) {
           aiError = String((e && e.message) || e).slice(0, 200);
           p.forAI.forEach(f => needs.set(f.id, { ...brief(f), reason: 'AI unavailable' }));

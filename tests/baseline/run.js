@@ -126,7 +126,7 @@ function table(engine, report) {
   const sum = { total: 0, correct: 0, wrong: 0, invented: 0, empty: 0, wrongRequired: 0 };
   for (const r of report) {
     Object.keys(sum).forEach(k => { sum[k] += r[k]; });
-    console.log(row(r.page.replace(/\.html$/, ''), r, r.aiRan ? 'yes' : 'no') + (r.unlabeled ? `   (${r.unlabeled} fields not in the expected file)` : ''));
+    console.log(row(r.page.replace(/\.html$/, ''), r, r.aiError ? 'ERR' : r.aiRan ? 'yes' : 'no') + (r.unlabeled ? `   (${r.unlabeled} fields not in the expected file)` : '') + (r.aiError ? `   AI failed: ${String(r.aiError).slice(0, 60)}` : ''));
   }
   console.log(row('ALL', sum, ''));
 }
@@ -151,7 +151,7 @@ async function main() {
           continue;
         }
         const s = score(res, JSON.parse(fs.readFileSync(expFile, 'utf8')));
-        reports[engine].push({ page: p, aiRan: res.aiRan, collected: res.collected, autoAnswered: res.autoAnswered,
+        reports[engine].push({ page: p, aiRan: res.aiRan, aiError: res.aiError || (res.report && res.report.aiError) || null, collected: res.collected, autoAnswered: res.autoAnswered,
           needsYou: res.report ? res.report.needsYou.length + res.report.failed.length : undefined, ...s });
       }
     }
