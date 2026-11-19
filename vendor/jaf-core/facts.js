@@ -27,9 +27,15 @@
   const SENSITIVE = new Set(['ssn', 'dateOfBirth', 'driversLicenseNumber', 'driversLicenseExpiry', 'gender', 'ethnicity',
     'race', 'veteranStatus', 'disabilityStatus', 'pronouns', 'felonyRecord', 'felonyDetails', 'hispanicLatino']);
 
-  function workAuthFacts(profile) {
+  // Countries other than the U.S. that a work-authorization note might name.
+  const OTHER_COUNTRY = /\b(canad|mexic|india|china|uk\b|united kingdom|brit|german|france|french|irish|ireland|austral|japan|brazil|philippin|korea|singapore|europe|eu\b|israel|nigeria|pakistan)/;
+
+  function workAuthFacts(profile, usBased) {
     const wa = str(profile.workAuth).toLowerCase();
-    const citizen = /\b(u\.?\s?s\.?|us|united states|american)\s+citizen|citizen of the (u\.?s|united states)/.test(wa);
+    // "U.S. citizen", "US Citizen", "U.S.Citizen", "USCitizen" … and a plain
+    // "Citizen" from someone whose profile is in the U.S., naming no other country.
+    const citizen = /(u\.?\s?s\.?\s?a?\.?|united\s*states|american)\s*citizen|citizen\s*of\s*the\s*(u\.?s|united\s*states)/.test(wa)
+      || (usBased && /\bcitizen(ship)?\b/.test(wa) && !/\bnon[- ]?citizen|not\s+a\s+citizen/.test(wa) && !OTHER_COUNTRY.test(wa));
     const resident = /green card|permanent resident|\blpr\b/.test(wa);
     const noSponsor = /(not|never|no|n't|without|won't)\b[^.]{0,40}sponsor/.test(wa);
     const wantsSponsor = !noSponsor && /\b(require|need)s?\b[^.]{0,30}sponsor|\bh-?1b\b|\bopt\b|\bcpt\b|\bvisa\b/.test(wa);
@@ -70,7 +76,7 @@
       school: str(p.institutionName), schoolCity: str(p.institutionCity), schoolState: str(p.institutionState),
       degree: str(p.degree), major: str(p.major), minor: str(p.minor), gradYear: str(p.graduationYear), gpa: str(p.gpa),
       graduated: str(p.graduated),
-      workAuth: str(p.workAuth), ...workAuthFacts(p),
+      workAuth: str(p.workAuth), ...workAuthFacts(p, usState || /^(united states|usa|us|u\.s\.)$/i.test(str(p.country))),
       over18: str(p.isOver18), hasTransportation: str(p.hasTransportation), hasDriversLicense: str(p.hasDriversLicense),
       willingOvertime: str(p.willingOvertime), willingWeekends: str(p.willingWeekends), willingRelocate: str(p.willingRelocate),
       willingTravel: str(p.willingTravel), canLift: str(p.canLift), willingBackgroundCheck: str(p.willingBackgroundCheck),

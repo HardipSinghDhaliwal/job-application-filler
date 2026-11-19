@@ -52,9 +52,22 @@
     return { value };
   }
 
+  // A name typed under a certification ("I certify … Legal Name: ____") is an
+  // e-signature: the candidate's to give, like the certification itself.
+  const SIGN_NAME = /^(legal |full |your )?(name|signature)\b|signature|sign(ed)? here|e-?sign/i;
+  const NAME_FACTS = new Set(['fullName', 'firstName', 'lastName']);
+
   function plan(fields, facts, ctx = {}) {
     const fills = [], forAI = [], needs = [];
+    let afterAttestation = false;
     for (const field of fields) {
+      const holdNow = JafRules.holdReason(field, facts);
+      if (holdNow && /attestation|signature/.test(holdNow)) afterAttestation = true;
+      if (afterAttestation && !holdNow && SIGN_NAME.test(String(field.label || '').trim())
+          && (NAME_FACTS.has(JafRules.adapterFact(field, ctx.url)) || NAME_FACTS.has((JafRules.ruleFact(field) || {}).fact) || /signature|sign/i.test(field.label || ''))) {
+        needs.push({ field, reason: 'your signature (a name under a certification): yours to give' });
+        continue;
+      }
       if (SKIP_KINDS.has(field.kind) || JafRules.isAuxiliary(field)) continue;
       const hold = JafRules.holdReason(field, facts);
       if (hold) { needs.push({ field, reason: hold }); continue; }
