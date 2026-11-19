@@ -116,7 +116,9 @@ async function runCore(page) {
     ai: ctx ? async (system, user) => (await ctx.handleEngineAI(system, user)).text : undefined
   };
   // The page's own URL is a local file; the ATS adapters key off the real one.
-  const report = await JafFill.run(host, PROFILE, { resumeSlot: RESUME_SLOT, url: page.sourceUrl });
+  // As if the posting had been grabbed (📋 Grab from Page): the page's own text.
+  const jobDescription = await page.evaluate('document.body.innerText.slice(0, 6000)');
+  const report = await JafFill.run(host, PROFILE, { resumeSlot: RESUME_SLOT, url: page.sourceUrl, jobDescription });
   return { collected: report.filled.length + report.needsYou.length + report.failed.length, autoAnswered: 0, aiRan: !!ctx, report };
 }
 

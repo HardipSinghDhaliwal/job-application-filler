@@ -18,6 +18,7 @@
 // Fields that already hold a value are left alone.
 //
 // report: { filled, needsYou, failed, rounds, aiError, undo }
+//   filled[i].written: an answer the AI wrote (an essay): read it before submitting.
 //   undo: [{ field, before }] to put the page back as it was.
 // Values of sensitive fields never appear in log events or the report.
 
@@ -131,9 +132,9 @@
         if (res && res.ok) {
           undo.push({ field, before: res.before === undefined ? '' : res.before });
           fieldOf.set(field.id, field);
-          filled.set(field.id, { ...brief(field), value: shown, source: fill.source, confidence: fill.confidence, unconfirmed: !!res.unconfirmed });
+          filled.set(field.id, { ...brief(field), value: shown, source: fill.source, confidence: fill.confidence, unconfirmed: !!res.unconfirmed, written: !!fill.written });
           needs.delete(field.id);
-          log({ type: 'filled', field: field.label, value: shown, source: fill.source, unconfirmed: !!res.unconfirmed });
+          log({ type: 'filled', field: field.label, value: shown, source: fill.source, unconfirmed: !!res.unconfirmed, written: !!fill.written });
         } else {
           failed.set(field.id, { ...brief(field), reason: (res && res.note) || 'could not set the value' });
           log({ type: 'failed', field: field.label, reason: (res && res.note) || '' });

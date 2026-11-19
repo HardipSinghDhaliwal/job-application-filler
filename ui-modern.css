@@ -1,0 +1,245 @@
+/* ============================================================================
+   ui-modern.css — the look: calm, Apple-style. Loaded LAST by popup.html,
+   options.html and tracker.html, so it restyles without touching any
+   wiring. Colours come from tokens.css; this file sets shape, depth, type and
+   motion. Inline styles in the pages win over class rules, so a few
+   overrides below say !important on purpose — each names the element.
+   ========================================================================== */
+
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
+  --fill: rgba(118, 118, 128, 0.12);          /* iOS tertiary system fill */
+  --fill-strong: rgba(118, 118, 128, 0.18);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.05);
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+:root.dark {
+  --fill: rgba(118, 118, 128, 0.24);
+  --fill-strong: rgba(118, 118, 128, 0.32);
+  --card-shadow: none;
+}
+
+/* Apple's system palette: grouped backgrounds, label greys, system blue. */
+:root {
+  --bg: #f2f2f7; --surface: #ffffff; --surface-sunk: #f2f2f7;
+  --ink: #1d1d1f; --ink-secondary: #6e6e73; --ink-tertiary: #6e6e73;   /* 5.1:1 on white */
+  --hairline: rgba(60, 60, 67, 0.16); --hairline-soft: rgba(60, 60, 67, 0.10);
+  --accent: #0071e3; --accent-hover: #0077ed; --accent-tint: #e8f2fd; --accent-ink: #ffffff;   /* white on it 4.6:1 */
+  --success: #248a3d; --success-tint: #e9f7ee;
+  --warning: #b25000; --warning-tint: #fff4e5;
+  --danger: #d70015; --danger-tint: #fdecee;
+}
+:root.dark {
+  --bg: #000000; --surface: #1c1c1e; --surface-sunk: #2c2c2e;
+  --ink: #f5f5f7; --ink-secondary: #98989d; --ink-tertiary: #98989d;
+  --hairline: rgba(84, 84, 88, 0.6); --hairline-soft: rgba(84, 84, 88, 0.36);
+  --accent: #0a84ff; --accent-hover: #409cff; --accent-tint: #0a2540; --accent-ink: #ffffff;
+  --success: #30d158; --success-tint: #0f2a17;
+  --warning: #ff9f0a; --warning-tint: #2e2008;
+  --danger: #ff453a; --danger-tint: #3a1210;
+}
+
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { font-family: var(--font-ui) !important; letter-spacing: -0.003em; }
+
+/* ── Controls everywhere ──────────────────────────────────────────────── */
+button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+button:not(:disabled) { transition: transform 200ms var(--spring), background-color 160ms ease, opacity 160ms ease, box-shadow 160ms ease; }
+button:not(:disabled):active { transform: scale(0.97); }
+
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="url"],
+input[type="search"], input[type="date"], input[type="tel"], textarea, select {
+  background: var(--fill) !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  transition: box-shadow 160ms ease, background-color 160ms ease;
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: none !important;
+  background: var(--surface) !important;
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 0 1px var(--accent) !important;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+
+/* Theme switch: a round icon button, not a grey box. */
+.theme-toggle {
+  width: 30px !important; height: 30px !important; min-width: 30px; padding: 0 !important;
+  border-radius: 50% !important; border: none !important; background: var(--fill) !important;
+  display: inline-flex !important; align-items: center; justify-content: center; font-size: 14px !important;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Side panel (popup.html)
+   ════════════════════════════════════════════════════════════════════════ */
+body:has(#fillBtn) { background: var(--bg) !important; }
+
+/* Frosted header that stays while you scroll. */
+body:has(#fillBtn) .header {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--glass) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--hairline-soft) !important;
+  padding: 14px 16px !important;
+}
+body:has(#fillBtn) .header h1 { font-size: 17px !important; font-weight: 700 !important; letter-spacing: -0.02em; }
+body:has(#fillBtn) .header p { font-size: 12px !important; }
+#providerPill {
+  background: var(--fill) !important; border: none !important; color: var(--ink) !important;
+  padding: 6px 12px !important; font-weight: 600 !important;
+}
+#providerPill:hover { background: var(--fill-strong) !important; }
+
+.panel-context {
+  top: 61px !important; z-index: 9 !important;
+  background: var(--glass) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--hairline-soft) !important; padding: 8px 16px !important;
+}
+.panel-context .pc-host { font-size: 13px !important; }
+.panel-context .pc-title { font-size: 11px !important; }
+.pc-badge { border-radius: 999px !important; padding: 3px 8px !important; letter-spacing: 0.02em !important; font-size: 10px !important; }
+.pc-badge[data-state="other"] { background: var(--fill) !important; border: none !important; }
+
+body:has(#fillBtn) .body { padding: 16px !important; }
+
+/* The one big action. */
+#fillBtn {
+  min-height: 50px; border-radius: 14px !important; font-size: 16px !important; font-weight: 600 !important;
+  letter-spacing: -0.01em;
+  background: var(--accent) !important;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06), 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent) !important;
+}
+#fillBtn:hover { opacity: 1 !important; filter: brightness(1.06); }
+
+/* Secondary actions: tinted, borderless. */
+#grabJobMainBtn, #saveJobBtn {
+  background: var(--surface) !important; color: var(--accent) !important; border: none !important;
+  border-radius: 12px !important; min-height: 44px; font-size: 14px !important; font-weight: 600 !important;
+  box-shadow: var(--card-shadow);
+}
+:root.dark #grabJobMainBtn, :root.dark #saveJobBtn { background: var(--surface-sunk) !important; }
+#grabJobMainBtn:hover, #saveJobBtn:hover { background: var(--accent-soft) !important; }
+
+/* Smart Apply: a grouped card. */
+body:has(#fillBtn) label:has(> #smartApplyToggle) {
+  background: var(--surface); border-radius: 12px 12px 0 0; padding: 12px 14px 6px !important; margin-top: 14px !important;
+  font-size: 12.5px !important; box-shadow: var(--card-shadow);
+}
+#smartDocs {
+  background: var(--surface); border-radius: 0 0 12px 12px; margin: 0 !important; padding: 4px 14px 12px 38px !important;
+  box-shadow: var(--card-shadow);
+}
+:root.dark body:has(#fillBtn) label:has(> #smartApplyToggle), :root.dark #smartDocs { background: var(--surface-sunk); }
+
+/* Status: a soft card. */
+#status { border-radius: 12px !important; padding: 12px 14px !important; font-size: 12.5px !important; line-height: 1.5 !important; }
+#status.info, #status.loading, #status.success { background: var(--surface) !important; box-shadow: var(--card-shadow); }
+:root.dark #status.info, :root.dark #status.loading, :root.dark #status.success { background: var(--surface-sunk) !important; }
+#status.error { background: var(--danger-tint) !important; }
+.count-badge { font-weight: 500; color: var(--ink-secondary); }
+.progress-bar { border-radius: 999px !important; overflow: hidden; }
+
+body:has(#fillBtn) .divider { border-top-color: transparent !important; margin: 14px 0 !important; }
+
+/* Tools: a grid of quiet tiles. */
+body:has(#fillBtn) .actions { gap: 8px !important; }
+body:has(#fillBtn) .actions .btn-sm {
+  background: var(--surface) !important; border: none !important; color: var(--ink) !important;
+  border-radius: 12px !important; min-height: 40px; font-size: 13px !important; font-weight: 500 !important;
+  box-shadow: var(--card-shadow);
+}
+:root.dark body:has(#fillBtn) .actions .btn-sm { background: var(--surface-sunk) !important; }
+body:has(#fillBtn) .actions .btn-sm:hover { background: var(--fill) !important; }
+
+/* Smaller buttons inside sections (Copy, .tex, Compile …). */
+.btn-sm {
+  border: none !important; background: var(--fill) !important; color: var(--ink) !important;
+  border-radius: 9px !important; font-weight: 500 !important;
+}
+.btn-sm:hover { background: var(--fill-strong) !important; }
+#tailorMakeDefaultBtn, #tailorCompileBtn, #tailorCompileUploadBtn {
+  background: var(--accent-soft) !important; color: var(--accent) !important; font-weight: 600 !important;
+}
+
+#logBar {
+  background: var(--surface) !important; border: none !important; border-radius: 12px !important;
+  box-shadow: var(--card-shadow); padding: 10px 12px 10px 14px !important;
+}
+:root.dark #logBar { background: var(--surface-sunk) !important; }
+#logNowBtn { background: var(--success-tint) !important; color: var(--success) !important; border-radius: 999px !important; padding: 6px 14px !important; }
+
+/* Status lines under Grab / Save take no room until they say something. */
+#grabMainStatus:empty { min-height: 0 !important; margin: 0 !important; }
+div:has(> #saveJobStatus:empty):not(:has(> #saveJobOpenBtn[style*="inline"])) { min-height: 0 !important; margin: 0 !important; }
+#saveJobBtn { margin-top: 8px !important; }
+
+/* Segmented control (Resume source), iOS style. */
+.jaf-source-seg { border: none !important; background: var(--fill) !important; border-radius: 9px !important; padding: 2px; gap: 2px; }
+.jaf-source-seg button { border: none !important; border-radius: 7px !important; padding: 5px 12px !important; color: var(--ink) !important; font-weight: 500 !important; }
+.jaf-source-seg button[aria-checked="true"] {
+  background: var(--surface) !important; color: var(--ink) !important; font-weight: 600 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+:root.dark .jaf-source-seg button[aria-checked="true"] { background: #636366 !important; }
+
+/* Small inline actions in sections (Paste, Grab from Page …). */
+#pasteJobBtnTailor, #grabJobBtnTailor {
+  border: none !important; background: var(--accent-soft) !important; color: var(--accent) !important;
+  border-radius: 999px !important; padding: 4px 12px !important;
+}
+
+/* Opened sections (Tailor, Email, Job Fit, Certs, SOQ): one card each. */
+#tailorSection.open, #emailSection.open, #analyzeSection.open, #certsSection.open, #soqSection.open {
+  background: var(--surface); border-radius: 16px; padding: 14px !important; margin-top: 12px;
+  box-shadow: var(--card-shadow); animation: jaf-rise 260ms var(--spring);
+}
+:root.dark #tailorSection.open, :root.dark #emailSection.open, :root.dark #analyzeSection.open,
+:root.dark #certsSection.open, :root.dark #soqSection.open { background: var(--surface-sunk); }
+#tailorPanel, #tailorCLPanel { border: none !important; border-radius: 12px !important; background: var(--fill) !important; }
+@keyframes jaf-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ════════════════════════════════════════════════════════════════════════
+   Settings (options.html) and Tracker (tracker.html)
+   ════════════════════════════════════════════════════════════════════════ */
+body:has(.section-nav), body:has(.stats) { background: var(--bg) !important; }
+.card {
+  border: none !important; border-radius: 16px !important; background: var(--surface) !important;
+  box-shadow: var(--card-shadow) !important; padding: 22px 24px !important;
+}
+.card h2 { font-size: 17px !important; font-weight: 700 !important; letter-spacing: -0.02em; }
+.hint, .sync-hint { color: var(--ink-secondary) !important; }
+
+/* macOS Settings-style sidebar. */
+.section-nav a {
+  border: none !important; border-radius: 8px !important; padding: 7px 10px !important;
+  font-size: 13px !important; font-weight: 500 !important; color: var(--ink) !important;
+}
+.section-nav a.active { background: var(--accent) !important; color: var(--accent-ink) !important; box-shadow: none !important; }
+
+.btn-primary, button.primary, .sync-btn.primary {
+  background: var(--accent) !important; color: var(--accent-ink) !important; border: none !important;
+  border-radius: 999px !important; font-weight: 600 !important; padding: 9px 18px !important;
+}
+.btn-secondary, .sync-btn, button.ghost, .ab-btn {
+  background: var(--fill) !important; color: var(--ink) !important; border: none !important;
+  border-radius: 999px !important; font-weight: 500 !important;
+}
+.btn-secondary:hover, .sync-btn:hover, button.ghost:hover { background: var(--fill-strong) !important; }
+.badge { border-radius: 999px !important; }
+
+/* Tracker */
+.stat-card { border: none !important; border-radius: 14px !important; background: var(--surface) !important; box-shadow: var(--card-shadow) !important; }
+.table-wrap { border: none !important; border-radius: 14px !important; background: var(--surface) !important; box-shadow: var(--card-shadow) !important; overflow: hidden; }
+.table-wrap th { font-size: 11px !important; letter-spacing: 0.04em; color: var(--ink-secondary) !important; }
+.table-wrap tr { transition: background-color 120ms ease; }
+.table-wrap tbody tr:hover { background: var(--fill) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active { transform: none; }
+  #tailorSection.open, #emailSection.open, #analyzeSection.open, #certsSection.open, #soqSection.open { animation: none; }
+}

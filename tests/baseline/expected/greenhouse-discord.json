@@ -1,7 +1,7 @@
 {
  "page": "greenhouse-discord.html",
  "profile": "tests/baseline/profile.js",
- "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable.",
+ "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable. written = an essay the AI writes from the resume: any real answer counts.",
  "fields": {
   "#first_name": {
    "q": "First Name",
@@ -68,9 +68,11 @@
    ]
   },
   "#question_39102899002": {
-   "q": "Why do you want to work at Discord? (essay, no answer bank)",
-   "expect": null,
-   "required": true
+   "q": "Why do you want to work at Discord? (essay: written; the role is sales and the test candidate an engineer, so empty is also right)",
+   "required": true,
+   "written": true,
+   "expect": "(an essay written from the resume)",
+   "or_empty": true
   },
   "#question_39102900002": {
    "q": "LinkedIn Profile",

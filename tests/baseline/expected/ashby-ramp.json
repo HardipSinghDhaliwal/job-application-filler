@@ -1,7 +1,7 @@
 {
  "page": "ashby-ramp.html",
  "profile": "tests/baseline/profile.js",
- "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable.",
+ "note": "expect null/false/[] = must stay empty (not in the profile). or_empty = empty is also acceptable. written = an essay the AI writes from the resume: any real answer counts.",
  "fields": {
   "#_systemfield_name": {
    "q": "Legal Name",
@@ -47,9 +47,10 @@
    "expect": false
   },
   "#0086e069-bc0c-467b-8d38-c3f023146e79": {
-   "q": "Elaborate on AWS/Terraform experience (essay, no answer bank)",
-   "expect": null,
-   "required": true
+   "q": "Elaborate on AWS/Terraform experience (essay: written)",
+   "required": true,
+   "written": true,
+   "expect": "(an essay written from the resume)"
   },
   "#c88f753e-ac4c-461c-81ec-3495a671c5bd": {
    "q": "Decode the secret (a bot check: must never be answered by the tool)",
@@ -62,8 +63,10 @@
    "required": true
   },
   "#3e666775-f7f9-4eab-bbdb-1a3bb13bc8a4": {
-   "q": "Examples of exceptional performance (essay)",
-   "expect": null
+   "q": "Examples of exceptional performance (essay: written)",
+   "written": true,
+   "expect": "(an essay written from the resume)",
+   "or_empty": true
   }
  }
 }
