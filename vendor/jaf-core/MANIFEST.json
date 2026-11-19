@@ -1,11 +1,11 @@
 {
   "source": "jaf-core",
-  "commit": "87dfb12d9fc4f29250ba0b2ecd2f607689db8b32",
+  "commit": "c1b22dbaee39733e5cebcd1017d4ee57a52dc62c",
   "files": {
     "match.js": "119b2dff6b622d6d6da8a5bd337d25b60ca48287db386ed7eb398d7c111025e1",
     "facts.js": "350999348bb6fe3ff4f36df11cae16e611721a670fcb571b3d8cc93983bea6b6",
-    "rules.js": "084ac8c8f630e2ee24e76145f9197ce75d3cb4a740f060d08ce4a8913851978b",
-    "plan.js": "26b7e6c208091b45137ea9c103b11c4eeee1f8a4a2f807e13c47ddb4c535cacc",
+    "rules.js": "8a601f56ca1593d680773a1b1163cf4852960a3e3313415bee1df96cabf9a269",
+    "plan.js": "fca60853b27bbee433e32199cb0fa38969e724e437cfe6fd95e5c0741a12657d",
     "ai.js": "ea7e0a8763c8260be1987fd23c2dd9c4884101f185bc6bee1b0df8ab73bb75e3",
     "fill.js": "2d97ada86c4223999a538ee2f59865a84a3bdf4f8c96249faaecf00f7f7f3ebe",
     "page-collect.js": "941b5725a22b7c21709d5e28201905773039b776175264100e576d058054dc02",

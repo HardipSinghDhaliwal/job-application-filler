@@ -169,16 +169,19 @@
   const HOLD = [
     { re: /figure out the (correct )?secret|\bdecode\b|captcha|are you (a )?human|not a (ro)?bot|prove (that )?you('| a)re/, reason: 'a bot check: answer it yourself' },
     { re: /\bi (hereby )?(certify|attest|affirm|declare)|under penalty|true,? (and )?(complete|correct|accurate)|e-?signature|electronic(ally)? sign|\bsignature\b|sign here|type your (full )?(legal )?name (to|as)/, reason: 'an attestation or signature: yours to give' },
-    { re: /\bconsent\b|\bi agree\b|agree to|acknowledg|terms (of|and)|privacy (policy|notice)|marketing|opt[- ]?in|subscribe|text messages?|\bsms\b|whatsapp|notetaker|future (job )?opportunit|contact me about/, reason: 'a consent: yours to give' }
+    { re: /\bconsent\b|\bi agree\b|agree to|acknowledg|terms (of|and)|privacy (policy|notice)|marketing|opt[- ]?in|subscribe|text messages?|\bsms\b|whatsapp|notetaker|future (job )?opportunit|other (job )?opportunit|(consider|keep) me (for|in mind for) (other|future)|talent (community|network|pool)|contact me about/, reason: 'a consent: yours to give' }
   ];
   // What kind of hold: 'bot' (never answered), 'attest' (certify / sign),
   // 'consent' (agree, acknowledge, terms, privacy), 'optin' (marketing,
   // texts, future opportunities: a preference, not an acknowledgement).
-  const OPT_IN = /marketing|newsletter|promotional|opt[- ]?in|subscribe|text messages?|\bsms\b|whatsapp|future (job )?opportunit|other (job )?opportunit|contact me about|talent (community|network|pool)/;
+  // Being considered for other roles helps a job seeker; marketing does not.
+  const CAREER_OPT_IN = /(consider|keep) me (for|in mind for) (other|future)|other (job )?opportunit|future (job )?(opportunit|opening|role)|talent (community|network|pool)/;
+  const OPT_IN = /marketing|newsletter|promotional|opt[- ]?in|subscribe|text messages?|\bsms\b|whatsapp|contact me about/;
   function holdKind(field) {
     const q = String(field.label || '').toLowerCase();
     if (HOLD[0].re.test(q)) return 'bot';
     if (HOLD[1].re.test(q)) return 'attest';
+    if (CAREER_OPT_IN.test(q) && !/marketing|newsletter|promotional|\bsms\b|text messages?|whatsapp/.test(q)) return 'career';
     if (HOLD[2].re.test(q)) return OPT_IN.test(q) ? 'optin' : 'consent';
     return null;
   }
