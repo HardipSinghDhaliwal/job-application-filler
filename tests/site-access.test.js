@@ -45,7 +45,7 @@ test('access denied: nothing is injected and the error says how to allow it', as
   const { ctx, calls, click } = panel(false);
   click('fillBtn');
   await assert.rejects(() => ctx.jafExecuteScript({ target: { tabId: 7 }, func: () => 1 }), /Site access was not allowed/);
-  await assert.rejects(() => ctx.jafTabMessage(7, { type: 'START_EASY_APPLY' }), /Site access was not allowed/);
+  await assert.rejects(() => ctx.jafTabMessage(7, { type: 'PING' }), /Site access was not allowed/);
   assert.strictEqual(calls.executed, 0);
 });
 

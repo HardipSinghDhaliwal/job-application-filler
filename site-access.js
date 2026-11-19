@@ -21,7 +21,7 @@
   // (Found by walking each click handler's calls; keep in sync when a new
   // page-touching button is added.)
   const PAGE_BUTTONS = new Set([
-    'fillBtn', 'clearBtn', 'easyApplyBtn', 'eaSubmitBtn',
+    'fillBtn', 'clearBtn', 'easyApplyBtn',
     'grabJobMainBtn', 'grabJobBtnAnalyze', 'grabJobBtnEmail', 'grabJobBtnTailor',
     'saveJobBtn', 'logNowBtn', 'certsUploadBtn', 'soqUploadBtn',
     'tailorUploadBtn', 'tailorCompileUploadBtn', 'tailorCLUploadBtn', 'tailorCLFillBtn'

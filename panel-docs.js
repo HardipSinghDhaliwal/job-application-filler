@@ -6,18 +6,14 @@
 
 // ── Cover Letter Toggle ───────────────────────────────────────────────────────
 // ── Grab job listing from current page ───────────────────────────────────────
-async function grabJobFromPage(targetTextareaId, btnEl) {
-  const originalText = btnEl.textContent;
-  btnEl.textContent = '';
-  btnEl.disabled = true;
-
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-
+// The posting on the tab: title and description joined, '' when nothing
+// readable was found. Throws when the page cannot be read.
+async function jafGrabPosting(tabId) {
   let result;
-  try {
+  {
     // Run in ALL frames — sites like iCIMS embed the job description in an iframe
     const frameResults = await jafExecuteScript({
-      target: { tabId: tab.id, allFrames: true },
+      target: { tabId, allFrames: true },
       func: () => {
         // Elements whose text is never human-readable page content. Removed
         // BEFORE any length comparison, so a script payload is never a
@@ -132,7 +128,25 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
           return found.find(looksLikeProse) || '';
         }
 
-        let description = bestFrom(primarySelectors) || bestFrom(fallbackSelectors);
+        // ── Tier 1b: the section under a description heading ────────────────
+        // LinkedIn's job pages have no stable class names any more: the
+        // selected job's text sits under its "About the job" heading, next to
+        // the list of every other result. Take that heading's own section:
+        // climb while the text still starts with the heading.
+        function fromHeading() {
+          const HEAD = /^(about the job|job description|about the role|the role|position overview|job details|description)$/i;
+          for (const h of document.querySelectorAll('h1,h2,h3,h4,[role=heading]')) {
+            const label = readText(h);
+            if (!HEAD.test(label) || isVisuallyHidden(h)) continue;
+            let box = h;
+            while (box.parentElement && box.parentElement !== document.body && readText(box.parentElement).startsWith(label)) box = box.parentElement;
+            const text = readText(box).slice(label.length).replace(/\s*(?:…|\.\.\.|see|show)\s*more$/i, '').trim().slice(0, 15000);
+            if (looksLikeProse(text)) return text;
+          }
+          return '';
+        }
+
+        let description = bestFrom(primarySelectors) || fromHeading() || bestFrom(fallbackSelectors);
         if (!description) {
           const bodyText = readText(document.body).slice(0, 15000);
           if (looksLikeProse(bodyText)) description = bodyText;
@@ -186,6 +200,21 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
       if (!best.title && d.title) best.title = d.title;
     }
     result = best;
+  }
+  const combined = [result.title, result.description].filter(Boolean).join('\n\n').trim();
+  return combined.length < 50 ? '' : combined;
+}
+
+async function grabJobFromPage(targetTextareaId, btnEl) {
+  const originalText = btnEl.textContent;
+  btnEl.textContent = '';
+  btnEl.disabled = true;
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+  let combined;
+  try {
+    combined = await jafGrabPosting(tab.id);
   } catch (e) {
     btnEl.textContent = 'Failed';
     btnEl.disabled = false;
@@ -193,8 +222,7 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
     return;
   }
 
-  const combined = [result.title, result.description].filter(Boolean).join('\n\n').trim();
-  if (combined.length < 50) {
+  if (!combined) {
     btnEl.textContent = 'Nothing found';
     btnEl.disabled = false;
     setTimeout(() => { btnEl.textContent = originalText; }, 2000);

@@ -47,18 +47,6 @@
     }
   },
   "options_page": "options.html",
-  "content_scripts": [
-    {
-      "matches": [
-        "https://*.linkedin.com/*",
-        "https://*.indeed.com/*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

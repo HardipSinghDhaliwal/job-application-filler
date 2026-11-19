@@ -1,34 +1,4 @@
-// panel-wiring-4.js — event wiring and startup code (document.getElementById('eaSubmitBtn').addEventListener('cli …)
-//
-// Part of the side panel (popup.html). Moved verbatim from popup.js in v1.56.0;
-// the panel files share one global scope and load in the order popup.html
-// lists them: declarations first, then the wiring in its original order.
-
-document.getElementById('eaSubmitBtn').addEventListener('click', async () => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const confirmBar = document.getElementById('easyApplyConfirm');
-  confirmBar.style.display = 'none';
-
-  let result;
-  try {
-    result = await jafTabMessage(tab.id, { type: 'EASY_APPLY_SUBMIT' });
-  } catch (e) {
-    setStatus('Submit failed: ' + e.message, 'error'); return;
-  }
-
-  if (result?.error) { setStatus('' + result.error, 'error'); return; }
-
-  setStatus('Application submitted! Don\'t forget to log it.', 'success');
-  // Show log bar
-  const logBar = document.getElementById('logBar');
-  logBar.style.display = 'flex';
-  chrome.tabs.query({ active: true, currentWindow: true }, ([t]) => {
-    logBar.dataset.tabTitle = t?.title || '';
-    logBar.dataset.tabUrl   = t?.url   || '';
-  });
-});
-
-// Fill cover letter into any cover letter field on the page
+// panel-wiring-4.js — event wiring and startup code (// Fill cover letter into any cover letter field on the page
 // Clear all filled fields (all frames)
 document.getElementById('clearBtn').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

@@ -398,13 +398,6 @@
       #easyApplyBtn:hover { opacity: 0.9; }
     }
 
-    /* Easy Apply confirm bar */
-    #easyApplyConfirm {
-      display: none; margin-top: var(--sp-3); background: var(--surface-sunk);
-      border: 1px solid var(--hairline); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-3);
-    }
-    #easyApplyConfirm p { font-size: var(--text-xs); color: var(--warning); font-weight: 500; margin-bottom: var(--sp-2); }
-    .ea-confirm-btns { display: flex; gap: var(--sp-2); }
   
 
 </style>
@@ -517,15 +510,6 @@
     <div id="logBar" style="display:none;margin-top: var(--sp-3);background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-md);padding: var(--sp-2) var(--sp-3);align-items:center;justify-content:space-between;gap: var(--sp-2);">
       <span style="font-size: var(--text-sm);color:var(--success);font-weight:500;">Log this application?</span>
       <button id="logNowBtn" style="padding: var(--sp-1) var(--sp-3);background:#16a34a;color:var(--accent-ink);border:none;border-radius: var(--r-sm);font-size: var(--text-sm);font-weight:600;cursor:pointer;">Log It</button>
-    </div>
-
-    <!-- Easy Apply Confirm bar -->
-    <div id="easyApplyConfirm">
-      <p>All fields filled — review the application, then confirm to submit.</p>
-      <div class="ea-confirm-btns">
-        <button class="btn-sm" id="eaCancelBtn">Cancel</button>
-        <button class="btn-sm" id="eaSubmitBtn" style="background:var(--accent);color:var(--accent-ink);border:none;">Confirm & Submit</button>
-      </div>
     </div>
 
     <!-- Job Fit Analysis Section -->
@@ -832,6 +816,7 @@
   <script src="panel-wiring-3.js"></script>
   <script src="panel-wiring-4.js"></script>
   <script src="panel-wiring-5.js"></script>
+  <script src="easy-apply.js"></script>
   <script src="default-resume.js"></script>
   <script src="theme.js"></script>
 </body>
