@@ -158,7 +158,8 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
         type: 'GENERATE_COVER_LETTER',
         profile: data,
         jobDescription: jobDesc,
-        style: clStyle
+        style: clStyle,
+        instructions: globalThis.JafInstrUI ? JafInstrUI.current() : ''
       }).catch(e => ({ error: e.message }))
     : Promise.resolve(null);
 

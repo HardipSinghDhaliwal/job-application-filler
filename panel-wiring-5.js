@@ -49,6 +49,9 @@ fillBtn.addEventListener('click', async () => {
       jobDescription: savedTailorDesc.trim(),
       includeResume: document.getElementById('smartResumeChk').checked,
       includeCoverLetter: document.getElementById('smartCLChk').checked,
+      // The same instructions Tailor uses: the box plus ticked presets
+      // (e.g. "I started a new job at …"), so Smart Apply's resume has them too.
+      instructions: globalThis.JafInstrUI ? JafInstrUI.current() : '',
       profile: fullProfile
     }).catch(() => {});
   }
@@ -116,7 +119,7 @@ fillBtn.addEventListener('click', async () => {
           s.clOff ? '✍️ cover letter off' : (s.clSkipped ? '✍️ no cover-letter field (skipped)' : (s.clUploaded ? '✍️ cover letter uploaded' : '✍️ cover letter NOT uploaded'))
         ];
         const errNote = s.errors && s.errors.length ? ` (${s.errors.join('; ')})` : '';
-        const shown = (!s.resumeOff || (s.clTarget && !s.clOff)) && jafShowSmartApplyDocs();
+        const shown = (!s.resumeOff || (s.clTarget && !s.clOff)) && jafShowSmartApplyDocs(s);
         setStatus(`🚀 Smart Apply done · ${notes.join(' · ')}${errNote}.${shown ? ' 📂 The tailored documents are open below in ✨ Tailor Resume (download, compile or edit them there).' : ''} ${summary}`,
           (s.errors && s.errors.length) || !s.resumeUploaded ? 'info' : 'success');
       } else if (s.state === 'error') {
@@ -151,8 +154,16 @@ fillBtn.addEventListener('click', async () => {
 // Smart Apply wrote lastTailoredLatex / lastTailorCL: show them where a manual
 // Tailor run shows its results, with the same download / compile / edit
 // buttons. Returns true when something was shown.
-function jafShowSmartApplyDocs() {
-  chrome.storage.local.get(['lastTailoredLatex', 'lastTailorCL'], (d) => {
+function jafShowSmartApplyDocs(s = {}) {
+  chrome.storage.local.get(['lastTailoredLatex', 'lastTailorCL'], async (d) => {
+    // What the tailor did with the instructions (applied, not applied, its
+    // questions, the option to update the base resume), as after Tailor.
+    if (s.instr && s.instr.used && d.lastTailoredLatex && globalThis.JafInstrUI) {
+      try {
+        await JafInstrUI.prepare({ text: d.lastTailoredLatex, used: s.instr.used, hash: s.instr.hash, report: s.instr.report || null });
+        JafInstrUI.render(null);
+      } catch (_) {}
+    }
     const section = document.getElementById('tailorSection');
     if (!d.lastTailoredLatex && !d.lastTailorCL) return;
     if (section && !section.classList.contains('open')) document.getElementById('tailorToggleBtn').click();
