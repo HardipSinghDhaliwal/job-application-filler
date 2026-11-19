@@ -80,8 +80,8 @@
     if (!ok) return;
     try {
       await save(makeDefaultPatch(st, tex, JafCheck));
-      note('✅ This is now your default resume.');
-    } catch (e) { note('❌ ' + (e.message || e), false); }
+      note('This is now your default resume.');
+    } catch (e) { note('' + (e.message || e), false); }
     refreshRestore();
   });
 
@@ -91,8 +91,8 @@
     try {
       await save(restorePatch(st, JafCheck));
       await chrome.storage.local.remove('baseResumePrevious');
-      note('↩ Your previous default resume is back.');
-    } catch (e) { note('❌ ' + (e.message || e), false); }
+      note('Your previous default resume is back.');
+    } catch (e) { note('' + (e.message || e), false); }
     refreshRestore();
   });
 

@@ -462,6 +462,10 @@
       <label style="display:flex;align-items:center;gap: var(--sp-2);cursor:pointer;"><input type="checkbox" id="smartResumeChk" checked /> Resume</label>
       <label style="display:flex;align-items:center;gap: var(--sp-2);cursor:pointer;"><input type="checkbox" id="smartCLChk" checked /> Cover letter</label>
     </div>
+    <label id="allPagesRow" style="display:flex;align-items:flex-start;gap: var(--sp-2);font-size: var(--text-xs);cursor:pointer;margin-top: var(--sp-2);color:var(--ink-secondary);line-height:1.4;">
+      <input type="checkbox" id="allPagesToggle" checked style="margin-top: var(--sp-1);" />
+      <span><b>Every page</b>: click Next and keep filling until the last page (it never presses Submit)</span>
+    </label>
 
     <div class="progress-bar" id="progressBar">
       <div class="progress-fill" id="progressFill"></div>
@@ -507,13 +511,13 @@
 
     <!-- Quick log bar — shown after a successful fill -->
     <div id="logBar" style="display:none;margin-top: var(--sp-3);background:var(--surface-sunk);border:1px solid var(--hairline);border-radius: var(--r-md);padding: var(--sp-2) var(--sp-3);align-items:center;justify-content:space-between;gap: var(--sp-2);">
-      <span style="font-size: var(--text-sm);color:var(--success);font-weight:500;">✅ Log this application?</span>
+      <span style="font-size: var(--text-sm);color:var(--success);font-weight:500;">Log this application?</span>
       <button id="logNowBtn" style="padding: var(--sp-1) var(--sp-3);background:#16a34a;color:var(--accent-ink);border:none;border-radius: var(--r-sm);font-size: var(--text-sm);font-weight:600;cursor:pointer;">Log It</button>
     </div>
 
     <!-- Easy Apply Confirm bar -->
     <div id="easyApplyConfirm">
-      <p>✅ All fields filled — review the application, then confirm to submit.</p>
+      <p>All fields filled — review the application, then confirm to submit.</p>
       <div class="ea-confirm-btns">
         <button class="btn-sm" id="eaCancelBtn">Cancel</button>
         <button class="btn-sm" id="eaSubmitBtn" style="background:var(--accent);color:var(--accent-ink);border:none;">Confirm & Submit</button>
@@ -550,11 +554,11 @@
         </div>
         <!-- Keywords -->
         <div class="kw-group" id="analyzeMatchedGroup" style="display:none">
-          <div class="kw-label">✅ You have these keywords</div>
+          <div class="kw-label">You have these keywords</div>
           <div class="kw-chips" id="analyzeMatchedChips"></div>
         </div>
         <div class="kw-group" id="analyzeMissingGroup" style="display:none">
-          <div class="kw-label">⚠️ Missing — add these to your resume</div>
+          <div class="kw-label">Missing — add these to your resume</div>
           <div class="kw-chips" id="analyzeMissingChips"></div>
         </div>
       </div>
@@ -719,7 +723,7 @@
 
         <!-- Still-missing keywords + fix loop -->
         <div id="tailorGapsBox" style="display:none;margin-bottom: var(--sp-2);background:var(--surface);border:1px solid var(--hairline);border-radius: var(--r-sm);padding: var(--sp-2) var(--sp-2);">
-          <div style="font-size: var(--text-xs);font-weight:600;color:var(--warning);margin-bottom: var(--sp-1);">⚠️ Keywords still missing</div>
+          <div style="font-size: var(--text-xs);font-weight:600;color:var(--warning);margin-bottom: var(--sp-1);">Keywords still missing</div>
           <div id="tailorGapChips" style="display:flex;flex-wrap:wrap;gap: var(--sp-1);margin-bottom: var(--sp-2);"></div>
           <button class="btn-sm" id="fixGapsBtn" style="width:100%;">Work these into my resume</button>
         </div>
@@ -738,8 +742,8 @@
           <button class="btn-sm" id="tailorOverleafBtn" style="display:none">Overleaf</button>
         </div>
         <div class="cover-actions" style="margin-top: var(--sp-2)">
-          <button class="btn-sm" id="tailorMakeDefaultBtn" title="Replace your saved base resume with this one (your current default is kept and can be restored)">⭐ Make this my default resume</button>
-          <button class="btn-sm" id="tailorRestoreDefaultBtn" style="display:none">↩ Restore previous default</button>
+          <button class="btn-sm" id="tailorMakeDefaultBtn" title="Replace your saved base resume with this one (your current default is kept and can be restored)">Make this my default resume</button>
+          <button class="btn-sm" id="tailorRestoreDefaultBtn" style="display:none">Restore previous default</button>
         </div>
         <div id="tailorDefaultNote" style="font-size: var(--text-xs);margin-top: var(--sp-1);"></div>
       </div>

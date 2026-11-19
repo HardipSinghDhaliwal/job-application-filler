@@ -298,6 +298,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === 'SMART_APPLY_REUPLOAD') {
+    handleSmartReupload(msg.tabId)
+      .then(result => sendResponse(result))
+      .catch(err => sendResponse({ error: err.message }));
+    return true;
+  }
+
   if (msg.type === 'SMART_APPLY') {
     handleSmartApply(msg.tabId, msg.jobDescription, msg.profile, { includeResume: msg.includeResume, includeCoverLetter: msg.includeCoverLetter, instructions: msg.instructions })
       .catch(err => chrome.storage.local.set({

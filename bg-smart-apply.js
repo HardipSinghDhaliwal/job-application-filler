@@ -36,6 +36,22 @@ async function scanForCLTarget(tabId) {
   return null;
 }
 
+// tabId → the documents the last Smart Apply made for that tab.
+const smartApplyCache = new Map();
+
+// A later page of the same application asks for files (Fill walks the
+// pages): put the tailored resume and cover letter there too.
+async function handleSmartReupload(tabId) {
+  const c = smartApplyCache.get(tabId);
+  if (!c) return { resumeUploaded: false, clUploaded: false, none: true };
+  let resumeUploaded = false, clUploaded = false;
+  if (c.resumePdf) resumeUploaded = await bgInjectWithRetry(tabId, injectPdfIntoFileInput, [c.resumePdf, bgFileSafeName(c.name, 'Resume.pdf')], 1);
+  const target = await scanForCLTarget(tabId);
+  if (target === 'file' && c.clPdf) clUploaded = await bgInjectWithRetry(tabId, injectCoverPdfIntoFileInput, [c.clPdf, bgFileSafeName(c.name, 'Cover_Letter.pdf')], 1);
+  else if (target === 'textarea' && c.clText) clUploaded = await bgInjectWithRetry(tabId, injectCoverTextIntoTextarea, [c.clText], 1);
+  return { resumeUploaded, clUploaded };
+}
+
 async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
   const setP = (state, extra = {}) =>
     chrome.storage.local.set({ smartApplyStatus: { state, ts: Date.now(), tabId, ...extra } });
@@ -97,6 +113,9 @@ async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
   } else if (clTarget) {
     errors.push('cover letter: ' + ((c && c.error) || 'generation failed'));
   }
+
+  // Kept for later pages of the same application (SMART_APPLY_REUPLOAD).
+  smartApplyCache.set(tabId, { resumePdf, clPdf, clText: (c && c.text) || '', name: profile.fullName, at: Date.now() });
 
   await setP('uploading');
   let resumeUploaded = false, clUploaded = false;

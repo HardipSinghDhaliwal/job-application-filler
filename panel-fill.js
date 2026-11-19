@@ -99,12 +99,95 @@ async function jafEngineFill(tabId, opts = {}) {
 function jafFillSummary(rep, extra = '') {
   const n = rep.filled.length;
   const needs = [...rep.failed, ...rep.needsYou].sort((a, b) => Number(b.required) - Number(a.required));
-  const head = `✅ ${n} field${n !== 1 ? 's' : ''} filled${extra}.`;
-  const ai = rep.aiError ? ` ⚠️ AI step failed (${rep.aiError}); only profile answers were filled.` : '';
+  const head = `${n} field${n !== 1 ? 's' : ''} filled${extra}.`;
+  const ai = rep.aiError ? ` AI step failed (${rep.aiError}); only profile answers were filled.` : '';
   const written = rep.filled.filter(f => f.written);
-  const wrote = written.length ? ` ✍️ Written for you, read before submitting: ${written.slice(0, 4).map(f => f.label.slice(0, 40)).join(' · ')}.` : '';
+  const wrote = written.length ? ` Written for you, read before submitting: ${written.slice(0, 4).map(f => f.label.slice(0, 40)).join(' · ')}.` : '';
   if (!needs.length) return head + wrote + ' Review before submitting.' + ai;
   const shown = needs.slice(0, 6).map(x => `${x.label.slice(0, 50)}${x.required ? ' *' : ''} (${x.reason})`).join(' · ');
   const more = needs.length > 6 ? ` (+${needs.length - 6} more)` : '';
-  return `${head}${wrote} ⚠️ Still needs you: ${shown}${more}${ai}`;
+  return `${head}${wrote} Still needs you: ${shown}${more}${ai}`;
+}
+
+// ── Every page, not just this one ────────────────────────────────────────────
+// After a page is filled: decide whether to go on (a Next/Continue button,
+// nothing left that only the candidate can answer) or stop and say why; then
+// click Next and wait until the next page is there. Never clicks Submit.
+
+// What the page offers next, across frames: buttons and stop signals.
+async function jafScanTab(tabId) {
+  const out = { buttons: [], signals: { captcha: false, password: false, signature: false, errors: [] }, url: '' };
+  for (const frameId of await jafFrameIds(tabId)) {
+    try {
+      await jafExecuteScript({ target: { tabId, frameIds: [frameId] }, files: JAF_ENGINE_FILES });
+      const [r] = await jafExecuteScript({ target: { tabId, frameIds: [frameId] }, func: () => globalThis.JafPage.scan() });
+      const s = r && r.result;
+      if (!s) continue;
+      if (frameId === 0) out.url = s.url;
+      out.buttons.push(...s.buttons.map(b => ({ ...b, frame: frameId })));
+      for (const k of ['captcha', 'password', 'signature']) out.signals[k] = out.signals[k] || s.signals[k];
+      out.signals.errors.push(...s.signals.errors);
+    } catch (_) {}
+  }
+  return out;
+}
+
+// A fingerprint of the page: address and the set of fields on it.
+async function jafPageSignature(tabId) {
+  try {
+    const [r] = await jafExecuteScript({ target: { tabId, frameIds: [0] },
+      func: () => location.href + '|' + [...document.querySelectorAll('input,select,textarea')].filter(e => e.type !== 'hidden').map(e => e.name || e.id || e.type).join(',') });
+    return r ? r.result : '';
+  } catch (_) { return ''; }
+}
+
+// Go on, or stop with the reason. rep is the page's fill report.
+async function jafNextStep(tabId, rep) {
+  const scan = await jafScanTab(tabId);
+  if (scan.signals.captcha) return { stop: 'This page has a CAPTCHA: solve it yourself, then press Fill again to continue.' };
+  if (scan.signals.password || scan.buttons.some(b => b.kind === 'account')) return { stop: 'This is a sign-in or account page: sign in yourself, then press Fill again.' };
+  if (scan.signals.signature || rep.needsYou.some(n => /attestation|signature/.test(n.reason))) return { stop: 'This page asks for your signature or attestation: that one is yours. Then press Fill again.' };
+  if (rep.aiError) return { stop: 'The AI step failed on this page; press Fill again to retry it.' };
+  const blockers = [...rep.failed.filter(f => f.required), ...rep.needsYou.filter(n => n.required || /low confidence/.test(n.reason))];
+  if (blockers.length) return { stop: `${blockers.length} required field${blockers.length > 1 ? 's' : ''} on this page need${blockers.length > 1 ? '' : 's'} you. Fill ${blockers.length > 1 ? 'them' : 'it'}, then press Fill again to continue.` };
+  const next = scan.buttons.find(b => b.kind === 'next' && !b.disabled);
+  const submit = scan.buttons.find(b => b.kind === 'submit');
+  if (!next) return { stop: submit ? 'This is the last page: check everything, then press Submit yourself.' : '', final: true };
+  return { next };
+}
+
+// Click Next and wait (up to 20 s) for a different page that has settled.
+async function jafGoNext(tabId, btn) {
+  const before = await jafPageSignature(tabId);
+  await new Promise(r => setTimeout(r, 300));
+  try {
+    await jafExecuteScript({ target: { tabId, frameIds: [btn.frame] }, files: JAF_ENGINE_FILES });
+    await jafExecuteScript({ target: { tabId, frameIds: [btn.frame] }, func: (id) => globalThis.JafPage.clickButton(id), args: [btn.id] });
+  } catch (_) {}
+  const t0 = Date.now();
+  let last = '', since = Date.now();
+  while (Date.now() - t0 < 20000) {
+    await new Promise(r => setTimeout(r, 400));
+    let status = 'complete';
+    try { status = (await chrome.tabs.get(tabId)).status; } catch (_) {}
+    const sig = await jafPageSignature(tabId);
+    if (!sig || status !== 'complete' || sig !== last) { last = sig; since = Date.now(); continue; }
+    if (Date.now() - since >= 800) {
+      if (sig !== before) return { ok: true };
+      const scan = await jafScanTab(tabId);
+      return { ok: false, message: scan.signals.errors.length
+        ? 'The page reports: ' + scan.signals.errors.slice(0, 3).join(' · ')
+        : `Clicked "${btn.text}" but the page did not move on. Check it, then press Fill again.` };
+    }
+  }
+  return { ok: false, message: 'The next page did not finish loading. Check it, then press Fill again.' };
+}
+
+// Is there an empty file input on this page (any frame)?
+async function jafPageWantsFile(tabId) {
+  try {
+    const res = await jafExecuteScript({ target: { tabId, allFrames: true },
+      func: () => [...document.querySelectorAll('input[type=file]')].some(i => !i.files || !i.files.length) });
+    return res.some(r => r.result === true);
+  } catch (_) { return false; }
 }

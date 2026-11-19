@@ -17,9 +17,9 @@ document.getElementById('tailorCompileUploadBtn').addEventListener('click', asyn
   if (lastCompiled.key === key && lastCompiled.b64) {
     // Already compiled this exact source — skip the network entirely.
     result = { pdfBase64: lastCompiled.b64 };
-    btn.textContent = '⏳ Uploading...';
+    btn.textContent = 'Uploading...';
   } else {
-    btn.textContent = '⏳ Compiling...';
+    btn.textContent = 'Compiling...';
     try {
       result = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source });
     } catch (e) {
@@ -30,14 +30,14 @@ document.getElementById('tailorCompileUploadBtn').addEventListener('click', asyn
 
   if (!result || result.error || !result.pdfBase64) {
     btn.disabled = false;
-    btn.textContent = '❌ Compile failed';
-    document.getElementById('tailorStatus').textContent = '❌ ' + reportCompileFailure(result, 'tailored resume compile') + ' — details below; press again to retry.';
+    btn.textContent = 'Compile failed';
+    document.getElementById('tailorStatus').textContent = '' + reportCompileFailure(result, 'tailored resume compile') + ' — details below; press again to retry.';
     document.getElementById('tailorStatus').style.color = '#b91c1c';
     setTimeout(() => { btn.textContent = orig; }, 3000);
     return;
   }
 
-  btn.textContent = '⏳ Uploading...';
+  btn.textContent = 'Uploading...';
   const pdfName = await candidateFileName('Resume.pdf');
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let ok = false;
@@ -51,10 +51,10 @@ document.getElementById('tailorCompileUploadBtn').addEventListener('click', asyn
   } catch (_) {}
 
   btn.disabled = false;
-  btn.textContent = ok ? '✅ Uploaded!' : '⚠️ No upload field found';
+  btn.textContent = ok ? 'Uploaded!' : 'No upload field found';
   if (!ok) {
     const st = document.getElementById('tailorStatus');
-    st.textContent = '✅ PDF compiled and kept. Click the resume upload box on the page, then press this button again — it will upload instantly (no recompile).';
+    st.textContent = 'PDF compiled and kept. Click the resume upload box on the page, then press this button again — it will upload instantly (no recompile).';
     st.style.color = '#b45309';
   }
   setTimeout(() => { btn.textContent = orig; }, 3000);
@@ -77,7 +77,7 @@ document.getElementById('tailorUploadBtn').addEventListener('click', async () =>
   if (!text) return;
   const orig = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳';
+  btn.textContent = '';
 
   const pdfB64 = btoa(unescape(encodeURIComponent(resumeToPdf(text))));
   const pdfName = await candidateFileName('Resume.pdf');
@@ -92,7 +92,7 @@ document.getElementById('tailorUploadBtn').addEventListener('click', async () =>
     ok = results.some(r => r.result === true);
   } catch (_) {}
 
-  btn.textContent = ok ? '✅ Uploaded!' : '⚠️ No file input found';
+  btn.textContent = ok ? 'Uploaded!' : 'No file input found';
   btn.disabled = false;
   setTimeout(() => { btn.textContent = orig; }, 2500);
   if (ok) saveTailoredHistory();
@@ -104,16 +104,16 @@ document.getElementById('emailToggleBtn').addEventListener('click', () => {
   // Close other sections
   document.getElementById('tailorSection').classList.remove('open');
   document.getElementById('certsSection').classList.remove('open');
-  document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
-  document.getElementById('certsToggleBtn').textContent  = '📜 Certs';
+  document.getElementById('tailorToggleBtn').textContent = 'Tailor Resume';
+  document.getElementById('certsToggleBtn').textContent  = 'Certs';
   document.getElementById('emailToggleBtn').textContent =
-    section.classList.contains('open') ? '✖ Close' : '📧 Email Application';
+    section.classList.contains('open') ? 'Close' : 'Email Application';
 });
 
 document.getElementById('genEmailBtn').addEventListener('click', async () => {
   const recipient = document.getElementById('recipientEmail').value.trim();
   if (!recipient) {
-    document.getElementById('emailStatus').textContent = '❌ Enter a recipient email first.';
+    document.getElementById('emailStatus').textContent = 'Enter a recipient email first.';
     document.getElementById('emailStatus').style.color = '#b91c1c';
     return;
   }
@@ -126,12 +126,12 @@ document.getElementById('genEmailBtn').addEventListener('click', async () => {
   const data = await chrome.storage.local.get(PROFILE_KEYS);
   const provider = data.aiProvider || 'gemini';
 
-  if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini key. Click ⚙️ Settings.', 'error'); return; }
-  if (provider === 'claude' && !data.apiKey)    { setStatus('❌ No Claude key. Click ⚙️ Settings.', 'error'); return; }
+  if (provider === 'gemini' && !data.geminiKey) { setStatus('No Gemini key. Click Settings.', 'error'); return; }
+  if (provider === 'claude' && !data.apiKey)    { setStatus('No Claude key. Click Settings.', 'error'); return; }
 
   const genBtn = document.getElementById('genEmailBtn');
   genBtn.disabled = true;
-  genBtn.textContent = '⏳ Writing email...';
+  genBtn.textContent = 'Writing email...';
 
   const jobDesc = document.getElementById('emailJobDesc').value.trim();
 
@@ -144,24 +144,24 @@ document.getElementById('genEmailBtn').addEventListener('click', async () => {
       recipientEmail: recipient
     });
   } catch (e) {
-    document.getElementById('emailStatus').textContent = '❌ ' + e.message;
+    document.getElementById('emailStatus').textContent = '' + e.message;
     document.getElementById('emailStatus').style.color = '#b91c1c';
     genBtn.disabled = false;
-    genBtn.textContent = '✉️ Write Email';
+    genBtn.textContent = 'Write Email';
     return;
   }
 
   genBtn.disabled = false;
-  genBtn.textContent = '✉️ Write Email';
+  genBtn.textContent = 'Write Email';
 
   if (result.error) {
-    document.getElementById('emailStatus').textContent = '❌ ' + result.error;
+    document.getElementById('emailStatus').textContent = '' + result.error;
     document.getElementById('emailStatus').style.color = '#b91c1c';
     return;
   }
 
   generatedEmail = result;
-  document.getElementById('emailSubjectPreview').textContent = '📨 ' + result.subject;
+  document.getElementById('emailSubjectPreview').textContent = '' + result.subject;
   document.getElementById('emailBodyPreview').textContent = result.body;
   document.getElementById('emailPreviewBox').style.display = 'block';
   document.getElementById('emailStatus').textContent = '';
@@ -181,8 +181,8 @@ document.getElementById('copyEmailBtn').addEventListener('click', () => {
   const text = `Subject: ${generatedEmail.subject}\n\n${generatedEmail.body}`;
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('copyEmailBtn');
-    btn.textContent = '✅ Copied!';
-    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
   });
 });
 
@@ -194,7 +194,7 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
   const statusEl  = document.getElementById('emailStatus');
 
   sendBtn.disabled = true;
-  sendBtn.textContent = '⏳ Sending...';
+  sendBtn.textContent = 'Sending...';
   statusEl.textContent = '';
   statusEl.style.color = '#555';
 
@@ -207,10 +207,10 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
     : null;
 
   if (attachCL && !coverLetterText) {
-    statusEl.textContent = '⚠️ Click Generate first to create your cover letter.';
+    statusEl.textContent = 'Click Generate first to create your cover letter.';
     statusEl.style.color = '#92400e';
     sendBtn.disabled = false;
-    sendBtn.textContent = '🚀 Send Email';
+    sendBtn.textContent = 'Send Email';
     return;
   }
 
@@ -220,39 +220,39 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
   const tailoredLatex = (tStore.lastTailoredLatex || '').trim();
 
   if (useTailored && !tailoredLatex) {
-    statusEl.textContent = '⚠️ Generate a tailored resume first — click ✨ Tailor Resume.';
+    statusEl.textContent = 'Generate a tailored resume first — click Tailor Resume.';
     statusEl.style.color = '#92400e';
     sendBtn.disabled = false;
-    sendBtn.textContent = '🚀 Send Email';
+    sendBtn.textContent = 'Send Email';
     return;
   }
 
   let sendPdfBase64 = null;
   let sendPdfName   = null;
   if (attachResume && !useTailored) {
-    statusEl.textContent = '⏳ Preparing resume PDF...';
+    statusEl.textContent = 'Preparing resume PDF...';
     const base = await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF' }).catch(e => ({ error: e.message }));
     if (!base || base.error || !base.pdfBase64) {
-      statusEl.textContent = '❌ Resume PDF unavailable: ' + ((base && base.error) || 'no response') + ' Untick "Attach resume" or try again.';
+      statusEl.textContent = 'Resume PDF unavailable: ' + ((base && base.error) || 'no response') + ' Untick "Attach resume" or try again.';
       statusEl.style.color = '#b91c1c';
       sendBtn.disabled = false;
-      sendBtn.textContent = '🚀 Send Email';
+      sendBtn.textContent = 'Send Email';
       return;
     }
     sendPdfBase64 = base.pdfBase64;
     sendPdfName   = base.pdfName;
   }
   if (useTailored) {
-    statusEl.textContent = '⏳ Compiling resume PDF...';
+    statusEl.textContent = 'Compiling resume PDF...';
     const comp = await chrome.runtime.sendMessage({ type: 'COMPILE_LATEX', source: tailoredLatex }).catch(() => null);
     if (comp && !comp.error && comp.pdfBase64) {
       sendPdfBase64 = comp.pdfBase64;
       sendPdfName   = await candidateFileName('Resume.pdf');
     } else {
-      statusEl.textContent = '❌ Resume compile failed: ' + reportCompileFailure(comp, 'email resume compile') + ' — see details below.';
+      statusEl.textContent = 'Resume compile failed: ' + reportCompileFailure(comp, 'email resume compile') + ' — see details below.';
       statusEl.style.color = '#b91c1c';
       sendBtn.disabled = false;
-      sendBtn.textContent = '🚀 Send Email';
+      sendBtn.textContent = 'Send Email';
       return;
     }
   }
@@ -261,13 +261,13 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
   let clAttachment  = null;
   let clTextForSend = null;
   if (coverLetterText) {
-    statusEl.textContent = '⏳ Compiling cover letter PDF...';
+    statusEl.textContent = 'Compiling cover letter PDF...';
     const b64 = await clPdfBase64(coverLetterText);
     if (!b64) {
-      statusEl.textContent = '❌ Cover letter compile failed — try again.';
+      statusEl.textContent = 'Cover letter compile failed — try again.';
       statusEl.style.color = '#b91c1c';
       sendBtn.disabled = false;
-      sendBtn.textContent = '🚀 Send Email';
+      sendBtn.textContent = 'Send Email';
       return;
     }
     clAttachment = { name: await candidateFileName('Cover_Letter.pdf'), base64: b64, mime: 'application/pdf' };
@@ -279,16 +279,16 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
     const soqStore = await chrome.storage.local.get('lastSOQ');
     const soqText  = (soqStore.lastSOQ || '').trim();
     if (!soqText) {
-      statusEl.textContent = '⚠️ Generate an SOQ first — click 🏛️ SOQ.';
+      statusEl.textContent = 'Generate an SOQ first — click SOQ.';
       statusEl.style.color = '#92400e';
-      sendBtn.disabled = false; sendBtn.textContent = '🚀 Send Email'; return;
+      sendBtn.disabled = false; sendBtn.textContent = 'Send Email'; return;
     }
-    statusEl.textContent = '⏳ Compiling SOQ PDF...';
+    statusEl.textContent = 'Compiling SOQ PDF...';
     const b64 = await soqPdfBase64(soqText);
     if (!b64) {
-      statusEl.textContent = '❌ SOQ compile failed — try again.';
+      statusEl.textContent = 'SOQ compile failed — try again.';
       statusEl.style.color = '#b91c1c';
-      sendBtn.disabled = false; sendBtn.textContent = '🚀 Send Email'; return;
+      sendBtn.disabled = false; sendBtn.textContent = 'Send Email'; return;
     }
     soqAttachment = { name: await candidateFileName('SOQ.pdf'), base64: b64, mime: 'application/pdf' };
   }
@@ -316,24 +316,24 @@ document.getElementById('sendEmailBtn').addEventListener('click', async () => {
       fromEmail:       document.getElementById('fromEmailSelect')?.value || null
     });
   } catch (e) {
-    statusEl.textContent = '❌ ' + e.message;
+    statusEl.textContent = '' + e.message;
     statusEl.style.color = '#b91c1c';
     sendBtn.disabled = false;
-    sendBtn.textContent = '🚀 Send Email';
+    sendBtn.textContent = 'Send Email';
     return;
   }
 
   sendBtn.disabled = false;
-  sendBtn.textContent = '🚀 Send Email';
+  sendBtn.textContent = 'Send Email';
 
   if (result.error) {
-    statusEl.textContent = '❌ ' + result.error;
+    statusEl.textContent = '' + result.error;
     statusEl.style.color = '#b91c1c';
   } else {
-    statusEl.textContent = '✅ Email sent successfully!';
+    statusEl.textContent = 'Email sent successfully!';
     statusEl.style.color = '#16a34a';
-    sendBtn.textContent = '✅ Sent!';
-    setTimeout(() => { sendBtn.textContent = '🚀 Send Email'; }, 4000);
+    sendBtn.textContent = 'Sent!';
+    setTimeout(() => { sendBtn.textContent = 'Send Email'; }, 4000);
     if (useTailored && tailoredText) saveTailoredHistory();
   }
 });
@@ -346,8 +346,8 @@ chrome.runtime.onMessage.addListener((msg) => {
     const btn = document.getElementById('easyApplyBtn');
     btn.style.display = 'block';
     btn.textContent = msg.platform === 'linkedin'
-      ? '⚡ LinkedIn Easy Apply'
-      : '⚡ Indeed Easy Apply';
+      ? 'LinkedIn Easy Apply'
+      : 'Indeed Easy Apply';
   }
 });
 
@@ -367,7 +367,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
     if (res?.result) {
       const btn = document.getElementById('easyApplyBtn');
       btn.style.display = 'block';
-      btn.textContent = res.result === 'linkedin' ? '⚡ LinkedIn Easy Apply' : '⚡ Indeed Easy Apply';
+      btn.textContent = res.result === 'linkedin' ? 'LinkedIn Easy Apply' : 'Indeed Easy Apply';
     }
   }).catch(() => {});
 });
@@ -375,8 +375,8 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
 document.getElementById('easyApplyBtn').addEventListener('click', async () => {
   const btn = document.getElementById('easyApplyBtn');
   btn.disabled = true;
-  btn.textContent = '⏳ Starting...';
-  setStatus('⚡ Auto-filling Easy Apply form...', 'loading');
+  btn.textContent = 'Starting...';
+  setStatus('Auto-filling Easy Apply form...', 'loading');
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
@@ -396,20 +396,20 @@ document.getElementById('easyApplyBtn').addEventListener('click', async () => {
   try {
     result = await jafTabMessage(tab.id, { type: 'START_EASY_APPLY' });
   } catch (e) {
-    setStatus('❌ Easy Apply failed: ' + e.message, 'error');
-    btn.disabled = false; btn.textContent = '⚡ Easy Apply';
+    setStatus('Easy Apply failed: ' + e.message, 'error');
+    btn.disabled = false; btn.textContent = 'Easy Apply';
     chrome.runtime.onMessage.removeListener(fillStepHandler);
     return;
   }
 
   chrome.runtime.onMessage.removeListener(fillStepHandler);
-  btn.disabled = false; btn.textContent = '⚡ Easy Apply';
+  btn.disabled = false; btn.textContent = 'Easy Apply';
 
-  if (result?.error) { setStatus('❌ ' + result.error, 'error'); return; }
+  if (result?.error) { setStatus('' + result.error, 'error'); return; }
 
   if (result?.status === 'ready_to_submit') {
     // Show confirm bar — do NOT auto-submit
-    setStatus('✅ All fields filled! Review the application, then confirm.', 'success');
+    setStatus('All fields filled! Review the application, then confirm.', 'success');
     document.getElementById('easyApplyConfirm').style.display = 'block';
   }
 });

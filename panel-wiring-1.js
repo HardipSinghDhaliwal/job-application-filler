@@ -64,17 +64,17 @@ if (globalThis.JafPanel) {
   const renderSA = (s) => {
     if (!s || !s.state) return;
     const age = Date.now() - (s.ts || 0);
-    if (s.state === 'generating')      setStatus('🧵 Smart Apply: tailoring your resume + cover letter in the background… you can close this popup.', 'loading');
-    else if (s.state === 'compiling')  setStatus('🧵 Smart Apply: compiling PDFs (same engine as Overleaf)…', 'loading');
-    else if (s.state === 'uploading')  setStatus('⬆️ Smart Apply: uploading tailored resume + cover letter to the page…', 'loading');
+    if (s.state === 'generating')      setStatus('Smart Apply: tailoring your resume + cover letter in the background… you can close this popup.', 'loading');
+    else if (s.state === 'compiling')  setStatus('Smart Apply: compiling PDFs (same engine as Overleaf)…', 'loading');
+    else if (s.state === 'uploading')  setStatus('Smart Apply: uploading tailored resume + cover letter to the page…', 'loading');
     else if (s.state === 'done' && age < 180000) {
-      const notes = [ s.resumeOff ? '📄 resume off' : (s.resumeUploaded ? '📄 resume uploaded' : '📄 resume not uploaded'),
-                      s.clOff ? '✍️ cover letter off' : (s.clSkipped ? '✍️ no cover-letter field (skipped)' : (s.clUploaded ? '✍️ cover letter uploaded' : '✍️ cover letter not uploaded')) ];
+      const notes = [ s.resumeOff ? 'resume off' : (s.resumeUploaded ? 'resume uploaded' : 'resume not uploaded'),
+                      s.clOff ? 'cover letter off' : (s.clSkipped ? 'no cover-letter field (skipped)' : (s.clUploaded ? 'cover letter uploaded' : 'cover letter not uploaded')) ];
       const errNote = s.errors && s.errors.length ? ` (${s.errors.join('; ')})` : '';
-      setStatus(`🚀 Smart Apply done: ${notes.join(' · ')}${errNote}.`,
+      setStatus(`Smart Apply done: ${notes.join(' · ')}${errNote}.`,
         (s.errors && s.errors.length) || !s.resumeUploaded ? 'info' : 'success');
     } else if (s.state === 'error' && age < 180000) {
-      setStatus('❌ Smart Apply failed: ' + (s.error || 'unknown error'), 'error');
+      setStatus('Smart Apply failed: ' + (s.error || 'unknown error'), 'error');
     }
   };
   try {
@@ -167,14 +167,14 @@ document.getElementById('analyzeToggleBtn').addEventListener('click', () => {
   const section = document.getElementById('analyzeSection');
   section.classList.toggle('open');
   document.getElementById('analyzeToggleBtn').textContent =
-    section.classList.contains('open') ? '✖ Close' : '🎯 Job Fit';
+    section.classList.contains('open') ? 'Close' : 'Job Fit';
   // Close other sections
   document.getElementById('emailSection').classList.remove('open');
   document.getElementById('tailorSection').classList.remove('open');
   document.getElementById('certsSection').classList.remove('open');
-  document.getElementById('emailToggleBtn').textContent  = '📧 Email';
-  document.getElementById('tailorToggleBtn').textContent = '✨ Tailor Resume';
-  document.getElementById('certsToggleBtn').textContent  = '📜 Certs';
+  document.getElementById('emailToggleBtn').textContent  = 'Email';
+  document.getElementById('tailorToggleBtn').textContent = 'Tailor Resume';
+  document.getElementById('certsToggleBtn').textContent  = 'Certs';
 });
 
 document.getElementById('grabJobBtnAnalyze').addEventListener('click', (e) => {
@@ -187,7 +187,7 @@ document.getElementById('runAnalyzeBtn').addEventListener('click', async () => {
 
   const btn = document.getElementById('runAnalyzeBtn');
   btn.disabled = true;
-  btn.textContent = '⏳ Analyzing...';
+  btn.textContent = 'Analyzing...';
 
   const PROFILE_KEYS = [
     'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
@@ -200,13 +200,13 @@ document.getElementById('runAnalyzeBtn').addEventListener('click', async () => {
   try {
     result = await chrome.runtime.sendMessage({ type: 'ANALYZE_JOB', profile: data, jobDescription: jobDesc });
   } catch (e) {
-    setStatus('❌ Analysis failed: ' + e.message, 'error');
-    btn.disabled = false; btn.textContent = '🎯 Analyze Fit'; return;
+    setStatus('Analysis failed: ' + e.message, 'error');
+    btn.disabled = false; btn.textContent = 'Analyze Fit'; return;
   }
 
-  btn.disabled = false; btn.textContent = '🎯 Analyze Fit';
+  btn.disabled = false; btn.textContent = 'Analyze Fit';
 
-  if (result.error) { setStatus('❌ ' + result.error, 'error'); return; }
+  if (result.error) { setStatus('' + result.error, 'error'); return; }
 
   const d = result.data;
   document.getElementById('analyzeResult').style.display = 'block';
@@ -278,14 +278,14 @@ document.getElementById('grabJobMainBtn').addEventListener('click', async (e) =>
     const em = document.getElementById('emailJobDesc');   if (em) em.value = txt;
     const an = document.getElementById('analyzeJobInput'); if (an) an.value = txt;
     statusEl.style.color = 'var(--success)';
-    statusEl.textContent = `✅ Grabbed ${txt.length.toLocaleString()} characters — Smart Apply will use this.`;
+    statusEl.textContent = `Grabbed ${txt.length.toLocaleString()} characters — Smart Apply will use this.`;
     // Stamp the source page: the panel outlives the tab this came from.
     const [grabbedTab] = await chrome.tabs.query({ active: true, currentWindow: true });
     statusEl.dataset.grabbedUrl = grabbedTab?.url || '';
     statusEl.dataset.grabbedLabel = statusEl.textContent;
   } else {
     statusEl.style.color = '#b45309';
-    statusEl.textContent = '⚠️ Couldn\'t find a job description on this page.';
+    statusEl.textContent = 'Couldn\'t find a job description on this page.';
   }
 });
 
@@ -321,20 +321,20 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
 
   // Same validation as the Cover Letter button
   if (provider === 'gemini' && !data.geminiKey) {
-    statusEl.textContent = '❌ No Gemini API key — check Settings';
+    statusEl.textContent = 'No Gemini API key — check Settings';
     statusEl.style.color = '#b91c1c'; return;
   }
   if (provider === 'claude' && !data.apiKey) {
-    statusEl.textContent = '❌ No Claude API key — check Settings';
+    statusEl.textContent = 'No Claude API key — check Settings';
     statusEl.style.color = '#b91c1c'; return;
   }
   if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) {
-    statusEl.textContent = '❌ No resume found — upload one in Settings';
+    statusEl.textContent = 'No resume found — upload one in Settings';
     statusEl.style.color = '#b91c1c'; return;
   }
 
   genBtn.disabled = true;
-  statusEl.textContent = '⏳ Generating...';
+  statusEl.textContent = 'Generating...';
   statusEl.style.color = 'var(--ink-secondary)';
   previewEl.value = '';
   previewEl.placeholder = 'Generating your cover letter...';
@@ -351,10 +351,10 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
     previewEl.placeholder = '';
     // Same A/B tracking as the Cover Letter button
     chrome.storage.local.set({ lastCoverLetterStyle: result.style || clStyle });
-    statusEl.textContent = '✅ Ready — edit if needed';
+    statusEl.textContent = 'Ready — edit if needed';
     statusEl.style.color = '#16a34a';
   } catch (err) {
-    statusEl.textContent = '❌ Failed — check your API key in Settings';
+    statusEl.textContent = 'Failed — check your API key in Settings';
     statusEl.style.color = '#b91c1c';
     previewEl.placeholder = 'Generation failed. Try again.';
   }
@@ -370,13 +370,13 @@ document.getElementById('certsToggleBtn').addEventListener('click', () => {
   const section = document.getElementById('certsSection');
   section.classList.toggle('open');
   document.getElementById('certsToggleBtn').textContent =
-    section.classList.contains('open') ? '✖ Close' : '📜 Certs';
+    section.classList.contains('open') ? 'Close' : 'Certs';
   // Close other sections
   ['emailSection', 'analyzeSection', 'tailorSection'].forEach(id =>
     document.getElementById(id).classList.remove('open'));
-  document.getElementById('emailToggleBtn').textContent   = '📧 Email';
-  document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
-  document.getElementById('tailorToggleBtn').textContent  = '✨ Tailor Resume';
+  document.getElementById('emailToggleBtn').textContent   = 'Email';
+  document.getElementById('analyzeToggleBtn').textContent = 'Job Fit';
+  document.getElementById('tailorToggleBtn').textContent  = 'Tailor Resume';
 });
 
 document.getElementById('certsUploadBtn').addEventListener('click', async () => {
@@ -387,7 +387,7 @@ document.getElementById('certsUploadBtn').addEventListener('click', async () => 
 
   const orig = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ Uploading...';
+  btn.textContent = 'Uploading...';
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let placed = 0;
@@ -401,8 +401,8 @@ document.getElementById('certsUploadBtn').addEventListener('click', async () => 
   } catch (_) {}
 
   btn.textContent = placed > 0
-    ? `✅ ${placed} uploaded!`
-    : '⚠️ No certification field found';
+    ? `${placed} uploaded!`
+    : 'No certification field found';
   btn.disabled = false;
   setTimeout(() => { btn.textContent = orig; }, 2500);
 });

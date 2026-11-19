@@ -93,6 +93,8 @@ body:has(#fillBtn) .header p { font-size: 12px !important; }
   padding: 6px 12px !important; font-weight: 600 !important;
 }
 #providerPill:hover { background: var(--fill-strong) !important; }
+#providerIcon { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.btn-icon svg, .theme-toggle svg { display: block; }
 
 .panel-context {
   top: 61px !important; z-index: 9 !important;
@@ -127,14 +129,24 @@ body:has(#fillBtn) .body { padding: 16px !important; }
 
 /* Smart Apply: a grouped card. */
 body:has(#fillBtn) label:has(> #smartApplyToggle) {
-  background: var(--surface); border-radius: 12px 12px 0 0; padding: 12px 14px 6px !important; margin-top: 14px !important;
+  background: var(--surface); border-radius: 12px 12px 0 0 !important; padding: 12px 14px 6px !important; margin-top: 14px !important; margin-bottom: 0 !important;
   font-size: 12.5px !important; box-shadow: var(--card-shadow);
 }
+#allPagesRow {
+  background: var(--surface); border-radius: 12px; padding: 12px 14px !important; margin-top: 10px !important;
+  font-size: 12.5px !important; box-shadow: var(--card-shadow);
+}
+:root.dark #allPagesRow { background: var(--surface-sunk); }
 #smartDocs {
   background: var(--surface); border-radius: 0 0 12px 12px; margin: 0 !important; padding: 4px 14px 12px 38px !important;
   box-shadow: var(--card-shadow);
 }
-:root.dark body:has(#fillBtn) label:has(> #smartApplyToggle), :root.dark #smartDocs { background: var(--surface-sunk); }
+:root.dark body:has(#fillBtn) label:has(> #smartApplyToggle), :root.dark #allPagesRow {
+  background: var(--surface); border-radius: 12px; padding: 12px 14px !important; margin-top: 10px !important;
+  font-size: 12.5px !important; box-shadow: var(--card-shadow);
+}
+:root.dark #allPagesRow { background: var(--surface-sunk); }
+#smartDocs { background: var(--surface-sunk); }
 
 /* Status: a soft card. */
 #status { border-radius: 12px !important; padding: 12px 14px !important; font-size: 12.5px !important; line-height: 1.5 !important; }

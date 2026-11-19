@@ -13,12 +13,12 @@ document.getElementById('eaSubmitBtn').addEventListener('click', async () => {
   try {
     result = await jafTabMessage(tab.id, { type: 'EASY_APPLY_SUBMIT' });
   } catch (e) {
-    setStatus('❌ Submit failed: ' + e.message, 'error'); return;
+    setStatus('Submit failed: ' + e.message, 'error'); return;
   }
 
-  if (result?.error) { setStatus('❌ ' + result.error, 'error'); return; }
+  if (result?.error) { setStatus('' + result.error, 'error'); return; }
 
-  setStatus('🎉 Application submitted! Don\'t forget to log it.', 'success');
+  setStatus('Application submitted! Don\'t forget to log it.', 'success');
   // Show log bar
   const logBar = document.getElementById('logBar');
   logBar.style.display = 'flex';
@@ -69,13 +69,13 @@ document.getElementById('soqToggleBtn').addEventListener('click', () => {
   const section = document.getElementById('soqSection');
   section.classList.toggle('open');
   document.getElementById('soqToggleBtn').textContent =
-    section.classList.contains('open') ? '✖ Close' : '🏛️ SOQ';
+    section.classList.contains('open') ? 'Close' : 'SOQ';
   ['emailSection', 'analyzeSection', 'tailorSection', 'certsSection'].forEach(id =>
     document.getElementById(id).classList.remove('open'));
-  document.getElementById('emailToggleBtn').textContent   = '📧 Email';
-  document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
-  document.getElementById('tailorToggleBtn').textContent  = '✨ Tailor Resume';
-  document.getElementById('certsToggleBtn').textContent   = '📜 Certs';
+  document.getElementById('emailToggleBtn').textContent   = 'Email';
+  document.getElementById('analyzeToggleBtn').textContent = 'Job Fit';
+  document.getElementById('tailorToggleBtn').textContent  = 'Tailor Resume';
+  document.getElementById('certsToggleBtn').textContent   = 'Certs';
 });
 
 // Close the SOQ section when any other toggle is clicked (added as a second
@@ -84,7 +84,7 @@ document.getElementById('soqToggleBtn').addEventListener('click', () => {
   const b = document.getElementById(id);
   if (b) b.addEventListener('click', () => {
     const s = document.getElementById('soqSection');
-    if (s && s.classList.contains('open')) { s.classList.remove('open'); document.getElementById('soqToggleBtn').textContent = '🏛️ SOQ'; }
+    if (s && s.classList.contains('open')) { s.classList.remove('open'); document.getElementById('soqToggleBtn').textContent = 'SOQ'; }
   });
 });
 
@@ -117,7 +117,7 @@ document.getElementById('genSoqBtn').addEventListener('click', async () => {
   const btn       = document.getElementById('genSoqBtn');
 
   if (!soqPrompt) {
-    statusEl.textContent = '❌ Paste the SOQ prompt(s)/criteria from the posting first.';
+    statusEl.textContent = 'Paste the SOQ prompt(s)/criteria from the posting first.';
     statusEl.style.color = '#b91c1c';
     return;
   }
@@ -130,17 +130,17 @@ document.getElementById('genSoqBtn').addEventListener('click', async () => {
   const data = await chrome.storage.local.get(PROFILE_KEYS);
   const provider = data.aiProvider || 'gemini';
 
-  if (provider === 'gemini' && !data.geminiKey) { statusEl.textContent = '❌ No Gemini API key. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
-  if (provider === 'claude' && !data.apiKey)    { statusEl.textContent = '❌ No Claude API key. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
-  if (provider === 'groq'   && !data.groqKey)   { statusEl.textContent = '❌ No Groq API key. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
-  if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) { statusEl.textContent = '❌ No resume found. Click ⚙️ Settings.'; statusEl.style.color = '#b91c1c'; return; }
+  if (provider === 'gemini' && !data.geminiKey) { statusEl.textContent = 'No Gemini API key. Click Settings.'; statusEl.style.color = '#b91c1c'; return; }
+  if (provider === 'claude' && !data.apiKey)    { statusEl.textContent = 'No Claude API key. Click Settings.'; statusEl.style.color = '#b91c1c'; return; }
+  if (provider === 'groq'   && !data.groqKey)   { statusEl.textContent = 'No Groq API key. Click Settings.'; statusEl.style.color = '#b91c1c'; return; }
+  if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) { statusEl.textContent = 'No resume found. Click Settings.'; statusEl.style.color = '#b91c1c'; return; }
 
   const { savedTailorDesc } = await chrome.storage.local.get('savedTailorDesc');
   const jobDescription = savedTailorDesc || '';
 
   btn.disabled = true;
-  btn.textContent = '⏳ Writing SOQ...';
-  statusEl.textContent = '⏳ Working...';
+  btn.textContent = 'Writing SOQ...';
+  statusEl.textContent = 'Working...';
   statusEl.style.color = 'var(--ink-secondary)';
 
   let result;
@@ -151,10 +151,10 @@ document.getElementById('genSoqBtn').addEventListener('click', async () => {
   }
 
   btn.disabled = false;
-  btn.textContent = '✨ Generate SOQ';
+  btn.textContent = 'Generate SOQ';
 
   if (result.error) {
-    statusEl.textContent = '❌ ' + result.error;
+    statusEl.textContent = '' + result.error;
     statusEl.style.color = '#b91c1c';
     return;
   }
@@ -164,7 +164,7 @@ document.getElementById('genSoqBtn').addEventListener('click', async () => {
   chrome.storage.local.set({ lastSOQ: result.text || '' });
   updateSoqWordCount();
   updateSoqEmailHint(result.text);
-  statusEl.textContent = '✅ Ready — edit if needed';
+  statusEl.textContent = 'Ready — edit if needed';
   statusEl.style.color = '#16a34a';
 });
 
@@ -173,8 +173,8 @@ document.getElementById('soqCopyBtn').addEventListener('click', () => {
   if (!text) return;
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('soqCopyBtn');
-    btn.textContent = '✅ Copied!';
-    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
   });
 });
 
@@ -184,12 +184,12 @@ document.getElementById('soqPdfBtn').addEventListener('click', async () => {
   if (!text) return;
   const orig = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ Compiling...';
+  btn.textContent = 'Compiling...';
   const b64 = await soqPdfBase64(text);
-  if (!b64) { btn.disabled = false; btn.textContent = '❌ compile failed — try again'; setTimeout(() => { btn.textContent = orig; }, 2500); return; }
+  if (!b64) { btn.disabled = false; btn.textContent = 'compile failed — try again'; setTimeout(() => { btn.textContent = orig; }, 2500); return; }
   downloadBase64(b64, await candidateFileName('SOQ.pdf'), 'application/pdf');
   btn.disabled = false;
-  btn.textContent = '✅ Downloaded!';
+  btn.textContent = 'Downloaded!';
   setTimeout(() => { btn.textContent = orig; }, 2000);
 });
 
@@ -199,10 +199,10 @@ document.getElementById('soqUploadBtn').addEventListener('click', async () => {
   if (!text) return;
   const orig = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ Compiling...';
+  btn.textContent = 'Compiling...';
   const b64 = await soqPdfBase64(text);
-  if (!b64) { btn.disabled = false; btn.textContent = '❌ compile failed — try again'; setTimeout(() => { btn.textContent = orig; }, 2500); return; }
-  btn.textContent = '⏳ Uploading...';
+  if (!b64) { btn.disabled = false; btn.textContent = 'compile failed — try again'; setTimeout(() => { btn.textContent = orig; }, 2500); return; }
+  btn.textContent = 'Uploading...';
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let ok = false;
   try {
@@ -210,6 +210,6 @@ document.getElementById('soqUploadBtn').addEventListener('click', async () => {
     ok = results.some(r => r.result === true);
   } catch (_) {}
   btn.disabled = false;
-  btn.textContent = ok ? '✅ Uploaded!' : '⚠️ No SOQ field found';
+  btn.textContent = ok ? 'Uploaded!' : 'No SOQ field found';
   setTimeout(() => { btn.textContent = orig; }, 2500);
 });

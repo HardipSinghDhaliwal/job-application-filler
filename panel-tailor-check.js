@@ -28,7 +28,7 @@ function renderTailorScores(s) {
   const deltaEl = document.getElementById('scoreDelta');
   if (s.before != null) {
     const d = s.after - s.before;
-    deltaEl.textContent = (d >= 0 ? '+' : '') + d + (d < 5 ? ' ⚠️ low gain' : '');
+    deltaEl.textContent = (d >= 0 ? '+' : '') + d + (d < 5 ? ' low gain' : '');
     deltaEl.style.color = d >= 10 ? '#16a34a' : d >= 5 ? '#b45309' : '#b91c1c';
   } else deltaEl.textContent = '';
 
@@ -104,7 +104,7 @@ function renderResumeCheck(r) {
     const d = document.createElement('div');
     d.style.cssText = 'display:flex;gap:6px;align-items:baseline;margin-bottom:3px;';
     const mark = document.createElement('span');
-    mark.textContent = good === null ? '·' : good ? '✓' : '⚠';
+    mark.textContent = good === null ? '·' : good ? '✓' : '';
     mark.style.cssText = 'flex:none;width:12px;font-weight:700;color:' + (good === null ? 'var(--ink-secondary)' : good ? '#16a34a' : '#b45309');
     const text = document.createElement('span');
     const b = document.createElement('b');
@@ -217,5 +217,5 @@ function updateCheckStale() {
 
 function updateTailoredHint(text) {
   const hint = document.getElementById('tailoredHint');
-  if (hint) hint.textContent = (text || '').trim() ? '(ready ✓)' : '(none yet — use ✨ Tailor Resume)';
+  if (hint) hint.textContent = (text || '').trim() ? '(ready ✓)' : '(none yet — use Tailor Resume)';
 }

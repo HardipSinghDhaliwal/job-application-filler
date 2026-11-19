@@ -9,12 +9,13 @@ function updateProviderPill(provider) {
   const pill  = document.getElementById('providerPill');
   const icon  = document.getElementById('providerIcon');
   const label = document.getElementById('providerLabel');
-  const map = { groq: ['⚡','Groq'], gemini: ['🟦','Gemini'], claude: ['🟣','Claude'],
-                cerebras: ['🧠','Cerebras'], openrouter: ['🔀','OpenRouter'], deepseek: ['🌊','DeepSeek'] };
-  const [ic, lb] = map[provider] || ['🤖', provider || 'AI'];
+  // The dot beside the name is drawn by ui-modern.css (#providerIcon).
+  const map = { groq: ['','Groq'], gemini: ['','Gemini'], claude: ['','Claude'],
+                cerebras: ['','Cerebras'], openrouter: ['','OpenRouter'], deepseek: ['','DeepSeek'] };
+  const [ic, lb] = map[provider] || ['', provider || 'AI'];
   if (icon) icon.textContent  = ic;
   if (label) label.textContent = lb;
-  if (pill) pill.title = 'Quality model — change in ⚙️ Settings';
+  if (pill) pill.title = 'Quality model — change in Settings';
 }
 
 // ── LaTeX compile failures: keep the whole diagnosis ────────────────────────
@@ -100,7 +101,7 @@ function setProgress(pct) {
 
 function resetBtn() {
   fillBtn.disabled = false;
-  fillBtn.innerHTML = '✨ Fill This Application';
+  fillBtn.innerHTML = 'Fill This Application';
   progressBar.classList.remove('active');
 }
 
@@ -340,7 +341,7 @@ function loadGmailAccounts() {
     accounts.forEach(acc => {
       const opt = document.createElement('option');
       opt.value = acc.email;
-      opt.textContent = acc.email + (acc.isDefault ? ' ★' : '');
+      opt.textContent = acc.email + (acc.isDefault ? ' (default)' : '');
       if (acc.isDefault) opt.selected = true;
       sel.appendChild(opt);
     });
