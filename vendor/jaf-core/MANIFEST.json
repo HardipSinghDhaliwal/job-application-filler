@@ -1,14 +1,14 @@
 {
   "source": "jaf-core",
-  "commit": "220d8b1ba924070cfbabc9b3aa3ab595484fdb05",
+  "commit": "d366af9e4a159403c9d66e6c72f6e41def0e5550",
   "files": {
     "match.js": "119b2dff6b622d6d6da8a5bd337d25b60ca48287db386ed7eb398d7c111025e1",
     "facts.js": "af39e47d8b46bb72360f05fef2da2a26f8ff8474fffa95f5b5ba0a08ea973b96",
     "rules.js": "b8acfc03e9483da620d50e08094285d9e204d4ef37e9e372b8a40b775d68f536",
-    "plan.js": "ef16667112edc729bc8592fc84fe9ed0d71cc6b7afda789061ccd8d6f7512476",
-    "ai.js": "5af779855007d5d69322183318768175acb6207b7be993da9644e6eed6c341cf",
-    "fill.js": "789937a8c0bb60905019d28452a3a3ee2148227aed85652d839b09c140b0b797",
-    "page-collect.js": "3b49fb7e646127d2c716d832295ea76d1a84b2e68c958200fc45be9e75243367",
-    "page-apply.js": "82f7bf7eedbd8c822a008e80679e5a0ebd20a625f94b1ef57a8704ab3603ce2c"
+    "plan.js": "eb67d99a3407fc0f403ba85ed971dd0d5ae8e32a935c74ffa01501ffecdaebd0",
+    "ai.js": "e4e871908f1a8c4f466dbc3a2e66376e7dbdce361046eaa7079af716dbb071f6",
+    "fill.js": "cff1a5e6eb0f9c333226f83b89bd113dc55dcc5cad06297740ad087fb78c6afe",
+    "page-collect.js": "740cfe7720693a568f9f04ad93dea7d181c9c31f8a980bf4298c34ff8aa3e9cb",
+    "page-apply.js": "05f5b81b75ccc4e8d43938920737613ffd1c5607e670156969f6f62aa81f0edf"
   }
 }

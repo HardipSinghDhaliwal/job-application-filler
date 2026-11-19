@@ -112,6 +112,7 @@ async function runCore(page) {
     },
     apply: (field, value, hint) => page.evaluate(`JafPage.apply(${JSON.stringify(local(field.id))}, ${JSON.stringify(value)}, ${JSON.stringify(hint || {})})`),
     read: (field) => page.evaluate(`JafPage.read(${JSON.stringify(local(field.id))})`),
+    peek: (field) => page.evaluate(`JafPage.peekOptions(${JSON.stringify(local(field.id))})`),
     ai: ctx ? async (system, user) => (await ctx.handleEngineAI(system, user)).text : undefined
   };
   // The page's own URL is a local file; the ATS adapters key off the real one.

@@ -10,3 +10,4 @@ workday-nvidia https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job
 workday-workday https://workday.wd5.myworkdayjobs.com/Workday/job/USA-CA-Pleasanton/AI-Engineer_JR-0110881/apply
 icims-cotiviti-1 https://careers-cotiviti.icims.com/jobs/20183/intern---gen-ai-research-engineer-%28hiring-now%21%29/login
 icims-cotiviti-2 https://careers-cotiviti.icims.com/jobs/20215/senior-operations-engineer/login
+greenhouse-spacex https://job-boards.greenhouse.io/spacex/jobs/8942665002

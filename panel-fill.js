@@ -68,6 +68,9 @@ function jafEngineHost(tabId, opts = {}) {
     read(field) {
       return inFrame(field.frame, (id) => globalThis.JafPage.read(id), [local(field.id)]).catch(() => undefined);
     },
+    peek(field) {
+      return inFrame(field.frame, (id) => globalThis.JafPage.peekOptions(id), [local(field.id)]).catch(() => []);
+    },
     async ai(system, user) {
       const r = await chrome.runtime.sendMessage({ type: 'JAF_AI', system, user });
       if (!r || r.error) throw new Error((r && r.error) || 'no reply from the AI');

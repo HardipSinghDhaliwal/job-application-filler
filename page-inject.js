@@ -26,6 +26,9 @@ function injectPdfIntoFileInput(pdfBase64, pdfName) {
     try { if (el.id) { const l = document.querySelector('label[for="' + CSS.escape(el.id) + '"]'); if (l) t += ' ' + (l.innerText || ''); } } catch (_) {}
     const lab = el.closest && el.closest('label'); if (lab) t += ' ' + (lab.innerText || '');
     const box = el.closest && el.closest('div,fieldset,li,section'); if (box) { const h = box.querySelector('label,legend,h1,h2,h3,h4'); if (h) t += ' ' + (h.innerText || ''); }
+    // Greenhouse: the input's own label says "Attach"; the question is the
+    // heading of its group (role=group aria-labelledby → "Portfolio or Cover Letter").
+    try { const g = el.closest && el.closest('[role="group"][aria-labelledby]'); if (g) g.getAttribute('aria-labelledby').split(/\s+/).forEach(id => { const n = document.getElementById(id); if (n) t += ' ' + (n.innerText || n.textContent || ''); }); } catch (_) {}
     return t.toLowerCase();
   };
   const clRe = /cover\s*-?\s*letter|motivation letter|covering letter/;
@@ -90,6 +93,9 @@ function injectCoverPdfIntoFileInput(b64, filename) {
     try { if (el.id) { const l = document.querySelector('label[for="' + CSS.escape(el.id) + '"]'); if (l) t += ' ' + (l.innerText || ''); } } catch (_) {}
     const lab = el.closest && el.closest('label'); if (lab) t += ' ' + (lab.innerText || '');
     const box = el.closest && el.closest('div,fieldset,li,section'); if (box) { const h = box.querySelector('label,legend,h1,h2,h3,h4'); if (h) t += ' ' + (h.innerText || ''); }
+    // Greenhouse: the input's own label says "Attach"; the question is the
+    // heading of its group (role=group aria-labelledby → "Portfolio or Cover Letter").
+    try { const g = el.closest && el.closest('[role="group"][aria-labelledby]'); if (g) g.getAttribute('aria-labelledby').split(/\s+/).forEach(id => { const n = document.getElementById(id); if (n) t += ' ' + (n.innerText || n.textContent || ''); }); } catch (_) {}
     return t.toLowerCase();
   };
   const clRe = /cover\s*-?\s*letter|motivation letter|covering letter/;
@@ -124,6 +130,9 @@ function scanCoverLetterTarget() {
     try { if (el.id) { const esc = (window.CSS && CSS.escape) ? CSS.escape(el.id) : el.id; const l = document.querySelector('label[for="'+esc+'"]'); if (l) t += ' ' + (l.innerText||''); } } catch(_){}
     const lab = el.closest && el.closest('label'); if (lab) t += ' ' + (lab.innerText||'');
     const box = el.closest && el.closest('div,fieldset,li,section'); if (box) { const h = box.querySelector('label,legend,h1,h2,h3,h4'); if (h) t += ' ' + (h.innerText||''); }
+    // Greenhouse: the input's own label says "Attach"; the question is the
+    // heading of its group (role=group aria-labelledby → "Portfolio or Cover Letter").
+    try { const g = el.closest && el.closest('[role="group"][aria-labelledby]'); if (g) g.getAttribute('aria-labelledby').split(/\s+/).forEach(id => { const n = document.getElementById(id); if (n) t += ' ' + (n.innerText || n.textContent || ''); }); } catch (_) {}
     return t.toLowerCase();
   };
   for (const el of gather('input[type="file"]')) { const t = labelText(el); if (clRe.test(t) && !resumeRe.test(t)) return 'file'; }
@@ -145,6 +154,9 @@ function injectCoverTextIntoTextarea(text) {
     try { if (el.id) { const esc = (window.CSS && CSS.escape) ? CSS.escape(el.id) : el.id; const l = document.querySelector('label[for="'+esc+'"]'); if (l) t += ' ' + (l.innerText||''); } } catch(_){}
     const lab = el.closest && el.closest('label'); if (lab) t += ' ' + (lab.innerText||'');
     const box = el.closest && el.closest('div,fieldset,li,section'); if (box) { const h = box.querySelector('label,legend,h1,h2,h3,h4'); if (h) t += ' ' + (h.innerText||''); }
+    // Greenhouse: the input's own label says "Attach"; the question is the
+    // heading of its group (role=group aria-labelledby → "Portfolio or Cover Letter").
+    try { const g = el.closest && el.closest('[role="group"][aria-labelledby]'); if (g) g.getAttribute('aria-labelledby').split(/\s+/).forEach(id => { const n = document.getElementById(id); if (n) t += ' ' + (n.innerText || n.textContent || ''); }); } catch (_) {}
     return t.toLowerCase();
   };
   for (const el of gather('textarea')) {
