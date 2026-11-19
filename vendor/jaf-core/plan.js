@@ -23,6 +23,7 @@
 
   const CHOICE = new Set(['select', 'radio', 'multi', 'yesno']);
   const SKIP_KINDS = new Set(['file', 'password', 'search', 'hidden']);
+  const TEXTISH = new Set(['text', 'textarea']);
   const EEO = /\b(gender|sex|sexual orientation|lgbt\w*|transgender|race|ethnic\w*|hispanic|latin[oa]x?|veteran|disabilit\w*|pronouns?)\b/;
 
   const optionLabels = (field) => (field.options || []).map(o => (typeof o === 'string' ? o : o.label));
@@ -57,16 +58,46 @@
   const SIGN_NAME = /^(legal |full |your )?(name|signature)\b|signature|sign(ed)? here|e-?sign/i;
   const NAME_FACTS = new Set(['fullName', 'firstName', 'lastName']);
 
+  const AGREE_OPTION = /^(yes\b|i (have read|agree|accept|acknowledge|consent|certify|understand)|agree|accept|acknowledge|consent|certif)/i;
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+  // ctx.autoAgree (the candidate's "Agree & sign for me" setting): tick
+  // acknowledgements, certifications, privacy and arbitration agreements and
+  // type the legal name as the signature. Opt-ins and bot checks never.
+  function agreeValue(field) {
+    if (field.kind === 'checkbox') return true;
+    const opts = optionLabels(field);
+    if (opts.length) {
+      const i = opts.findIndex(o => AGREE_OPTION.test(o.trim()) && !/\b(not|don'?t|do not|decline|disagree)\b/i.test(o));
+      return i >= 0 ? opts[i] : null;
+    }
+    return null;
+  }
+
   function plan(fields, facts, ctx = {}) {
     const fills = [], forAI = [], needs = [];
     let afterAttestation = false;
     for (const field of fields) {
       const holdNow = JafRules.holdReason(field, facts);
       if (holdNow && /attestation|signature/.test(holdNow)) afterAttestation = true;
-      if (afterAttestation && !holdNow && SIGN_NAME.test(String(field.label || '').trim())
-          && (NAME_FACTS.has(JafRules.adapterFact(field, ctx.url)) || NAME_FACTS.has((JafRules.ruleFact(field) || {}).fact) || /signature|sign/i.test(field.label || ''))) {
+      const label = String(field.label || '').trim();
+      if (afterAttestation && !holdNow && (SIGN_NAME.test(label) || /^(signature )?date|^today/i.test(label))
+          && (NAME_FACTS.has(JafRules.adapterFact(field, ctx.url)) || NAME_FACTS.has((JafRules.ruleFact(field) || {}).fact) || /signature|sign|date|today/i.test(label))) {
+        if (ctx.autoAgree && /date|today/i.test(label) && !/birth/i.test(label)) { fills.push({ field, value: today(), source: 'signed', fact: 'today', confidence: 1, agreed: true }); continue; }
+        if (ctx.autoAgree && facts.legalName && !/date/i.test(label)) { fills.push({ field, value: facts.legalName, source: 'signed', fact: 'legalName', confidence: 1, agreed: true }); continue; }
         needs.push({ field, reason: 'your signature (a name under a certification): yours to give' });
         continue;
+      }
+      if (holdNow && ctx.autoAgree) {
+        const kind = JafRules.holdKind(field);
+        if (kind === 'attest' && TEXTISH.has(field.kind) && facts.legalName) {   // "type your full name to sign"
+          fills.push({ field, value: facts.legalName, source: 'signed', fact: 'legalName', confidence: 1, agreed: true });
+          continue;
+        }
+        if (kind === 'attest' || kind === 'consent') {
+          const v = agreeValue(field);
+          if (v != null) { fills.push({ field, value: v, source: 'agreed', confidence: 1, agreed: true }); continue; }
+        }
       }
       if (SKIP_KINDS.has(field.kind) || JafRules.isAuxiliary(field)) continue;
       const hold = JafRules.holdReason(field, facts);

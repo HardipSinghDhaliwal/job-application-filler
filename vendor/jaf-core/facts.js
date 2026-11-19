@@ -63,6 +63,7 @@
 
     const f = {
       fullName: full, firstName: first, lastName: last, middleName: str(p.middleName), suffix: str(p.suffix),
+      legalName: [str(p.legalFirstName), str(p.middleName), str(p.legalLastName)].filter(Boolean).join(' ') || full,
       preferredName: str(p.preferredName) || first,
       email: str(p.email), phone: str(p.phone), secondaryPhone: str(p.secondaryPhone),
       street: str(p.streetAddress), city, state, stateFull, zip: str(p.zipCode), county: str(p.county),
