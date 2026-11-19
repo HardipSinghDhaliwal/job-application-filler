@@ -384,6 +384,9 @@
     const signals = {
       captcha: has('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="turnstile"],iframe[src*="captcha"],.g-recaptcha,.h-captcha,[data-sitekey],.cf-turnstile'),
       password: has('input[type=password]'),
+      // A pad you draw on: no host can sign it. The words alone (a typed-name
+      // signature) are signature, but signaturePad stays false.
+      signaturePad: has('canvas[class*="sign" i],[class*="signature" i] canvas,[data-automation-id*="signature" i] canvas'),
       signature: has('canvas[class*="sign" i],[class*="signature" i] canvas,[data-automation-id*="signature" i]') || /\belectronic signature\b|\be-?signature\b/.test(pageText),
       errors: deepAll(document, '[aria-invalid=true],[role=alert],.error,.errors,[class*="error-message" i]').filter(shown).map(e => clean(e.textContent).slice(0, 120)).filter(Boolean).slice(0, 8)
     };

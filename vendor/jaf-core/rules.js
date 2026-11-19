@@ -171,6 +171,18 @@
     { re: /\bi (hereby )?(certify|attest|affirm|declare)|under penalty|true,? (and )?(complete|correct|accurate)|e-?signature|electronic(ally)? sign|\bsignature\b|sign here|type your (full )?(legal )?name (to|as)/, reason: 'an attestation or signature: yours to give' },
     { re: /\bconsent\b|\bi agree\b|agree to|acknowledg|terms (of|and)|privacy (policy|notice)|marketing|opt[- ]?in|subscribe|text messages?|\bsms\b|whatsapp|notetaker|future (job )?opportunit|contact me about/, reason: 'a consent: yours to give' }
   ];
+  // What kind of hold: 'bot' (never answered), 'attest' (certify / sign),
+  // 'consent' (agree, acknowledge, terms, privacy), 'optin' (marketing,
+  // texts, future opportunities: a preference, not an acknowledgement).
+  const OPT_IN = /marketing|newsletter|promotional|opt[- ]?in|subscribe|text messages?|\bsms\b|whatsapp|future (job )?opportunit|other (job )?opportunit|contact me about|talent (community|network|pool)/;
+  function holdKind(field) {
+    const q = String(field.label || '').toLowerCase();
+    if (HOLD[0].re.test(q)) return 'bot';
+    if (HOLD[1].re.test(q)) return 'attest';
+    if (HOLD[2].re.test(q)) return OPT_IN.test(q) ? 'optin' : 'consent';
+    return null;
+  }
+
   function holdReason(field, facts) {
     const q = String(field.label || '').toLowerCase();
     for (const h of HOLD) if (h.re.test(q)) {
@@ -190,5 +202,5 @@
     return false;
   }
 
-  return { JafRules: { ADAPTERS, RULES, atsFor, adapterFact, ruleFact, holdReason, isAuxiliary } };
+  return { JafRules: { ADAPTERS, RULES, atsFor, adapterFact, ruleFact, holdReason, holdKind, isAuxiliary } };
 });

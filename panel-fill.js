@@ -85,13 +85,14 @@ async function jafEngineFill(tabId, opts = {}) {
   const profile = await chrome.storage.local.get(JAF_FILL_PROFILE_KEYS);
   // The posting grabbed in Tailor (📋 Grab from Page): context for answers
   // such as why this role. The engine sends it as data, never instructions.
-  const { savedTailorDesc } = await chrome.storage.local.get('savedTailorDesc');
+  const { savedTailorDesc, autoAgree } = await chrome.storage.local.get(['savedTailorDesc', 'autoAgree']);
   const host = jafEngineHost(tabId, opts);
   return JafCore.JafFill.run(host, profile, {
     resumeSlot: RESUME_SLOT,
     resumeFacts: profile.resumeFacts || '',
     answerBank: jafParseAnswerBank(profile.answerBank),
-    jobDescription: savedTailorDesc || ''
+    jobDescription: savedTailorDesc || '',
+    autoAgree: autoAgree === true            // the candidate's "Agree & sign for me" setting
   });
 }
 
@@ -101,12 +102,14 @@ function jafFillSummary(rep, extra = '') {
   const needs = [...rep.failed, ...rep.needsYou].sort((a, b) => Number(b.required) - Number(a.required));
   const head = `${n} field${n !== 1 ? 's' : ''} filled${extra}.`;
   const ai = rep.aiError ? ` AI step failed (${rep.aiError}); only profile answers were filled.` : '';
+  const agreed = rep.filled.filter(f => f.agreed);
+  const signed = agreed.length ? ` Agreed and signed for you: ${agreed.slice(0, 4).map(f => f.label.slice(0, 40)).join(' · ')}${agreed.length > 4 ? ` (+${agreed.length - 4} more)` : ''}.` : '';
   const written = rep.filled.filter(f => f.written);
   const wrote = written.length ? ` Written for you, read before submitting: ${written.slice(0, 4).map(f => f.label.slice(0, 40)).join(' · ')}.` : '';
-  if (!needs.length) return head + wrote + ' Review before submitting.' + ai;
+  if (!needs.length) return head + wrote + signed + ' Review before submitting.' + ai;
   const shown = needs.slice(0, 6).map(x => `${x.label.slice(0, 50)}${x.required ? ' *' : ''} (${x.reason})`).join(' · ');
   const more = needs.length > 6 ? ` (+${needs.length - 6} more)` : '';
-  return `${head}${wrote} Still needs you: ${shown}${more}${ai}`;
+  return `${head}${wrote}${signed} Still needs you: ${shown}${more}${ai}`;
 }
 
 // ── Every page, not just this one ────────────────────────────────────────────
@@ -144,9 +147,11 @@ async function jafPageSignature(tabId) {
 // Go on, or stop with the reason. rep is the page's fill report.
 async function jafNextStep(tabId, rep) {
   const scan = await jafScanTab(tabId);
+  const { autoAgree } = await chrome.storage.local.get('autoAgree');
   if (scan.signals.captcha) return { stop: 'This page has a CAPTCHA: solve it yourself, then press Fill again to continue.' };
   if (scan.signals.password || scan.buttons.some(b => b.kind === 'account')) return { stop: 'This is a sign-in or account page: sign in yourself, then press Fill again.' };
-  if (scan.signals.signature || rep.needsYou.some(n => /attestation|signature/.test(n.reason))) return { stop: 'This page asks for your signature or attestation: that one is yours. Then press Fill again.' };
+  if (scan.signals.signaturePad) return { stop: 'This page needs a signature drawn by hand: sign it, then press Fill again.' };
+  if ((scan.signals.signature && autoAgree !== true) || rep.needsYou.some(n => /attestation|signature/.test(n.reason))) return { stop: 'This page asks for your signature or attestation: that one is yours (or turn on "Agree & sign for me"). Then press Fill again.' };
   if (rep.aiError) return { stop: 'The AI step failed on this page; press Fill again to retry it.' };
   const blockers = [...rep.failed.filter(f => f.required), ...rep.needsYou.filter(n => n.required || /low confidence/.test(n.reason))];
   if (blockers.length) return { stop: `${blockers.length} required field${blockers.length > 1 ? 's' : ''} on this page need${blockers.length > 1 ? '' : 's'} you. Fill ${blockers.length > 1 ? 'them' : 'it'}, then press Fill again to continue.` };

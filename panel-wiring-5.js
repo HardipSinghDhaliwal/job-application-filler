@@ -192,11 +192,15 @@ fillBtn.addEventListener('click', async () => {
   }
 });
 
-// "Every page" switch: remembered.
+// "Every page" and "Agree & sign for me" switches: remembered.
 (() => {
   const t = document.getElementById('allPagesToggle');
   chrome.storage.local.get('fillAllPages', (d) => { if (d.fillAllPages === false) t.checked = false; });
   t.addEventListener('change', () => jafSave({ fillAllPages: t.checked }));
+  const a = document.getElementById('autoAgreeToggle');
+  chrome.storage.local.get('autoAgree', (d) => { a.checked = d.autoAgree === true; });
+  a.addEventListener('change', () => jafSave({ autoAgree: a.checked }));
+  chrome.storage.onChanged.addListener((ch) => { if (ch.autoAgree) a.checked = ch.autoAgree.newValue === true; });
 })();
 
 // Smart Apply wrote lastTailoredLatex / lastTailorCL: show them where a manual

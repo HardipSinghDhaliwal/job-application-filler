@@ -19,6 +19,7 @@
 //
 // report: { filled, needsYou, failed, rounds, aiError, undo }
 //   filled[i].written: an answer the AI wrote (an essay): read it before submitting.
+//   filled[i].agreed: an acknowledgement ticked or a signature typed (opts.autoAgree).
 //   undo: [{ field, before }] to put the page back as it was.
 // Values of sensitive fields never appear in log events or the report.
 
@@ -83,7 +84,7 @@
           await sleep(pace);
         }
       }
-      const p = JafPlan.plan(todo, facts, { url });
+      const p = JafPlan.plan(todo, facts, { url, autoAgree: !!opts.autoAgree });
       p.needs.forEach(n => needs.set(n.field.id, { ...brief(n.field), reason: n.reason }));
       let fills = p.fills;
 
@@ -132,9 +133,9 @@
         if (res && res.ok) {
           undo.push({ field, before: res.before === undefined ? '' : res.before });
           fieldOf.set(field.id, field);
-          filled.set(field.id, { ...brief(field), value: shown, source: fill.source, confidence: fill.confidence, unconfirmed: !!res.unconfirmed, written: !!fill.written });
+          filled.set(field.id, { ...brief(field), value: shown, source: fill.source, confidence: fill.confidence, unconfirmed: !!res.unconfirmed, written: !!fill.written, agreed: !!fill.agreed });
           needs.delete(field.id);
-          log({ type: 'filled', field: field.label, value: shown, source: fill.source, unconfirmed: !!res.unconfirmed, written: !!fill.written });
+          log({ type: 'filled', field: field.label, value: shown, source: fill.source, unconfirmed: !!res.unconfirmed, written: !!fill.written, agreed: !!fill.agreed });
         } else {
           failed.set(field.id, { ...brief(field), reason: (res && res.note) || 'could not set the value' });
           log({ type: 'failed', field: field.label, reason: (res && res.note) || '' });

@@ -132,20 +132,20 @@ body:has(#fillBtn) label:has(> #smartApplyToggle) {
   background: var(--surface); border-radius: 12px 12px 0 0 !important; padding: 12px 14px 6px !important; margin-top: 14px !important; margin-bottom: 0 !important;
   font-size: 12.5px !important; box-shadow: var(--card-shadow);
 }
-#allPagesRow {
+#allPagesRow, #autoAgreeRow {
   background: var(--surface); border-radius: 12px; padding: 12px 14px !important; margin-top: 10px !important;
   font-size: 12.5px !important; box-shadow: var(--card-shadow);
 }
-:root.dark #allPagesRow { background: var(--surface-sunk); }
+:root.dark #allPagesRow, #autoAgreeRow { background: var(--surface-sunk); }
 #smartDocs {
   background: var(--surface); border-radius: 0 0 12px 12px; margin: 0 !important; padding: 4px 14px 12px 38px !important;
   box-shadow: var(--card-shadow);
 }
-:root.dark body:has(#fillBtn) label:has(> #smartApplyToggle), :root.dark #allPagesRow {
+:root.dark body:has(#fillBtn) label:has(> #smartApplyToggle), :root.dark #allPagesRow, #autoAgreeRow {
   background: var(--surface); border-radius: 12px; padding: 12px 14px !important; margin-top: 10px !important;
   font-size: 12.5px !important; box-shadow: var(--card-shadow);
 }
-:root.dark #allPagesRow { background: var(--surface-sunk); }
+:root.dark #allPagesRow, #autoAgreeRow { background: var(--surface-sunk); }
 #smartDocs { background: var(--surface-sunk); }
 
 /* Status: a soft card. */
