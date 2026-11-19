@@ -383,38 +383,10 @@ document.getElementById('easyApplyBtn').addEventListener('click', async () => {
   // Handle fill-step messages from content script
   const fillStepHandler = async (msg, _sender, sendResponse) => {
     if (msg.type !== 'EASY_APPLY_FILL_STEP') return;
-    // Run fill on the current visible frame
+    // Fill the current step with the shared engine (panel-fill.js), top frame.
     try {
-      const [fieldsRes] = await jafExecuteScript({
-        target: { tabId: tab.id }, func: collectFormFields
-      });
-      if (!fieldsRes.result?.length) { sendResponse({ filled: 0 }); return true; }
-      try { await enrichFieldsWithAX(tab.id, fieldsRes.result); } catch (_) {}
-
-      const PROFILE_KEYS = [
-        'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
-        'fullName','email','phone','linkedin','streetAddress','city','state',
-        'zipCode','country','location','jobTitle','yearsExp','salary','workAuth',
-        'legalFirstName','middleName','legalLastName','dateOfBirth',
-        'isOver18','hasTransportation','willingBackgroundCheck','willingDrugTest',
-        'resume','pdfBase64','references','certNames','baseResumeTex'
-      ];
-      const data = await chrome.storage.local.get(PROFILE_KEYS);
-      const { savedTailorDesc: jd } = await chrome.storage.local.get('savedTailorDesc');
-      const fills = await chrome.runtime.sendMessage({
-        type: 'FILL_FORM', profile: data, fields: fieldsRes.result, jobDescription: jd || ''
-      });
-      if (fills.data) {
-        const fillMap = {};
-        fieldsRes.result.forEach(f => {
-          const v = fills.data[String(f.idx)];
-          if (v && v !== '__SKIP__') fillMap[String(f.idx)] = v;
-        });
-        await jafExecuteScript({
-          target: { tabId: tab.id }, func: applyFills, args: [fillMap]
-        });
-      }
-      sendResponse({ filled: Object.keys(fills.data || {}).length });
+      const rep = await jafEngineFill(tab.id, { frameIds: [0] });
+      sendResponse({ filled: rep.filled.length, needsYou: rep.needsYou.length + rep.failed.length });
     } catch (e) { sendResponse({ error: e.message }); }
     return true;
   };

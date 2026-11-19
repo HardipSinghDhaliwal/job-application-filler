@@ -153,8 +153,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
-  if (msg.type === 'FILL_FORM') {
-    handleFillForm(msg.profile, msg.fields, msg.jobDescription)
+  if (msg.type === 'JAF_AI') {
+    handleEngineAI(msg.system, msg.user)
       .then(result => sendResponse(result))
       .catch(err   => sendResponse({ error: err.message }));
     return true;

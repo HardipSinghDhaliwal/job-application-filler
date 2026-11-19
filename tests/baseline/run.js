@@ -1,23 +1,25 @@
-// tests/baseline/run.js — fill-accuracy baseline. Runs the extension's own
-// Fill code on the saved application pages in tests/fixtures/baseline and
-// scores every visible field against tests/baseline/expected/<page>.json.
+// tests/baseline/run.js — fill accuracy, before and after. Runs Fill on the
+// saved application pages in tests/fixtures/baseline (headless Chrome, no
+// network) and scores every visible field against
+// tests/baseline/expected/<page>.json.
 //
-//   npm run baseline                       all pages; AI step only with a key
-//   npm run baseline -- lever-spotify      one page
-//   npm run baseline -- --inventory [page] list the fields (to write an expected file)
-//   npm run baseline -- --json out.json    also write the full report
-//   npm run baseline -- --show             print each wrong or empty field
+//   npm run baseline                         both engines, all pages
+//   npm run baseline -- --engine core        only the shared engine (or v158)
+//   npm run baseline -- lever-spotify        one page
+//   npm run baseline -- --inventory [page]   list the fields (to write an expected file)
+//   npm run baseline -- --json out.json      also write the full report
+//   npm run baseline -- --show               print each field that is not correct
+//
+// Engines (engines.js): v158 = the extension as released in v1.58.0, read
+// from git; core = vendor/jaf-core, the engine Fill uses now.
 //
 // The AI step needs JAF_BASELINE_PROVIDER (claude | gemini | groq | …) and
-// JAF_BASELINE_KEY in the environment. The key is put into the in-memory
-// profile for that run only; it is never printed or written anywhere.
-// Without a key the run stops after the extension's keyword step.
-//
-// What runs is the v1.58 pipeline as panel-wiring-5.js drives it:
-// collectFormFields → keyword auto-answers → applyFills → handleFillForm (real
-// provider call) → applyFills. Not covered: the optional accessibility-tree
-// labels (needs the debugger permission), iframes, and page scripts (fixtures
-// are static snapshots, so React and conditional fields do not run).
+// JAF_BASELINE_KEY in the environment. The key stays in memory for the run;
+// it is never printed or written anywhere. Without it: v158 stops after its
+// keyword step, core fills from the profile only and lists the rest.
+// Fixtures are static snapshots: page scripts, iframes and the optional
+// accessibility-tree labels do not run (the engine's own tests cover React,
+// conditional fields and comboboxes on live pages).
 //
 // Scoring per visible field:
 //   correct   the expected value, or empty where nothing should be entered
@@ -29,29 +31,20 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const vm = require('vm');
 const { launch } = require('./cdp');
-const { makeContext, load, ROOT } = require('../helpers/fake-chrome');
-const PROFILE = require('./profile');
+const { ROOT } = require('../helpers/fake-chrome');
+const { runV158, runCore, aiSettings } = require('./engines');
 
 const FIXTURES = path.join(ROOT, 'tests', 'fixtures', 'baseline');
 const EXPECTED = path.join(__dirname, 'expected');
-const KEY_FIELD = { claude: 'apiKey', gemini: 'geminiKey', groq: 'groqKey', cerebras: 'cerebrasKey', openrouter: 'openrouterKey', deepseek: 'deepseekKey' };
 
 const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
 const opt = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
-const only = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--json');
-
-// The keyword lists exactly as the panel has them.
-function panelKeywords() {
-  const src = fs.readFileSync(path.join(ROOT, 'panel-wiring-5.js'), 'utf8');
-  const grab = (name) => {
-    const m = src.match(new RegExp(`const ${name} = (\\[[\\s\\S]*?\\]);`));
-    return m ? vm.runInNewContext(m[1]) : [];
-  };
-  return { elig: grab('ELIGIBILITY_KEYWORDS'), consent: grab('CONSENT_KEYWORDS') };
-}
+const only = args.filter((a, i) => !a.startsWith('--') && !['--json', '--engine'].includes(args[i - 1]));
+const ENGINES = opt('--engine') ? [opt('--engine')] : ['v158', 'core'];
+const SOURCES = Object.fromEntries(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'baseline', 'SOURCES.txt'), 'utf8')
+  .split('\n').map(l => l.trim().split(/\s+/)).filter(p => p.length === 2));
 
 // Static page: no scripts, styles or frames, so nothing on it can run or
 // reach out. The extension's inject files and the probe are added at the end.
@@ -63,64 +56,19 @@ function preparePage(file, tmp) {
   return 'file://' + out;
 }
 
-function injectSource() {
-  return ['panel-inject-collect.js', 'panel-inject-apply.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n')
-    + '\n' + fs.readFileSync(path.join(__dirname, 'probe.js'), 'utf8')
-    + '\nwindow.collectFormFields = collectFormFields; window.applyFills = applyFills; true;';
-}
+const probeSource = () => fs.readFileSync(path.join(__dirname, 'probe.js'), 'utf8') + '\n;true';
 
-async function aiFill(fields) {
-  const provider = process.env.JAF_BASELINE_PROVIDER;
-  const key = process.env.JAF_BASELINE_KEY;
-  if (!provider || !key) return null;
-  if (!KEY_FIELD[provider]) throw new Error('unknown JAF_BASELINE_PROVIDER: ' + provider);
-  const ctx = makeContext({
-    local: { resumeSource: 'text' },
-    extra: { fetch: globalThis.fetch, AbortController, AbortSignal, Headers, Response, Request }
-  });
-  load(ctx, 'background.js');
-  const profile = { ...PROFILE, aiProvider: provider, fastProvider: provider, qualityProvider: provider, [KEY_FIELD[provider]]: key };
-  const res = await ctx.handleFillForm(profile, fields, '');
-  if (res && res.error) throw new Error(res.error);
-  return (res && res.data) || {};
-}
-
-async function runPage(browser, file, tmp, kw) {
+async function runPage(browser, file, tmp, engine) {
   const page = await browser.open(preparePage(file, tmp));
+  page.sourceUrl = SOURCES[path.basename(file, '.html')] || '';
   try {
-    await page.evaluate(injectSource());
+    await page.evaluate(probeSource());
     const before = await page.evaluate('__jafProbe.items()');
     if (flag('--inventory')) return { inventory: before };
-
-    // Step 1 (panel-wiring-5.js): keyword auto-answers, applied before the AI.
-    const fields = (await page.evaluate('collectFormFields()')).map(f => ({ ...f, frameId: 0 }));
-    const elig = {}, aiFields = [];
-    for (const f of fields) {
-      const low = (f.label || '').toLowerCase();
-      const isElig = f.type === 'radio' && f.options && f.options.some(o => /^yes$/i.test(o.trim())) && kw.elig.some(k => low.includes(k));
-      const isConsent = f.type === 'checkbox' && kw.consent.some(k => low.includes(k));
-      if (isElig || isConsent) elig[String(f.idx)] = f.type === 'checkbox' ? 'true' : (f.options.find(o => /^yes$/i.test(o.trim())) || 'Yes');
-      else aiFields.push(f);
-    }
-    if (Object.keys(elig).length) await page.evaluate(`applyFills(${JSON.stringify(elig)})`);
-
-    // Step 2: the AI (SSN fields never go; the profile has no SSN to fill locally).
-    const ssn = new Set(aiFields.filter(f => /\bssn\b|social security/i.test((f.label || '') + ' ' + (f.name || ''))));
-    const forAI = aiFields.filter(f => !ssn.has(f)).map(({ frameId, ...f }) => f);
-    let aiRan = false;
-    const data = forAI.length ? await aiFill(forAI) : {};
-    if (data) {
-      aiRan = true;
-      const map = {};
-      aiFields.forEach(f => {
-        const v = data[String(f.idx)];
-        if (v && v !== '__SKIP__') map[String(f.idx)] = v;
-      });
-      if (Object.keys(map).length) await page.evaluate(`applyFills(${JSON.stringify(map)})`);
-    }
+    const res = engine === 'v158' ? await runV158(page) : await runCore(page);
     await new Promise(r => setTimeout(r, 400));
     const after = await page.evaluate('__jafProbe.items()');
-    return { before, after, aiRan, collected: fields.length, autoAnswered: Object.keys(elig).length };
+    return { before, after, ...res };
   } finally {
     await page.close();
   }
@@ -170,26 +118,42 @@ function score(result, expected) {
   };
 }
 
+function table(engine, report) {
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '-');
+  const row = (name, r, ai) => `${name.padEnd(24)} ${ai.padEnd(4)} ${String(r.total).padStart(6)} ${String(r.correct).padStart(7)} ${String(r.wrong).padStart(6)} ${String(r.invented).padStart(8)} ${String(r.empty).padStart(5)} ${String(r.wrongRequired).padStart(10)}  ${pct(r.correct, r.total).padStart(8)}`;
+  console.log(`\n${engine === 'v158' ? 'BEFORE: v1.58.0 Fill' : 'AFTER: shared engine (vendor/jaf-core)'}`);
+  console.log('page                     AI   fields correct  wrong invented empty  wrong-req  accuracy');
+  const sum = { total: 0, correct: 0, wrong: 0, invented: 0, empty: 0, wrongRequired: 0 };
+  for (const r of report) {
+    Object.keys(sum).forEach(k => { sum[k] += r[k]; });
+    console.log(row(r.page.replace(/\.html$/, ''), r, r.aiRan ? 'yes' : 'no') + (r.unlabeled ? `   (${r.unlabeled} fields not in the expected file)` : ''));
+  }
+  console.log(row('ALL', sum, ''));
+}
+
 async function main() {
   const pages = fs.readdirSync(FIXTURES).filter(f => f.endsWith('.html'))
     .filter(f => !only.length || only.some(o => f.startsWith(o)));
   if (!pages.length) throw new Error('no fixture matches ' + only.join(', '));
-  const kw = panelKeywords();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jaf-pages-'));
   const browser = await launch();
-  const report = [];
+  const reports = {};
   try {
-    for (const p of pages) {
-      const res = await runPage(browser, path.join(FIXTURES, p), tmp, kw);
-      if (res.inventory) {
-        console.log(`\n## ${p}`);
-        res.inventory.filter(i => i.visible).forEach(i => console.log(JSON.stringify(i)));
-        continue;
+    for (const engine of (flag('--inventory') ? ['core'] : ENGINES)) {
+      reports[engine] = [];
+      for (const p of pages) {
+        const expFile = path.join(EXPECTED, p.replace(/\.html$/, '.json'));
+        if (!flag('--inventory') && !fs.existsSync(expFile)) continue;
+        const res = await runPage(browser, path.join(FIXTURES, p), tmp, engine);
+        if (res.inventory) {
+          console.log(`\n## ${p}`);
+          res.inventory.filter(i => i.visible).forEach(i => console.log(JSON.stringify(i)));
+          continue;
+        }
+        const s = score(res, JSON.parse(fs.readFileSync(expFile, 'utf8')));
+        reports[engine].push({ page: p, aiRan: res.aiRan, collected: res.collected, autoAnswered: res.autoAnswered,
+          needsYou: res.report ? res.report.needsYou.length + res.report.failed.length : undefined, ...s });
       }
-      const expFile = path.join(EXPECTED, p.replace(/\.html$/, '.json'));
-      if (!fs.existsSync(expFile)) { console.log(`${p}: no expected file, skipped`); continue; }
-      const s = score(res, JSON.parse(fs.readFileSync(expFile, 'utf8')));
-      report.push({ page: p, aiRan: res.aiRan, collected: res.collected, autoAnswered: res.autoAnswered, ...s });
     }
   } finally {
     await browser.close();
@@ -197,27 +161,21 @@ async function main() {
   }
   if (flag('--inventory')) return;
 
-  const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '-');
-  console.log('\npage                     AI   fields correct  wrong invented empty  wrong-req  accuracy');
-  const sum = { total: 0, correct: 0, wrong: 0, invented: 0, empty: 0, wrongRequired: 0 };
-  for (const r of report) {
-    Object.keys(sum).forEach(k => { sum[k] += r[k]; });
-    console.log(`${r.page.replace(/\.html$/, '').padEnd(24)} ${r.aiRan ? 'yes' : 'no '}  ${String(r.total).padStart(6)} ${String(r.correct).padStart(7)} ${String(r.wrong).padStart(6)} ${String(r.invented).padStart(8)} ${String(r.empty).padStart(5)} ${String(r.wrongRequired).padStart(10)}  ${pct(r.correct, r.total).padStart(8)}`
-      + (r.unlabeled ? `   (${r.unlabeled} fields not in the expected file)` : ''));
-  }
-  console.log(`${'ALL'.padEnd(24)}      ${String(sum.total).padStart(6)} ${String(sum.correct).padStart(7)} ${String(sum.wrong).padStart(6)} ${String(sum.invented).padStart(8)} ${String(sum.empty).padStart(5)} ${String(sum.wrongRequired).padStart(10)}  ${pct(sum.correct, sum.total).padStart(8)}`);
-  if (!report.some(r => r.aiRan)) console.log('\nAI step not run: set JAF_BASELINE_PROVIDER and JAF_BASELINE_KEY to include it.');
+  for (const [engine, report] of Object.entries(reports)) table(engine, report);
+  if (!aiSettings()) console.log('\nAI step not run: set JAF_BASELINE_PROVIDER and JAF_BASELINE_KEY to include it.');
 
   if (flag('--show')) {
-    for (const r of report) {
-      const bad = r.rows.filter(x => x.verdict !== 'correct');
-      if (!bad.length) continue;
-      console.log(`\n## ${r.page}`);
-      bad.forEach(x => console.log(`  ${x.verdict.padEnd(9)} ${x.key}  ${x.q || x.why || ''}\n            expected ${JSON.stringify(x.expect)}  got ${JSON.stringify(x.actual)}`));
+    for (const [engine, report] of Object.entries(reports)) {
+      for (const r of report) {
+        const bad = r.rows.filter(x => x.verdict !== 'correct');
+        if (!bad.length) continue;
+        console.log(`\n## ${engine} · ${r.page}`);
+        bad.forEach(x => console.log(`  ${x.verdict.padEnd(9)} ${x.key}  ${x.q || x.why || ''}\n            expected ${JSON.stringify(x.expect)}  got ${JSON.stringify(x.actual)}`));
+      }
     }
   }
   const out = opt('--json');
-  if (out) { fs.writeFileSync(out, JSON.stringify(report, null, 2)); console.log('\nreport: ' + out); }
+  if (out) { fs.writeFileSync(out, JSON.stringify(reports, null, 2)); console.log('\nreport: ' + out); }
 }
 
 main().catch((e) => { console.error(e.message); process.exit(1); });

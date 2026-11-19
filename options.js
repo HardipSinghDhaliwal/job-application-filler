@@ -6,7 +6,7 @@ const FIELDS = [
   'fullName','email','phone','linkedin',
   'streetAddress','city','state','zipCode','country','location','county',
   'jobTitle','yearsExp','salary','workAuth','portfolio','resume','instructions',
-  'baseResumeTex', 'resumeFacts',
+  'baseResumeTex', 'resumeFacts', 'answerBank',
 
   // Legal name & ID
   'legalFirstName','middleName','legalLastName','suffix',

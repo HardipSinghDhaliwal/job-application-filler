@@ -62,8 +62,15 @@
     root.addEventListener('click', (e) => {
       const btn = e.target instanceof Element ? e.target.closest('button') : null;
       if (!btn || !PAGE_BUTTONS.has(btn.id)) return;
+      // The tab's origin plus its frames' (iCIMS and others embed the form
+      // in an iframe on another domain), all in one prompt.
+      const frameUrls = (tabId) => (chrome.webNavigation && chrome.webNavigation.getAllFrames
+        ? chrome.webNavigation.getAllFrames({ tabId }).then(fs => (fs || []).map(f => f.url)).catch(() => [])
+        : Promise.resolve([]));
       const promise = chrome.tabs.query({ active: true, currentWindow: true })
-        .then(([tab]) => (tab ? request(tab.url).then(ok => ({ ok, tabId: tab.id })) : { ok: true, tabId: null }))
+        .then(([tab]) => (tab
+          ? frameUrls(tab.id).then(urls => request([tab.url, ...urls])).then(ok => ({ ok, tabId: tab.id }))
+          : { ok: true, tabId: null }))
         .catch(() => ({ ok: false, tabId: null }));
       pending = { promise };
     }, true);

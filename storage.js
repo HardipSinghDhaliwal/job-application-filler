@@ -120,6 +120,7 @@
     resume:              { tier: ENCRYPT, group: 'secure' },
     baseResumeTex:       { tier: ENCRYPT, group: 'secure' },
     resumeFacts:         { tier: ENCRYPT, group: 'secure' },
+    answerBank:          { tier: ENCRYPT, group: 'secure' },   // "Q: … / A: …" blocks Fill may use word for word
     resumeTexHash:       { tier: ENCRYPT, group: 'secure' },   // Resume Text was generated from the .tex
     pdfBase64:           { tier: ENCRYPT, group: 'secure', large: true },
     pdfName:             { tier: ENCRYPT, group: 'secure' },
@@ -214,7 +215,7 @@
       'felonyRecord', 'felonyDetails', 'snapBenefits', 'tanfBenefits',
       'ssiBenefits', 'unemployed27weeks', 'vocationalRehab'
     ],
-    resume: ['resume', 'baseResumeTex', 'resumeFacts', 'resumeTexHash'],
+    resume: ['resume', 'baseResumeTex', 'resumeFacts', 'resumeTexHash', 'answerBank'],
     pdf: ['pdfBase64', 'pdfName'],
     tailoredHistory: ['tailoredHistory']
   };

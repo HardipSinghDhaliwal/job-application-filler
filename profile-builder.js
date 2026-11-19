@@ -121,7 +121,7 @@ function profileText(profile, purpose, fields = []) {
   const city    = profile.city    || '';
   const state   = profile.state   || '';
   const zip     = profile.zipCode || '';
-  const country = profile.country || 'United States';
+  const country = profile.country || '';
   const street  = profile.streetAddress || '';
   const locationShort = profile.location || [city, state].filter(Boolean).join(', ');
 
@@ -136,17 +136,17 @@ function profileText(profile, purpose, fields = []) {
 === IDENTITY ===
 - Full Name: ${profile.fullName || ''}
 - Legal First Name: ${legalFirst}
-- Legal Middle Name: ${legalMiddle || 'None / No middle name'}
+- Legal Middle Name: ${legalMiddle || 'Not stated'}
 - Legal Last Name: ${legalLast}
-- Suffix: ${suffix || 'None'}
-${ln('dateOfBirth', `- Date of Birth: ${profile.dateOfBirth || ''}`)}${ln('gender', `- Gender: ${profile.gender || 'Male'}`)}${ln('ethnicity', `- Ethnicity: ${profile.ethnicity || ''}`)}${ln('race', `- Race: ${profile.race || 'Asian'}`)}
+- Suffix: ${suffix || 'Not stated'}
+${ln('dateOfBirth', `- Date of Birth: ${profile.dateOfBirth || ''}`)}${ln('gender', `- Gender: ${profile.gender || 'Not stated'}`)}${ln('ethnicity', `- Ethnicity: ${profile.ethnicity || ''}`)}${ln('race', `- Race: ${profile.race || 'Not stated'}`)}
 === CONTACT ===
 - Email: ${profile.email || ''}
 - Primary Phone: ${profile.phone || ''}
 - Secondary Phone: ${profile.secondaryPhone || ''} (${profile.secondaryPhoneType || ''})
 - LinkedIn: ${fullUrl(profile.linkedin)}
 - Portfolio: ${fullUrl(profile.portfolio)}
-- SMS Consent: ${profile.smsConsent || 'Yes'}
+- SMS Consent: ${profile.smsConsent || 'Not stated'}
 
 === ADDRESS ===
 - Street Address: ${street}
@@ -165,8 +165,8 @@ ${ln('driversLicenseNumber', `- Driver's License Number: ${profile.driversLicens
 - Years of Experience: ${profile.yearsExp || ''}
 - Desired Salary: ${profile.salary || ''}
 - Work Authorization: ${profile.workAuth || ''}
-- Certifications & Licenses: ${profile.certNames || 'None listed'}
-- Date Available to Start: ${profile.availableStartDate || 'Immediately'}
+- Certifications & Licenses: ${profile.certNames || 'Not stated'}
+- Date Available to Start: ${profile.availableStartDate || 'Not stated'}
 - Referral Source: ${profile.referralSource || ''}
 - Referral Name: ${profile.referralName || ''}
 
@@ -180,25 +180,25 @@ ${ln('driversLicenseNumber', `- Driver's License Number: ${profile.driversLicens
 - Minor: ${profile.minor || ''}
 - Graduation Year: ${profile.graduationYear || ''}
 - GPA: ${profile.gpa || ''}
-- Graduated: ${profile.graduated || 'Yes'}
+- Graduated: ${profile.graduated || 'Not stated'}
 
 === ELIGIBILITY & WORK PREFERENCES ===
 Use these EXACT answers for yes/no eligibility questions — do not guess.
-- Are you 18 or older? ${profile.isOver18 || 'Yes'}
-- Reliable transportation? ${profile.hasTransportation || 'Yes'}
-- Valid driver's license? ${profile.hasDriversLicense || 'Yes'}
-- Willing to work overtime? ${profile.willingOvertime || 'Yes'}
-- Willing to work weekends? ${profile.willingWeekends || 'Yes'}
-- Willing to relocate? ${profile.willingRelocate || 'Yes'}
-- Willing to travel? ${profile.willingTravel || 'Yes'}
-- Can lift 50+ lbs? ${profile.canLift || 'Yes'}
-- Willing to submit to background check? ${profile.willingBackgroundCheck || 'Yes'}
-- Willing to submit to drug test? ${profile.willingDrugTest || 'Yes'}
-- Schedule preference: ${profile.schedulePreference || 'Full-time'}
-${ln('felonyRecord', `- Felony conviction in past 7 years? ${profile.felonyRecord || 'No'}`)}${ln('felonyDetails', `- Felony details (if any): ${profile.felonyDetails || 'N/A'}`)}- Languages spoken: ${profile.languages || 'English'}
+- Are you 18 or older? ${profile.isOver18 || 'Not stated'}
+- Reliable transportation? ${profile.hasTransportation || 'Not stated'}
+- Valid driver's license? ${profile.hasDriversLicense || 'Not stated'}
+- Willing to work overtime? ${profile.willingOvertime || 'Not stated'}
+- Willing to work weekends? ${profile.willingWeekends || 'Not stated'}
+- Willing to relocate? ${profile.willingRelocate || 'Not stated'}
+- Willing to travel? ${profile.willingTravel || 'Not stated'}
+- Can lift 50+ lbs? ${profile.canLift || 'Not stated'}
+- Willing to submit to background check? ${profile.willingBackgroundCheck || 'Not stated'}
+- Willing to submit to drug test? ${profile.willingDrugTest || 'Not stated'}
+- Schedule preference: ${profile.schedulePreference || 'Not stated'}
+${ln('felonyRecord', `- Felony conviction in past 7 years? ${profile.felonyRecord || 'Not stated'}`)}${ln('felonyDetails', `- Felony details (if any): ${profile.felonyDetails || 'Not stated'}`)}- Languages spoken: ${profile.languages || 'Not stated'}
 
 ${VOLUNTARY_KEYS.some(has) ? `=== VOLUNTARY / EEO / TAX CREDIT ===
-${ln('veteranStatus', `- Veteran Status: ${profile.veteranStatus || 'I am not a protected veteran'}`)}${ln('disabilityStatus', `- Disability Status: ${profile.disabilityStatus || 'No, I do not have a disability and have not had one in the past'}`)}${ln('snapBenefits', `- Received SNAP benefits? ${profile.snapBenefits || 'No'}`)}${ln('tanfBenefits', `- Received TANF payments? ${profile.tanfBenefits || 'No'}`)}${ln('ssiBenefits', `- Received SSI benefits? ${profile.ssiBenefits || 'No'}`)}${ln('unemployed27weeks', `- Unemployed 27+ consecutive weeks? ${profile.unemployed27weeks || 'No'}`)}${ln('vocationalRehab', `- Referred by Vocational Rehabilitation? ${profile.vocationalRehab || 'No'}`)}` : ''}${RESUME_SLOT}
+${ln('veteranStatus', `- Veteran Status: ${profile.veteranStatus || 'Not stated'}`)}${ln('disabilityStatus', `- Disability Status: ${profile.disabilityStatus || 'Not stated'}`)}${ln('snapBenefits', `- Received SNAP benefits? ${profile.snapBenefits || 'Not stated'}`)}${ln('tanfBenefits', `- Received TANF payments? ${profile.tanfBenefits || 'Not stated'}`)}${ln('ssiBenefits', `- Received SSI benefits? ${profile.ssiBenefits || 'Not stated'}`)}${ln('unemployed27weeks', `- Unemployed 27+ consecutive weeks? ${profile.unemployed27weeks || 'Not stated'}`)}${ln('vocationalRehab', `- Referred by Vocational Rehabilitation? ${profile.vocationalRehab || 'Not stated'}`)}` : ''}${RESUME_SLOT}
 ${profile.instructions ? `\n=== SPECIAL INSTRUCTIONS ===\n${profile.instructions}` : ''}
 ${profile.references?.length ? `\n=== REFERENCES ===\n${profile.references.filter(r => r.name).map((r, i) =>
   `Reference ${i+1}: ${r.name} | ${r.title} at ${r.company} | Phone: ${r.phone} | Email: ${r.email} | Relationship: ${r.relationship}`
