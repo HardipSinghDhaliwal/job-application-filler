@@ -125,7 +125,7 @@
 
   function row(box, good, label, detail) {
     const d = el('div', 'display:flex;gap:6px;align-items:baseline;margin-bottom:3px;');
-    const mark = el('span', 'flex:none;width:12px;font-weight:700;color:' + (good === null ? 'var(--ink-secondary)' : good ? '#16a34a' : '#b45309'), good === null ? '·' : good ? '✓' : '⚠');
+    const mark = el('span', 'flex:none;width:12px;font-weight:700;color:' + (good === null ? 'var(--ink-secondary)' : good ? '#16a34a' : '#b45309'), good === null ? '·' : good ? '✓' : '');
     const t = el('span');
     t.appendChild(el('b', '', label));
     if (detail) t.appendChild(document.createTextNode(' ' + detail));
@@ -231,7 +231,7 @@
     yes.addEventListener('click', async () => {
       yes.disabled = no.disabled = true;
       yes.textContent = 'Updating…';
-      try { await applyBaseUpdate(); } catch (e) { status.textContent = '❌ ' + (e.message || e); status.style.color = '#b91c1c'; yes.disabled = no.disabled = false; yes.textContent = 'Update base resume'; return; }
+      try { await applyBaseUpdate(); } catch (e) { status.textContent = '' + (e.message || e); status.style.color = '#b91c1c'; yes.disabled = no.disabled = false; yes.textContent = 'Update base resume'; return; }
       render();
     });
     no.addEventListener('click', async () => {

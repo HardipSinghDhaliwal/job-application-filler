@@ -10,7 +10,7 @@ document.getElementById('tailorCheckRerun')?.addEventListener('click', async (e)
   if (!source) return;
   const orig = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ Checking...';
+  btn.textContent = 'Checking...';
   const prev = tailorCheck;
   const r = await runResumeCheck({ source, questions: prev?.questions || [], jobTitle: prev?.jobTitle || tailorScores?.jobTitle || '' });
   if (r && prev?.saved?.length) { r.saved = prev.saved; chrome.storage.local.set({ lastTailorCheck: r }); renderResumeCheck(r); }
@@ -34,12 +34,12 @@ document.getElementById('pasteJobBtnTailor').addEventListener('click', async (e)
     if (text && text.trim()) {
       ta.value = text.trim();
       ta.dispatchEvent(new Event('input', { bubbles: true })); // saves savedTailorDesc
-      btn.textContent = '✅ Pasted';
+      btn.textContent = 'Pasted';
     } else {
-      btn.textContent = '⚠️ Clipboard empty';
+      btn.textContent = 'Clipboard empty';
     }
   } catch (_) {
-    btn.textContent = '⚠️ Allow clipboard';
+    btn.textContent = 'Allow clipboard';
   }
   setTimeout(() => { btn.textContent = orig; }, 1800);
 });
@@ -71,14 +71,14 @@ document.getElementById('tailorToggleBtn').addEventListener('click', () => {
   const section = document.getElementById('tailorSection');
   section.classList.toggle('open');
   document.getElementById('tailorToggleBtn').textContent =
-    section.classList.contains('open') ? '✖ Close' : '✨ Tailor Resume';
+    section.classList.contains('open') ? 'Close' : 'Tailor Resume';
   // Close other sections
   document.getElementById('emailSection').classList.remove('open');
   document.getElementById('analyzeSection').classList.remove('open');
   document.getElementById('certsSection').classList.remove('open');
-  document.getElementById('emailToggleBtn').textContent   = '📧 Email';
-  document.getElementById('analyzeToggleBtn').textContent = '🎯 Job Fit';
-  document.getElementById('certsToggleBtn').textContent   = '📜 Certs';
+  document.getElementById('emailToggleBtn').textContent   = 'Email';
+  document.getElementById('analyzeToggleBtn').textContent = 'Job Fit';
+  document.getElementById('certsToggleBtn').textContent   = 'Certs';
 });
 
 document.getElementById('grabJobBtnTailor').addEventListener('click', (e) => {
@@ -93,7 +93,7 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   const jobDesc  = document.getElementById('tailorJobDesc').value.trim();
 
   if (!jobDesc) {
-    setStatus('❌ Paste a job description first (or click 📋 Grab from Page).', 'error');
+    setStatus('Paste a job description first (or click Grab from Page).', 'error');
     return;
   }
 
@@ -106,11 +106,11 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   const data = await chrome.storage.local.get(PROFILE_KEYS);
   const provider = data.aiProvider || 'gemini';
 
-  if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini API key. Click ⚙️ Settings.', 'error'); return; }
-  if (provider === 'claude' && !data.apiKey)    { setStatus('❌ No Claude API key. Click ⚙️ Settings.', 'error'); return; }
-  if (provider === 'groq'   && !data.groqKey)   { setStatus('❌ No Groq API key. Click ⚙️ Settings.', 'error'); return; }
+  if (provider === 'gemini' && !data.geminiKey) { setStatus('No Gemini API key. Click Settings.', 'error'); return; }
+  if (provider === 'claude' && !data.apiKey)    { setStatus('No Claude API key. Click Settings.', 'error'); return; }
+  if (provider === 'groq'   && !data.groqKey)   { setStatus('No Groq API key. Click Settings.', 'error'); return; }
   if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) {
-    setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
+    setStatus('No resume found. Click Settings.', 'error'); return;
   }
 
   const includeResume = document.getElementById('tailorIncludeResume').checked;
@@ -126,15 +126,15 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   const clPreview = document.getElementById('tailorCLPreview');
 
   btn.disabled = true;
-  btn.textContent = includeResume && includeCL ? '⏳ Writing resume + cover letter...'
-                  : includeResume               ? '⏳ Tailoring resume...'
-                                                : '⏳ Writing cover letter...';
+  btn.textContent = includeResume && includeCL ? 'Writing resume + cover letter...'
+                  : includeResume               ? 'Tailoring resume...'
+                                                : 'Writing cover letter...';
   panel.style.display = 'block';
-  statusEl.textContent = '⏳ Working...';
+  statusEl.textContent = 'Working...';
   statusEl.style.color = 'var(--ink-secondary)';
   if (includeCL) {
     clPanel.style.display = 'block';
-    clStatus.textContent = '⏳ Working...';
+    clStatus.textContent = 'Working...';
     clStatus.style.color = 'var(--ink-secondary)';
   }
 
@@ -169,12 +169,12 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
 
   if (clResult) {
     if (clResult.error) {
-      clStatus.textContent = '❌ ' + clResult.error;
+      clStatus.textContent = '' + clResult.error;
       clStatus.style.color = '#b91c1c';
     } else {
       clPreview.value = clResult.text;
       chrome.storage.local.set({ lastTailorCL: clResult.text, lastCoverLetterStyle: clResult.style || clStyle });
-      clStatus.textContent = '✅ Ready — edit if needed';
+      clStatus.textContent = 'Ready — edit if needed';
       clStatus.style.color = '#16a34a';
     }
   }
@@ -190,8 +190,8 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
 
   if (result.error) {
     btn.disabled = false;
-    btn.textContent = '✨ Tailor Resume + Cover Letter';
-    statusEl.textContent = '❌ ' + result.error;
+    btn.textContent = 'Tailor Resume + Cover Letter';
+    statusEl.textContent = '' + result.error;
     statusEl.style.color = '#b91c1c';
     return;
   }
@@ -208,8 +208,8 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   const atsReq = startAtsTextCheck(result.text);
 
   // Score the tailored resume (before → after)
-  btn.textContent = '⏳ Scoring ATS match...';
-  statusEl.textContent = '⏳ Scoring ATS match...';
+  btn.textContent = 'Scoring ATS match...';
+  statusEl.textContent = 'Scoring ATS match...';
   const afterData = await analyzeResumeFit(data, jobDesc, result.text);
   tailorScores = {
     before:   baseData?.score ?? null,
@@ -221,14 +221,14 @@ document.getElementById('tailorResumeBtn').addEventListener('click', async () =>
   chrome.storage.local.set({ lastTailorScores: tailorScores });
   renderTailorScores(tailorScores);
 
-  btn.textContent = '⏳ Checking resume...';
-  statusEl.textContent = '⏳ Checking resume...';
+  btn.textContent = 'Checking resume...';
+  statusEl.textContent = 'Checking resume...';
   await runResumeCheck({ source: result.text, questions: result.questions || [], jobTitle: tailorScores.jobTitle, data, atsReq });
   globalThis.JafInstrUI?.render(tailorCheck?.pages ?? null);
 
   btn.disabled = false;
-  btn.textContent = '✨ Tailor Resume + Cover Letter';
-  statusEl.textContent = '✅ Ready — compile & upload or download below';
+  btn.textContent = 'Tailor Resume + Cover Letter';
+  statusEl.textContent = 'Ready — compile & upload or download below';
   statusEl.style.color = '#16a34a';
 });
 
@@ -251,7 +251,7 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
   const data = await chrome.storage.local.get(PROFILE_KEYS);
 
   btn.disabled = true;
-  btn.textContent = '⏳ Reworking resume...';
+  btn.textContent = 'Reworking resume...';
 
   let result;
   try {
@@ -270,8 +270,8 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
 
   if (result.error) {
     btn.disabled = false;
-    btn.textContent = '🔧 Work these into my resume';
-    statusEl.textContent = '❌ ' + result.error;
+    btn.textContent = 'Work these into my resume';
+    statusEl.textContent = '' + result.error;
     statusEl.style.color = '#b91c1c';
     return;
   }
@@ -281,7 +281,7 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
   updateTailoredHint(result.text);
 
   // Re-score after the revision
-  btn.textContent = '⏳ Re-scoring...';
+  btn.textContent = 'Re-scoring...';
   const afterData = await analyzeResumeFit(data, jobDesc, result.text);
   tailorScores = {
     ...(tailorScores || {}),
@@ -296,13 +296,13 @@ document.getElementById('fixGapsBtn').addEventListener('click', async () => {
     await JafInstrUI.prepare({ text: result.text, used: prev?.text || '', hash: result.instructionsHash, report: result.instructions || null, keep: prev });
   }
 
-  btn.textContent = '⏳ Checking resume...';
+  btn.textContent = 'Checking resume...';
   await runResumeCheck({ source: result.text, questions: result.questions || [], jobTitle: tailorScores.jobTitle || '', data });
   globalThis.JafInstrUI?.render(tailorCheck?.pages ?? null);
 
   btn.disabled = false;
-  btn.textContent = '🔧 Work these into my resume';
-  statusEl.textContent = '✅ Reworked — check the score';
+  btn.textContent = 'Work these into my resume';
+  statusEl.textContent = 'Reworked — check the score';
   statusEl.style.color = '#16a34a';
 });
 
@@ -311,8 +311,8 @@ document.getElementById('tailorCopyBtn').addEventListener('click', () => {
   if (!text) return;
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('tailorCopyBtn');
-    btn.textContent = '✅ Copied!';
-    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
   });
 });
 
@@ -340,8 +340,8 @@ document.getElementById('tailorCLCopyBtn').addEventListener('click', () => {
   if (!text) return;
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('tailorCLCopyBtn');
-    btn.textContent = '✅ Copied!';
-    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
   });
 });
 
@@ -349,12 +349,12 @@ document.getElementById('tailorCLPdfBtn').addEventListener('click', async () => 
   const text = document.getElementById('tailorCLPreview').value.trim();
   if (!text) return;
   const btn = document.getElementById('tailorCLPdfBtn');
-  btn.disabled = true; btn.textContent = '⏳';
+  btn.disabled = true; btn.textContent = '';
   const b64 = await clPdfBase64(text);
   if (b64) downloadBase64(b64, await candidateFileName('Cover_Letter.pdf'), 'application/pdf');
   btn.disabled = false;
-  btn.textContent = b64 ? '🍃 Compile & Download' : '❌ compile failed';
-  if (!b64) setTimeout(() => { btn.textContent = '🍃 Compile & Download'; }, 2500);
+  btn.textContent = b64 ? 'Compile & Download' : 'compile failed';
+  if (!b64) setTimeout(() => { btn.textContent = 'Compile & Download'; }, 2500);
 });
 
 // Cover letter → download the LaTeX .tex source (matches the resume's .tex button)
@@ -383,15 +383,15 @@ document.getElementById('tailorCLUploadBtn').addEventListener('click', async () 
   if (!text) return;
   const orig = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ Compiling...';
+  btn.textContent = 'Compiling...';
   const b64 = await clPdfBase64(text);
   if (!b64) {
     btn.disabled = false;
-    btn.textContent = '❌ Compile failed';
+    btn.textContent = 'Compile failed';
     setTimeout(() => { btn.textContent = orig; }, 2500);
     return;
   }
-  btn.textContent = '⏳ Uploading...';
+  btn.textContent = 'Uploading...';
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let ok = false;
   try {
@@ -403,7 +403,7 @@ document.getElementById('tailorCLUploadBtn').addEventListener('click', async () 
     ok = results.some(r => r.result === true);
   } catch (_) {}
   btn.disabled = false;
-  btn.textContent = ok ? '✅ Uploaded!' : '⚠️ No CL field found';
+  btn.textContent = ok ? 'Uploaded!' : 'No CL field found';
   setTimeout(() => { btn.textContent = orig; }, 2500);
 });
 
@@ -415,7 +415,7 @@ document.getElementById('tailorCompileBtn').addEventListener('click', async () =
 
   const orig = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ Compiling...';
+  btn.textContent = 'Compiling...';
 
   let result;
   try {
@@ -426,14 +426,14 @@ document.getElementById('tailorCompileBtn').addEventListener('click', async () =
 
   btn.disabled = false;
   if (result.error) {
-    btn.textContent = '❌ ' + (result.error.length > 40 ? result.error.slice(0, 40) + '…' : result.error);
-    document.getElementById('tailorStatus').textContent = '❌ ' + result.error;
+    btn.textContent = '' + (result.error.length > 40 ? result.error.slice(0, 40) + '…' : result.error);
+    document.getElementById('tailorStatus').textContent = '' + result.error;
     document.getElementById('tailorStatus').style.color = '#b91c1c';
     setTimeout(() => { btn.textContent = orig; }, 4000);
     return;
   }
 
   downloadBase64(result.pdfBase64, await candidateFileName('Resume.pdf'), 'application/pdf');
-  btn.textContent = '✅ PDF downloaded!';
+  btn.textContent = 'PDF downloaded!';
   setTimeout(() => { btn.textContent = orig; }, 2500);
 });

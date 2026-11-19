@@ -140,6 +140,7 @@
     smartResumeEnabled:  { tier: SYNC, group: 'settings' },
     smartCLEnabled:      { tier: SYNC, group: 'settings' },
     axTreeEnabled:       { tier: SYNC, group: 'settings' },
+    fillAllPages:        { tier: SYNC, group: 'settings' },   // Fill walks every page (Next) until the last
     savedSoqPrompt:      { tier: SYNC, group: 'settings' },
     tailorInstructionPresets: { tier: SYNC, group: 'settings' },   // [{id, text, on}] reusable tailoring instructions
     autopilotConfig:     { tier: SYNC, group: 'settings' },

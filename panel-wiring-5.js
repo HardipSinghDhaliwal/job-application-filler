@@ -1,29 +1,43 @@
-// panel-wiring-5.js — event wiring and startup code (// ── Main fill action ──────────────────────────────────────────────────────────
+// panel-wiring-5.js — event wiring and startup code (// ── Main fill action ───────────────────────────────────── …)
+//
+// Part of the side panel (popup.html). Moved verbatim from popup.js in v1.56.0;
+// the panel files share one global scope and load in the order popup.html
+// lists them: declarations first, then the wiring in its original order.
+
+// ── Main fill action ──────────────────────────────────────────────────────────
 // The shared engine (panel-fill.js → vendor/jaf-core) fills what the saved
-// profile answers, asks the AI only about the rest, and lists everything it
-// left empty. It never guesses, never ticks consents, never submits.
+// profile answers, asks the AI about the rest, and lists what it left empty.
+// With "Every page" on, it then clicks Next and fills the next page, until
+// the last page or something only you can answer. It never ticks consents
+// and never presses Submit. While it runs, the Fill button is Stop.
+let jafFillRun = null;   // { stop } while a fill is walking pages
+
 fillBtn.addEventListener('click', async () => {
+  if (jafFillRun) { jafFillRun.stop = true; fillBtn.disabled = true; fillBtn.textContent = 'Stopping…'; return; }
   const data = await chrome.storage.local.get(['apiKey', 'geminiKey', 'groqKey', 'aiProvider', 'qualityProvider',
     'resume', 'pdfBase64', 'baseResumeTex']);
   const provider = data.qualityProvider || data.aiProvider || 'gemini';
 
-  if (provider === 'groq'   && !data.groqKey)   { setStatus('❌ No Groq API key set. Click ⚙️ Settings.', 'error'); return; }
-  if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini API key set. Click ⚙️ Settings.', 'error'); return; }
-  if (provider === 'claude' && !data.apiKey)    { setStatus('❌ No Claude API key set. Click ⚙️ Settings.', 'error'); return; }
+  if (provider === 'groq'   && !data.groqKey)   { setStatus('No Groq API key set. Click Settings.', 'error'); return; }
+  if (provider === 'gemini' && !data.geminiKey) { setStatus('No Gemini API key set. Click Settings.', 'error'); return; }
+  if (provider === 'claude' && !data.apiKey)    { setStatus('No Claude API key set. Click Settings.', 'error'); return; }
   if (!data.resume && !data.pdfBase64 && !data.baseResumeTex) {
-    setStatus('❌ No resume found. Click ⚙️ Settings.', 'error'); return;
+    setStatus('No resume found. Click Settings.', 'error'); return;
   }
 
   // ── Smart Apply: tailor resume + CL in parallel with the form fill ─────────
   const { savedTailorDesc } = await chrome.storage.local.get('savedTailorDesc');
   const smartToggleOn = document.getElementById('smartApplyToggle').checked;
   const smartApply = smartToggleOn && (savedTailorDesc || '').trim().length > 50;
+  const allPages = document.getElementById('allPagesToggle').checked;
+  const wantResume = document.getElementById('smartResumeChk').checked;
 
-  fillBtn.disabled = true;
-  fillBtn.innerHTML = '<div class="spinner"></div> Reading the form...';
+  jafFillRun = { stop: false };
+  fillBtn.disabled = false;
+  fillBtn.textContent = 'Stop';
   setStatus(smartToggleOn && !smartApply
-    ? 'ℹ️ Smart Apply skipped — no job description grabbed (✨ Tailor Resume → 📋 Grab from Page). Filling form only...'
-    : '🔍 Reading form fields...', smartToggleOn && !smartApply ? 'info' : 'loading');
+    ? 'Smart Apply skipped: no job description grabbed (Tailor Resume → Grab from Page). Filling the form only…'
+    : 'Reading the form…', smartToggleOn && !smartApply ? 'info' : 'loading');
   setProgress(15);
   countBadge.textContent = '';
 
@@ -32,7 +46,7 @@ fillBtn.addEventListener('click', async () => {
   // Site access first (site-access.js): Smart Apply injects from the worker,
   // so the answer must be in before it starts.
   try { await JafSiteAccess.ready(tab.id); }
-  catch (e) { setStatus('❌ ' + e.message, 'error'); resetBtn(); return; }
+  catch (e) { setStatus(e.message, 'error'); jafFillRun = null; resetBtn(); return; }
 
   // Smart Apply runs ENTIRELY in the background worker so it survives the
   // popup closing — kick it off now, in parallel with the form fill
@@ -47,7 +61,7 @@ fillBtn.addEventListener('click', async () => {
       type: 'SMART_APPLY',
       tabId: tab.id,
       jobDescription: savedTailorDesc.trim(),
-      includeResume: document.getElementById('smartResumeChk').checked,
+      includeResume: wantResume,
       includeCoverLetter: document.getElementById('smartCLChk').checked,
       // The same instructions Tailor uses: the box plus ticked presets
       // (e.g. "I started a new job at …"), so Smart Apply's resume has them too.
@@ -56,78 +70,104 @@ fillBtn.addEventListener('click', async () => {
     }).catch(() => {});
   }
 
-  // ── Fill (every frame; forms that finish rendering late get a second look) ──
-  let rep = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      rep = await jafEngineFill(tab.id, {
-        onStep: (e) => {
-          if (e.type === 'collect') { setProgress(30); setStatus(`🔍 Found ${e.fields} field${e.fields !== 1 ? 's' : ''} in ${e.frames} frame${e.frames !== 1 ? 's' : ''}...`, 'loading'); }
-          if (e.type === 'ai') { setProgress(50); fillBtn.innerHTML = '<div class="spinner"></div> Asking AI...'; setStatus(`🤖 Asking the AI about ${e.fields} question${e.fields !== 1 ? 's' : ''} the profile does not cover...`, 'loading'); }
-          if (e.type === 'filled') { setProgress(75); fillBtn.innerHTML = '<div class="spinner"></div> Filling fields...'; }
-        }
-      });
-    } catch (e) {
-      setStatus('❌ Fill failed: ' + e.message, 'error'); resetBtn(); return;
-    }
-    if (rep.filled.length || rep.needsYou.length || rep.failed.length) break;
-    setStatus('🔍 Waiting for the form to load…', 'loading');
-    await new Promise((res) => setTimeout(res, 900));
-  }
-  if (!rep.filled.length && !rep.needsYou.length && !rep.failed.length) {
-    setStatus('⚠️ No fillable fields found. Make sure you are on the application form itself (not the listing) and the fields are visible, then try again.', 'info');
-    resetBtn(); return;
-  }
-  const totalFilled = rep.filled.length;
+  const smartDone = async () => (await chrome.storage.local.get('smartApplyStatus')).smartApplyStatus || {};
+  let base = null;   // the base resume PDF, fetched once
 
-  // ── Inject stored PDF into file upload inputs ─────────────────────────────
-  // (skipped in Smart Apply — the tailored compiled resume is uploaded instead)
-  // The base PDF is compiled from the saved .tex (cached); an uploaded PDF is
-  // only the fallback.
-  let pdfFilled = false;
-  if ((data.baseResumeTex || data.pdfBase64) && !smartApply && document.getElementById('smartResumeChk').checked) {
+  // The resume (and cover letter) on whichever page asks for a file.
+  async function uploadsFor(page) {
+    if (!wantResume && !smartApply) return false;
+    if (page > 1 && !(await jafPageWantsFile(tab.id))) return false;
     try {
-      const base = await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF' });
-      if (base && base.pdfBase64) {
-        const pdfResults = await jafExecuteScript({
-          target: { tabId: tab.id, allFrames: true },
-          func: injectPdfIntoFileInput,
-          args: [base.pdfBase64, base.pdfName]
-        });
-        pdfFilled = pdfResults.some(r => r.result === true);
-      } else if (base && base.error) {
-        console.warn('[JAF] Base resume PDF unavailable: ' + base.error);
+      if (smartApply) {
+        if (page === 1) return false;   // Smart Apply uploads on the first page itself
+        for (let i = 0; i < 360 && !jafFillRun.stop; i++) {   // up to 3 minutes for tailoring
+          const st = await smartDone();
+          if (st.state === 'done' || st.state === 'error') break;
+          setStatus('Waiting for the tailored resume and cover letter before uploading them on this page…', 'loading');
+          await new Promise(r => setTimeout(r, 500));
+        }
+        const r = await chrome.runtime.sendMessage({ type: 'SMART_APPLY_REUPLOAD', tabId: tab.id });
+        return !!(r && r.resumeUploaded);
       }
-    } catch (_) {}
+      if (!(data.baseResumeTex || data.pdfBase64)) return false;
+      base = base || await chrome.runtime.sendMessage({ type: 'BASE_RESUME_PDF' });
+      if (!base || !base.pdfBase64) { if (base && base.error) console.warn('[JAF] Base resume PDF unavailable: ' + base.error); return false; }
+      const res = await jafExecuteScript({ target: { tabId: tab.id, allFrames: true }, func: injectPdfIntoFileInput, args: [base.pdfBase64, base.pdfName] });
+      return res.some(r => r.result === true);
+    } catch (_) { return false; }
+  }
+
+  // ── Fill, page by page ──────────────────────────────────────────────────────
+  const totals = { filled: 0, written: [], pages: 0, pdf: false };
+  let rep = null, stopNote = '';
+  for (let page = 1; page <= 15; page++) {
+    rep = null;
+    let fieldsOnPage = 0;                                // filled or not: is there a form here?
+    for (let attempt = 0; attempt < 3; attempt++) {     // forms that render late get a second look
+      try {
+        rep = await jafEngineFill(tab.id, {
+          control: () => (jafFillRun && jafFillRun.stop ? 'stop' : 'run'),
+          onStep: (e) => {
+            const p = page > 1 ? `Page ${page}: ` : '';
+            if (e.type === 'collect') { fieldsOnPage = Math.max(fieldsOnPage, e.fields); setProgress(30); setStatus(`${p}found ${e.fields} field${e.fields !== 1 ? 's' : ''}…`, 'loading'); }
+            if (e.type === 'ai') { setProgress(50); setStatus(`${p}asking the AI about ${e.fields} question${e.fields !== 1 ? 's' : ''} the profile does not cover…`, 'loading'); }
+            if (e.type === 'filled') setProgress(75);
+          }
+        });
+      } catch (e) {
+        setStatus('Fill failed: ' + e.message, 'error'); jafFillRun = null; resetBtn(); return;
+      }
+      if (rep.filled.length || rep.needsYou.length || rep.failed.length || fieldsOnPage) break;   // a page already complete is fine
+      setStatus('Waiting for the form to load…', 'loading');
+      await new Promise((res) => setTimeout(res, 900));
+    }
+    if (!rep.filled.length && !rep.needsYou.length && !rep.failed.length && !fieldsOnPage) {
+      if (page === 1) {
+        setStatus('No fillable fields found. Make sure you are on the application form itself (not the listing) and the fields are visible, then try again.', 'info');
+        jafFillRun = null; resetBtn(); return;
+      }
+    }
+    totals.pages = page;
+    totals.filled += rep.filled.length;
+    totals.written.push(...rep.filled.filter(f => f.written).map(f => f.label));
+    if (await uploadsFor(page)) totals.pdf = true;
+    if (!allPages || jafFillRun.stop) { if (jafFillRun.stop) stopNote = 'Stopped.'; break; }
+
+    const step = await jafNextStep(tab.id, rep);
+    if (!step.next) { stopNote = step.stop || ''; break; }
+    setStatus(`Page ${page} done. Clicking "${step.next.text}"…`, 'loading');
+    const moved = await jafGoNext(tab.id, step.next);
+    if (!moved.ok) { stopNote = moved.message; break; }
   }
 
   setProgress(100);
-  const pdfNote = pdfFilled ? ' + resume PDF uploaded' : '';
+  const pdfNote = totals.pdf ? ' + resume uploaded' : '';
   const needCount = rep.needsYou.length + rep.failed.length;
-  countBadge.textContent = `${totalFilled} filled${needCount ? ` · ${needCount} need you` : ''}${pdfNote}`;
-  const summary = jafFillSummary(rep, pdfNote);
-  setStatus(summary, needCount || rep.aiError ? 'info' : 'success');
+  const pagesNote = totals.pages > 1 ? ` across ${totals.pages} pages` : '';
+  countBadge.textContent = `${totals.filled} filled${pagesNote}${needCount ? ` · ${needCount} need you` : ''}${pdfNote}`;
+  const summary = (totals.pages > 1 ? `${totals.filled} fields filled${pagesNote}. This page: ` : '') + jafFillSummary(rep, pdfNote)
+    + (totals.pages > 1 && totals.written.length ? ` Written for you on earlier pages: ${totals.written.slice(0, 4).map(l => l.slice(0, 40)).join(' · ')}.` : '');
+  setStatus((stopNote ? stopNote + ' ' : '') + summary, needCount || rep.aiError ? 'info' : 'success');
 
   // ── Smart Apply: background worker handles tailor/compile/upload; show progress ──
   if (smartApply) {
-    setStatus('🧵 Smart Apply: tailoring documents in background — uploads land on the page automatically. You can close this popup.', 'loading');
     const renderSA = (s) => {
       if (!s) return;
       if (s.state === 'done') {
         const notes = [
-          s.resumeOff ? '📄 resume off' : (s.resumeUploaded ? '📄 resume uploaded' : '📄 resume NOT uploaded'),
-          s.clOff ? '✍️ cover letter off' : (s.clSkipped ? '✍️ no cover-letter field (skipped)' : (s.clUploaded ? '✍️ cover letter uploaded' : '✍️ cover letter NOT uploaded'))
+          s.resumeOff ? 'resume off' : (s.resumeUploaded ? 'resume uploaded' : 'resume not uploaded on the first page'),
+          s.clOff ? 'cover letter off' : (s.clSkipped ? 'no cover-letter field (skipped)' : (s.clUploaded ? 'cover letter uploaded' : 'cover letter not uploaded'))
         ];
         const errNote = s.errors && s.errors.length ? ` (${s.errors.join('; ')})` : '';
         const shown = (!s.resumeOff || (s.clTarget && !s.clOff)) && jafShowSmartApplyDocs(s);
-        setStatus(`🚀 Smart Apply done · ${notes.join(' · ')}${errNote}.${shown ? ' 📂 The tailored documents are open below in ✨ Tailor Resume (download, compile or edit them there).' : ''} ${summary}`,
+        setStatus(`Smart Apply done: ${notes.join(' · ')}${errNote}.${shown ? ' The tailored documents are open below in Tailor Resume (download, compile or edit them there).' : ''} ${stopNote ? stopNote + ' ' : ''}${summary}`,
           (s.errors && s.errors.length) || !s.resumeUploaded ? 'info' : 'success');
       } else if (s.state === 'error') {
-        setStatus('❌ Smart Apply failed: ' + s.error, 'error');
+        setStatus('Smart Apply failed: ' + s.error, 'error');
       } else if (s.state === 'compiling') {
-        setStatus('🧵 Compiling PDFs (same engine as Overleaf)...', 'loading');
+        setStatus('Compiling the PDFs…', 'loading');
       } else if (s.state === 'uploading') {
-        setStatus('⬆️ Uploading tailored resume + cover letter to the page...', 'loading');
+        setStatus('Uploading the tailored resume and cover letter…', 'loading');
       }
     };
     chrome.storage.onChanged.addListener((changes) => {
@@ -136,11 +176,12 @@ fillBtn.addEventListener('click', async () => {
     chrome.storage.local.get('smartApplyStatus', (d) => renderSA(d.smartApplyStatus));
   }
 
+  jafFillRun = null;
   resetBtn();
   setTimeout(() => progressBar.classList.remove('active'), 1500);
 
   // Show quick-log bar so user can log this application to the tracker
-  if (totalFilled > 0) {
+  if (totals.filled > 0) {
     const logBar = document.getElementById('logBar');
     logBar.style.display = 'flex';
     // Grab page title/url for pre-filling
@@ -150,6 +191,13 @@ fillBtn.addEventListener('click', async () => {
     });
   }
 });
+
+// "Every page" switch: remembered.
+(() => {
+  const t = document.getElementById('allPagesToggle');
+  chrome.storage.local.get('fillAllPages', (d) => { if (d.fillAllPages === false) t.checked = false; });
+  t.addEventListener('change', () => jafSave({ fillAllPages: t.checked }));
+})();
 
 // Smart Apply wrote lastTailoredLatex / lastTailorCL: show them where a manual
 // Tailor run shows its results, with the same download / compile / edit
@@ -171,13 +219,13 @@ function jafShowSmartApplyDocs(s = {}) {
       document.getElementById('tailorPanel').style.display = 'block';
       refreshTailorFormatUI();                       // loads the stored LaTeX into the preview
       const st = document.getElementById('tailorStatus');
-      if (st) { st.textContent = '✅ From Smart Apply: download or compile it below'; st.style.color = '#16a34a'; }
+      if (st) { st.textContent = 'From Smart Apply: download or compile it below'; st.style.color = '#16a34a'; }
     }
     if (d.lastTailorCL) {
       document.getElementById('tailorCLPreview').value = d.lastTailorCL;
       document.getElementById('tailorCLPanel').style.display = 'block';
       const cs = document.getElementById('tailorCLStatus');
-      if (cs) { cs.textContent = '✅ From Smart Apply: edit or download it below'; cs.style.color = '#16a34a'; }
+      if (cs) { cs.textContent = 'From Smart Apply: edit or download it below'; cs.style.color = '#16a34a'; }
     }
     if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -204,7 +252,7 @@ document.getElementById('logNowBtn').addEventListener('click', async (event) => 
   button.textContent = 'Log It';
 
   if (result.error) {
-    setStatus('⚠️ ' + result.error + ' Add it manually in the tracker.', 'info');
+    setStatus('' + result.error + ' Add it manually in the tracker.', 'info');
     chrome.tabs.create({ url: chrome.runtime.getURL('tracker.html') });
     logBar.style.display = 'none';
     return;
@@ -243,6 +291,6 @@ document.getElementById('tailorCLFillBtn').addEventListener('click', async () =>
     args: [text]
   });
   const orig = btn.textContent;
-  btn.textContent = '✅ Filled';
+  btn.textContent = 'Filled';
   setTimeout(() => { btn.textContent = orig; }, 2000);
 });

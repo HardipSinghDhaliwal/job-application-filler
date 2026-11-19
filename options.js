@@ -174,7 +174,7 @@ function renderCertList() {
     row.className = 'pdf-stored';
     row.style.display = 'flex';
     row.innerHTML = `
-      <span class="pdf-stored-icon">📜</span>
+      <span class="pdf-stored-icon"></span>
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cert.name}</span>
       <span style="font-size:11px;color:var(--ink-secondary);margin-right: var(--sp-2);">${Math.round(cert.base64.length * 0.75 / 1024)} KB</span>
       <button class="btn-danger-sm" data-idx="${i}">Remove</button>`;
@@ -318,7 +318,7 @@ function renderConnectedAccounts(accounts) {
   noMsg.style.display = 'none';
   list.innerHTML = accounts.map((acc, i) => `
     <div style="display:flex;align-items:center;gap: var(--sp-3);padding: var(--sp-3) var(--sp-3);background:#f8f8f8;border:1px solid var(--hairline);border-radius: var(--r-md);">
-      <span style="font-size:16px;">📧</span>
+      <span style="font-size:16px;"></span>
       <div style="flex:1;">
         <div style="font-size:13px;font-weight:600;">${acc.email}</div>
         ${acc.name && acc.name !== acc.email ? `<div style="font-size:11px;color:var(--ink-secondary);">${acc.name}</div>` : ''}
@@ -339,14 +339,14 @@ document.getElementById('addAccountBtn').addEventListener('click', async () => {
   const statusEl = document.getElementById('addAccountStatus');
   const btn = document.getElementById('addAccountBtn');
   btn.disabled = true;
-  btn.textContent = '⏳ Connecting...';
+  btn.textContent = 'Connecting...';
   statusEl.textContent = '';
 
   let result;
   try {
     result = await chrome.runtime.sendMessage({ type: 'DETECT_GMAIL_ACCOUNT' });
   } catch (e) {
-    statusEl.textContent = '❌ ' + e.message;
+    statusEl.textContent = '' + e.message;
     statusEl.style.color = '#b91c1c';
     btn.disabled = false; btn.textContent = '+ Connect Account'; return;
   }
@@ -354,7 +354,7 @@ document.getElementById('addAccountBtn').addEventListener('click', async () => {
   btn.disabled = false; btn.textContent = '+ Connect Account';
 
   if (result.error) {
-    statusEl.textContent = '❌ ' + result.error;
+    statusEl.textContent = '' + result.error;
     statusEl.style.color = '#b91c1c'; return;
   }
 
@@ -362,13 +362,13 @@ document.getElementById('addAccountBtn').addEventListener('click', async () => {
     const accounts = d.gmailAccounts || [];
     // Avoid duplicates
     if (accounts.some(a => a.email === result.email)) {
-      statusEl.textContent = `⚠️ ${result.email} is already connected.`;
+      statusEl.textContent = `${result.email} is already connected.`;
       statusEl.style.color = '#92400e'; return;
     }
     accounts.push({ email: result.email, name: result.name, isDefault: accounts.length === 0 });
     save({ gmailAccounts: accounts }).then(() => {
       renderConnectedAccounts(accounts);
-      statusEl.textContent = `✅ Connected ${result.email}`;
+      statusEl.textContent = `Connected ${result.email}`;
       statusEl.style.color = '#16a34a';
     });
   });
@@ -422,7 +422,7 @@ document.getElementById('exportBtn').addEventListener('click', () => {
     URL.revokeObjectURL(url);
 
     const s = document.getElementById('backupStatus');
-    s.textContent = '✅ Exported! Save that file somewhere safe.';
+    s.textContent = 'Exported! Save that file somewhere safe.';
     s.style.color = '#16a34a';
   });
 });
@@ -442,7 +442,7 @@ document.getElementById('importFile').addEventListener('change', (e) => {
     try {
       data = JSON.parse(ev.target.result);
     } catch (_) {
-      s.textContent = '❌ Invalid file — must be a .json backup file.';
+      s.textContent = 'Invalid file — must be a .json backup file.';
       s.style.color = '#b91c1c'; return;
     }
 
@@ -450,7 +450,7 @@ document.getElementById('importFile').addEventListener('change', (e) => {
     // must not be able to write sync sessions, the crypto verifier or any
     // other internal key.
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      s.textContent = '❌ Invalid file — must be a .json backup file.';
+      s.textContent = 'Invalid file — must be a .json backup file.';
       s.style.color = '#b91c1c'; return;
     }
     const allowed = new Set(ALL_KEYS);
@@ -459,7 +459,7 @@ document.getElementById('importFile').addEventListener('change', (e) => {
     for (const [k, v] of Object.entries(data)) (allowed.has(k) ? (patch[k] = v) : skipped.push(k));
     save(patch).then(() => {
       // Reload page to reflect imported values
-      s.textContent = `✅ Data imported!${skipped.length ? ` Ignored ${skipped.length} unknown field${skipped.length > 1 ? 's' : ''}.` : ''} Reloading settings...`;
+      s.textContent = `Data imported!${skipped.length ? ` Ignored ${skipped.length} unknown field${skipped.length > 1 ? 's' : ''}.` : ''} Reloading settings...`;
       s.style.color = '#16a34a';
       setTimeout(() => location.reload(), 1200);
     });
@@ -495,16 +495,16 @@ document.getElementById('saveBtn').addEventListener('click', () => {
 
   chrome.storage.local.get('pdfBase64', (stored) => {
     if (!data.resume && !stored.pdfBase64 && !data.baseResumeTex) {
-      status.textContent = '❌ Please paste your LaTeX source or resume text, or upload a resume PDF.';
+      status.textContent = 'Please paste your LaTeX source or resume text, or upload a resume PDF.';
       status.className = 'error'; return;
     }
     save(data).then(() => {
       if (data.baseResumeTex) syncFromTex();
       if (missing.length) {
-        status.textContent = '✅ Saved — but add an API key for: ' + missing.join(', ');
+        status.textContent = 'Saved — but add an API key for: ' + missing.join(', ');
         status.className = 'error';
       } else {
-        status.textContent = '✅ Saved!';
+        status.textContent = 'Saved!';
         status.className = 'success';
       }
       setTimeout(() => { status.textContent = ''; }, 4000);
@@ -573,7 +573,7 @@ async function syncFromTex() {
     status.textContent = '✓ PDF built from your LaTeX source and ready to upload.';
     status.style.color = 'var(--success)';
   } else {
-    status.textContent = '⚠ PDF not built yet. ' + ((r && r.error) || 'No response.') + ' It retries when you save or reopen Settings.';
+    status.textContent = 'PDF not built yet. ' + ((r && r.error) || 'No response.') + ' It retries when you save or reopen Settings.';
     status.style.color = 'var(--danger)';
   }
 }

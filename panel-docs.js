@@ -8,7 +8,7 @@
 // ── Grab job listing from current page ───────────────────────────────────────
 async function grabJobFromPage(targetTextareaId, btnEl) {
   const originalText = btnEl.textContent;
-  btnEl.textContent = '⏳';
+  btnEl.textContent = '';
   btnEl.disabled = true;
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -187,7 +187,7 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
     }
     result = best;
   } catch (e) {
-    btnEl.textContent = '❌ Failed';
+    btnEl.textContent = 'Failed';
     btnEl.disabled = false;
     setTimeout(() => { btnEl.textContent = originalText; }, 2000);
     return;
@@ -195,7 +195,7 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
 
   const combined = [result.title, result.description].filter(Boolean).join('\n\n').trim();
   if (combined.length < 50) {
-    btnEl.textContent = '⚠️ Nothing found';
+    btnEl.textContent = 'Nothing found';
     btnEl.disabled = false;
     setTimeout(() => { btnEl.textContent = originalText; }, 2000);
     return;
@@ -206,7 +206,7 @@ async function grabJobFromPage(targetTextareaId, btnEl) {
                 : targetTextareaId === 'tailorJobDesc' ? 'savedTailorDesc'
                 : 'savedCoverDesc';
   chrome.storage.local.set({ [saveKey]: combined });
-  btnEl.textContent = '✅ Grabbed!';
+  btnEl.textContent = 'Grabbed!';
   btnEl.disabled = false;
   setTimeout(() => { btnEl.textContent = originalText; }, 2000);
 }
@@ -246,7 +246,7 @@ function renderPopupCerts() {
   const lbl  = document.getElementById('popupCertsLabel');
   if (lbl) lbl.textContent = popupCerts.length ? `(${popupCerts.length} saved)` : '(none saved)';
   if (!popupCerts.length) {
-    list.innerHTML = '<p style="font-size:11px;color:var(--ink-secondary);margin: 0;">No certifications saved — add them in ⚙️ Settings.</p>';
+    list.innerHTML = '<p style="font-size:11px;color:var(--ink-secondary);margin: 0;">No certifications saved — add them in Settings.</p>';
     btn.disabled = true;
     return;
   }
@@ -258,7 +258,7 @@ function renderPopupCerts() {
     const cb = document.createElement('input');
     cb.type = 'checkbox'; cb.checked = true; cb.dataset.idx = i;
     const span = document.createElement('span');
-    span.textContent = '📜 ' + c.name;
+    span.textContent = '' + c.name;
     span.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
     label.appendChild(cb);
     label.appendChild(span);
@@ -407,7 +407,7 @@ async function injectCoverFile(content, filename, mimeType, btnEl) {
     }, args: [b64, filename, mimeType]
   }).catch(() => [{ result: false }]);
   const ok = results.some(r => r.result === true);
-  btnEl.textContent = ok ? '✅ Done!' : '⚠️ No file input';
+  btnEl.textContent = ok ? 'Done!' : 'No file input';
   btnEl.disabled = false;
   setTimeout(() => { btnEl.textContent = orig; }, 2500);
 }
