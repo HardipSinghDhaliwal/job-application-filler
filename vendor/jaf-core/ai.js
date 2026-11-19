@@ -44,7 +44,7 @@
       const o = { key: k, kind: f.kind, question: defang(f.label) };
       if (f.section) o.section = defang(f.section);
       const opt = JafPlan.optionLabels(f);
-      if (opt.length) o.options = opt.map(defang);
+      if (opt.length) o.options = opt.slice(0, 120).map(defang);
       if (f.required) o.required = true;
       if (f.maxLength) o.maxLength = f.maxLength;
       if (f.hint && f.hint.placeholder) o.placeholder = defang(f.hint.placeholder);

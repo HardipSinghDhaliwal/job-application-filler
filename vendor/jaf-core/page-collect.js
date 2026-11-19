@@ -117,15 +117,28 @@
     return '';
   }
 
+  // A label that only names the action ("Attach", "Upload a file") is not the
+  // question; the question is the group heading (Greenhouse: "Resume/CV").
+  const ACTION_ONLY = /^(attach|upload|browse|choose|select|add|drop)( an?| your)?( files?| documents?| here| or drag and drop here)?$/i;
+  function groupLabel(el) {
+    const g = el.closest('[role=group][aria-labelledby],[role=group][aria-label],fieldset');
+    if (!g) return '';
+    if (g.tagName === 'FIELDSET') { const lg = g.querySelector(':scope > legend'); return lg ? textOf(lg) : ''; }
+    return labelledBy(g) || clean(g.getAttribute('aria-label'));
+  }
+
   function labelFor(el, members) {
+    let actionOnly = false;
     if (el.id) {
       const root = el.getRootNode();
       const lab = (root.querySelector ? root.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
       const t = lab && textOf(lab);
-      if (t) return [t, 'label-for'];
+      if (t && !ACTION_ONLY.test(t)) return [t, 'label-for'];
+      if (t) actionOnly = true;
     }
     const wrap = el.closest('label');
-    if (wrap) { const t = textOf(wrap); if (t) return [t, 'label-wrap']; }
+    if (wrap) { const t = textOf(wrap); if (t && !ACTION_ONLY.test(t)) return [t, 'label-wrap']; }
+    if (actionOnly || el.type === 'file') { const g = groupLabel(el); if (g) return [g, 'group']; }
     if (el.getAttribute('aria-labelledby')) { const t = labelledBy(el); if (t) return [t, 'aria-labelledby']; }
     if (el.getAttribute('aria-label')) { const t = clean(el.getAttribute('aria-label')); if (t) return [t, 'aria-label']; }
     const fs = el.closest('fieldset');
@@ -249,6 +262,17 @@
     if (kind === 'select') return el.value ? clean((el.selectedOptions[0] || {}).text) : '';
     if (kind === 'richtext') return clean(el.textContent);
     if (kind === 'combobox' && el.tagName !== 'INPUT') { const t = clean(el.textContent); return /^(select|choose)\b/i.test(t) ? '' : t; }
+    if (kind === 'combobox' && !el.value) {
+      // react-select shows the chosen option next to an empty input
+      // (Greenhouse's phone country: "+1").
+      let box = el;
+      for (let i = 0; i < 5 && box.parentElement; i++) {
+        box = box.parentElement;
+        const sv = box.querySelector('[class*="singleValue"],[class*="single-value"],[class*="multi-value__label"],[data-automation-id="selectedItem"]');
+        if (sv) return clean(sv.textContent);
+      }
+      return '';
+    }
     if (kind === 'file') return el.files && el.files.length ? [...el.files].map(f => f.name).join(', ') : '';
     return String(el.value || '');
   }

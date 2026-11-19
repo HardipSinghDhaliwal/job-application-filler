@@ -8,6 +8,7 @@
 //   host.apply(field, value, hint) → { ok, value, note }       one field
 //   host.read(field)               → current value
 //   host.ai(system, user)          → reply text   (optional; no AI without it)
+//   host.peek(field)               → a dropdown's choices, read by opening it (optional)
 //   host.log(event)                               (optional)
 //   host.control()                 → 'run' | 'pause' | 'stop' (optional)
 //
@@ -30,6 +31,9 @@
   const { JafFacts } = node ? require('./facts') : root.JafCore;
   const { JafPlan } = node ? require('./plan') : root.JafCore;
   const { JafAI } = node ? require('./ai') : root.JafCore;
+  const { JafRules } = node ? require('./rules') : root.JafCore;
+  // Facts answered by typing into a search box rather than picking from a list.
+  const TYPE_TO_SEARCH = new Set(['location', 'city', 'school', 'degree', 'major', 'country', 'state']);
 
   const PACE_MS = 300;          // the candidate's rule: actions at least 300 ms apart
   const MAX_ROUNDS = 4;
@@ -65,11 +69,34 @@
       if (!todo.length) break;
 
       const url = opts.url || (frames[0] && frames[0].url) || '';
+      // Dropdowns with a fixed list show it only when opened: read the
+      // choices first, so answers are matched to the real options. Search
+      // boxes (location, school …) list nothing until typed into: skipped.
+      if (host.peek) {
+        for (const f of todo) {
+          if (f.kind !== 'combobox' || (f.options && f.options.length)) continue;
+          const fact = JafRules.adapterFact(f, url) || ((JafRules.ruleFact(f) || {}).fact);
+          if (TYPE_TO_SEARCH.has(fact)) continue;
+          if ((await waitForTurn(host)) === 'stop') break;
+          try { const o = await host.peek(f); if (o && o.length) f.options = o; } catch (_) {}
+          await sleep(pace);
+        }
+      }
       const p = JafPlan.plan(todo, facts, { url });
       p.needs.forEach(n => needs.set(n.field.id, { ...brief(n.field), reason: n.reason }));
       let fills = p.fills;
 
       if (p.forAI.length && host.ai && !opts.noAI) {
+        // Dropdowns whose choices only appear when opened: read them first,
+        // so the AI picks one of the real options (else nothing matches).
+        if (host.peek) {
+          for (const f of p.forAI) {
+            if (f.kind !== 'combobox' || (f.options && f.options.length)) continue;
+            if ((await waitForTurn(host)) === 'stop') break;
+            try { const o = await host.peek(f); if (o && o.length) f.options = o; } catch (_) {}
+            await sleep(pace);
+          }
+        }
         const prompt = JafAI.buildPrompt(p.forAI, facts, opts);
         log({ type: 'ai', fields: p.forAI.length });
         try {

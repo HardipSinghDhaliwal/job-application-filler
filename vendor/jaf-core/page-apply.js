@@ -241,7 +241,11 @@
       if (!opts.length) {
         if (!isInput) { key(el, 'Escape'); return { ok: false, before, note: 'the list did not open' }; }
         fire(el, 'change'); el.blur();
-        return { ok: true, before, value: read(id), unconfirmed: true, note: 'typed; no list appeared to confirm it' };
+        await sleep(150);
+        const kept = read(id);
+        // A dropdown that only takes its own choices drops typed text on blur.
+        if (!kept) return { ok: false, before, note: `the dropdown has no choice matching "${String(value).slice(0, 40)}"` };
+        return { ok: true, before, value: kept, unconfirmed: true, note: 'typed; no list appeared to confirm it' };
       }
       const texts = opts.map(o => clean(o.textContent));
       const i = pickOption(texts, variants);
@@ -253,7 +257,8 @@
       pointerClick(opts[i]);
       await sleep(200);
       const after = read(id);
-      return { ok: !!after && (same(after, texts[i]) || same(after, value) || norm(after).includes(norm(texts[i]).slice(0, 12))), before, value: after };
+      // Some dropdowns show a short form of the choice ("+1" for "United States +1").
+      return { ok: !!after && (same(after, texts[i]) || same(after, value) || norm(after).includes(norm(texts[i]).slice(0, 12)) || norm(texts[i]).includes(norm(after))), before, value: after };
     }
 
     if (kind === 'richtext') {
@@ -328,6 +333,24 @@
     if (!el) return [];
     return listOptions(el, null).map(o => ({ text: clean(o.textContent), rect: rectOf(o) }));
   }
+  // Open a dropdown, read its choices, close it again. Nothing is chosen.
+  // Greenhouse/react-select lists exist only while open, so this is how the
+  // AI gets the real options to pick from.
+  async function peekOptions(id) {
+    const el = members(id)[0];
+    if (!el || kindOf(el) !== 'combobox') return [];
+    const already = new Set(visibleOptions());
+    el.scrollIntoView({ block: 'center' });
+    pointerClick(el);
+    if (el.tagName === 'INPUT') key(el, 'ArrowDown');
+    const opts = await waitOptions(el, already, 1200);
+    const texts = [...new Set(opts.map(o => clean(o.textContent)).filter(t => t && !/^(no options|loading|type to search)/i.test(t)))].slice(0, 300);
+    key(el, 'Escape');
+    if (el.blur) el.blur();
+    await sleep(80);
+    return texts;
+  }
+
   function clickButton(btnId) {
     const b = deepAll(document, '[data-jaf-btn]').find(x => x.getAttribute('data-jaf-btn') === btnId);
     if (!b) return false;
@@ -339,5 +362,5 @@
     return b ? rectOf(b) : null;
   }
 
-  Object.assign(P, { apply, read, restore, locate, focusForTyping, commit, options, clickButton, buttonRect });
+  Object.assign(P, { apply, read, restore, locate, focusForTyping, commit, options, peekOptions, clickButton, buttonRect });
 })();

@@ -79,6 +79,12 @@
         if (s.error && factName === 'location' && optionLabels(field).length) {
           for (const alt of [facts.country, facts.stateFull]) { if (!alt) continue; const t = shape(field, alt, factName); if (!t.error) { s = t; break; } }
         }
+        // The profile has the fact but not in this form's words ("Yes" vs "I am
+        // authorized to work … for any employer"): the AI, with the real
+        // choices and the candidate's own words, picks the option. Never for
+        // sensitive facts, which do not go to the AI.
+        const yesNo = !Array.isArray(raw) && JafMatch.pickOption(['Yes', 'No'], String(raw)) >= 0;
+        if (s.error && yesNo && optionLabels(field).length && !JafFacts.isSensitive(factName) && field.kind !== 'checkbox') { forAI.push(field); continue; }
         if (s.error) { needs.push({ field, reason: s.error, fact: factName }); continue; }
         fills.push({ field, value: s.value, source, fact: factName, confidence: 1, local: JafFacts.isLocal(factName), sensitive: JafFacts.isSensitive(factName) });
         continue;
