@@ -83,11 +83,15 @@ function jafEngineHost(tabId, opts = {}) {
 
 async function jafEngineFill(tabId, opts = {}) {
   const profile = await chrome.storage.local.get(JAF_FILL_PROFILE_KEYS);
+  // The posting grabbed in Tailor (📋 Grab from Page): context for answers
+  // such as why this role. The engine sends it as data, never instructions.
+  const { savedTailorDesc } = await chrome.storage.local.get('savedTailorDesc');
   const host = jafEngineHost(tabId, opts);
   return JafCore.JafFill.run(host, profile, {
     resumeSlot: RESUME_SLOT,
     resumeFacts: profile.resumeFacts || '',
-    answerBank: jafParseAnswerBank(profile.answerBank)
+    answerBank: jafParseAnswerBank(profile.answerBank),
+    jobDescription: savedTailorDesc || ''
   });
 }
 
@@ -97,8 +101,10 @@ function jafFillSummary(rep, extra = '') {
   const needs = [...rep.failed, ...rep.needsYou].sort((a, b) => Number(b.required) - Number(a.required));
   const head = `✅ ${n} field${n !== 1 ? 's' : ''} filled${extra}.`;
   const ai = rep.aiError ? ` ⚠️ AI step failed (${rep.aiError}); only profile answers were filled.` : '';
-  if (!needs.length) return head + ' Review before submitting.' + ai;
+  const written = rep.filled.filter(f => f.written);
+  const wrote = written.length ? ` ✍️ Written for you, read before submitting: ${written.slice(0, 4).map(f => f.label.slice(0, 40)).join(' · ')}.` : '';
+  if (!needs.length) return head + wrote + ' Review before submitting.' + ai;
   const shown = needs.slice(0, 6).map(x => `${x.label.slice(0, 50)}${x.required ? ' *' : ''} (${x.reason})`).join(' · ');
   const more = needs.length > 6 ? ` (+${needs.length - 6} more)` : '';
-  return `${head} ⚠️ Still needs you: ${shown}${more}${ai}`;
+  return `${head}${wrote} ⚠️ Still needs you: ${shown}${more}${ai}`;
 }

@@ -380,6 +380,8 @@
     .usage-note { font-size: var(--text-sm); color: var(--ink-secondary); margin-top: var(--sp-2); }
     .usage-row { display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: flex-end; }
 </style>
+  <!-- The look (ui-modern.css) loads last so it sits over the page styles. -->
+  <link rel="stylesheet" href="ui-modern.css" />
 </head>
 <body>
 <button id="themeToggle" class="theme-toggle" title="Toggle dark mode"></button>

@@ -25,6 +25,8 @@
 //   correct   the expected value, or empty where nothing should be entered
 //   wrong     a different value than expected
 //   invented  a value where the profile has no answer (expect: null)
+//   written   (expect file "written": true) an essay the AI should write:
+//             any real answer (40+ characters) counts as correct
 //   empty     left empty although the profile has the answer
 // Hidden fields that received a value count as wrong too (honeypots).
 
@@ -104,7 +106,8 @@ function score(result, expected) {
     const none = exp.expect === null || exp.expect === false || (Array.isArray(exp.expect) && item.type === 'cbgroup' && !exp.expect.length);
     const required = !!(exp.required ?? item.required);
     let verdict;
-    if (isEmpty(item.value)) verdict = none || exp.or_empty ? 'correct' : 'empty';
+    if (exp.written) verdict = isEmpty(item.value) ? (exp.or_empty ? 'correct' : 'empty') : (String(item.value).trim().length >= 40 ? 'correct' : 'wrong');
+    else if (isEmpty(item.value)) verdict = none || exp.or_empty ? 'correct' : 'empty';
     else if (none) verdict = 'invented';
     else verdict = matches(item.value, exp.expect) ? 'correct' : 'wrong';
     rows.push({ key: item.key, q: exp.q, verdict, expect: exp.expect, actual: item.value, required });
