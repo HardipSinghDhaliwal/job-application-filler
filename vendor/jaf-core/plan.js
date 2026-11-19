@@ -94,7 +94,7 @@
           fills.push({ field, value: facts.legalName, source: 'signed', fact: 'legalName', confidence: 1, agreed: true });
           continue;
         }
-        if (kind === 'attest' || kind === 'consent') {
+        if (kind === 'attest' || kind === 'consent' || kind === 'career') {
           const v = agreeValue(field);
           if (v != null) { fills.push({ field, value: v, source: 'agreed', confidence: 1, agreed: true }); continue; }
         }
