@@ -351,6 +351,32 @@
     return texts;
   }
 
+  // Agreements some sites lock until the text above them is scrolled to the
+  // end (Tesla's self-identification disclosure): scroll those boxes, as a
+  // reader would, so the checkbox unlocks. Returns how many were scrolled.
+  const AGREE_LABEL = /acknowledg|i have read|read and understood|i agree|agree to|i certify|i accept|consent/i;
+  async function unlockAgreements() {
+    const locked = deepAll(document, 'input[type=checkbox]:disabled,[role=checkbox][aria-disabled="true"]')
+      .filter(cb => AGREE_LABEL.test(optionLabel(cb) || ''));
+    let n = 0;
+    for (const cb of locked) {
+      const scope = cb.closest('fieldset,section,form,[role=group]') || document.body;
+      const boxes = [...scope.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+      for (const b of boxes) {
+        for (let y = b.scrollTop; y < b.scrollHeight; y += Math.max(200, b.clientHeight)) {
+          b.scrollTop = y;
+          b.dispatchEvent(new Event('scroll'));
+          await sleep(40);
+        }
+        b.scrollTop = b.scrollHeight;
+        b.dispatchEvent(new Event('scroll'));
+        n++;
+      }
+    }
+    if (n) await sleep(300);
+    return n;
+  }
+
   function clickButton(btnId) {
     const b = deepAll(document, '[data-jaf-btn]').find(x => x.getAttribute('data-jaf-btn') === btnId);
     if (!b) return false;
@@ -362,5 +388,5 @@
     return b ? rectOf(b) : null;
   }
 
-  Object.assign(P, { apply, read, restore, locate, focusForTyping, commit, options, peekOptions, clickButton, buttonRect });
+  Object.assign(P, { apply, read, restore, locate, focusForTyping, commit, options, peekOptions, unlockAgreements, clickButton, buttonRect });
 })();
