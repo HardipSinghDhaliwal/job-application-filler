@@ -75,10 +75,15 @@ async function runV158(page) {
   const forAI = aiFields.filter(f => !ssn.has(f)).map(({ frameId, ...f }) => f);
   if (ai && forAI.length) {
     const ctx = worker();
-    vm.runInContext(old.profileBuilder, ctx, { filename: 'v158/profile-builder.js' });
+    // v1.58's profileText (with its old defaults), in its own scope: the
+    // current profile-builder.js already declared the same constants.
+    vm.runInContext(`(function () {\n${old.profileBuilder}\n;globalThis.profileText = profileText; globalThis.isSsnField = isSsnField; })();`, ctx, { filename: 'v158/profile-builder.js' });
     vm.runInContext(old.bgFill, ctx, { filename: 'v158/bg-fill.js' });
-    const res = await ctx.handleFillForm({ ...PROFILE, ...ai }, forAI, '');
-    if (res && res.error) throw new Error(res.error);
+    let res;
+    try { res = await ctx.handleFillForm({ ...PROFILE, ...ai }, forAI, ''); }
+    catch (e) { res = { error: e.message }; }
+    // v1.58 showed this as an error and filled nothing more: score it that way.
+    if (res && res.error) return { collected: fields.length, autoAnswered: Object.keys(elig).length, aiRan: true, aiError: res.error };
     aiRan = true;
     const map = {};
     aiFields.forEach(f => { const v = (res.data || {})[String(f.idx)]; if (v && v !== '__SKIP__') map[String(f.idx)] = v; });
