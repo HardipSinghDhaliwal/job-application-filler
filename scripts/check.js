@@ -4,6 +4,7 @@
 // 2. manifest.json parses
 // 3. every file the extension loads exists: manifest paths, <script src> in
 //    each HTML page, and the worker's importScripts list
+// 4. vendor/jaf-core matches its manifest (scripts/sync-core.js)
 // Exit code 1 on any failure.
 
 const fs = require('fs');
@@ -61,9 +62,12 @@ const bg = fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8');
 const imports = (bg.match(/importScripts\(([\s\S]*?)\)/) || [])[1] || '';
 for (const m of imports.matchAll(/'([^']+)'/g)) need(m[1], 'background.js importScripts');
 
+// 4. the shared engine copy
+problems.push(...require('./sync-core').verify());
+
 if (problems.length) {
   console.error(problems.join('\n'));
   console.error(`\n✖ ${problems.length} problem(s)`);
   process.exit(1);
 }
-console.log(`✔ ${js.length} JS files pass node --check; manifest parses; every referenced file exists`);
+console.log(`✔ ${js.length} JS files pass node --check; manifest parses; every referenced file exists; vendor/jaf-core matches its manifest`);

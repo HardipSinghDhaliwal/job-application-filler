@@ -1,41 +1,11 @@
-// panel-wiring-5.js — event wiring and startup code (// ── Main fill action ───────────────────────────────────── …)
-//
-// Part of the side panel (popup.html). Moved verbatim from popup.js in v1.56.0;
-// the panel files share one global scope and load in the order popup.html
-// lists them: declarations first, then the wiring in its original order.
-
-// ── Main fill action ──────────────────────────────────────────────────────────
+// panel-wiring-5.js — event wiring and startup code (// ── Main fill action ──────────────────────────────────────────────────────────
+// The shared engine (panel-fill.js → vendor/jaf-core) fills what the saved
+// profile answers, asks the AI only about the rest, and lists everything it
+// left empty. It never guesses, never ticks consents, never submits.
 fillBtn.addEventListener('click', async () => {
-  const PROFILE_KEYS = [
-    'apiKey','geminiKey','groqKey','cerebrasKey','openrouterKey','deepseekKey','cerebrasModel','openrouterModel','deepseekModel','aiProvider','fastProvider','qualityProvider',
-    // Basic
-    'fullName','email','phone','linkedin',
-    'streetAddress','city','state','zipCode','country','location','county',
-    'jobTitle','yearsExp','salary','workAuth','portfolio','resume','instructions',
-    'certNames','baseResumeTex',
-    // Legal name & ID
-    'legalFirstName','middleName','legalLastName','suffix',
-    'dateOfBirth','ssn',
-    'secondaryPhone','secondaryPhoneType',
-    'driversLicenseNumber','driversLicenseExpiry',
-    'referralSource','referralName','availableStartDate',
-    // Education
-    'institutionType','institutionName','institutionCity','institutionState',
-    'degree','graduationYear','major','minor','gpa','graduated',
-    // Eligibility
-    'isOver18','hasTransportation','hasDriversLicense',
-    'willingOvertime','willingWeekends','willingRelocate','willingTravel',
-    'canLift','willingBackgroundCheck','willingDrugTest',
-    'schedulePreference','felonyRecord','felonyDetails','smsConsent','languages',
-    // Voluntary
-    'gender','ethnicity','race','veteranStatus','disabilityStatus',
-    'snapBenefits','tanfBenefits','ssiBenefits','unemployed27weeks','vocationalRehab',
-    // PDF
-    'pdfBase64','pdfName','references'
-  ];
-
-  const data = await chrome.storage.local.get(PROFILE_KEYS);
-  const provider = data.aiProvider || 'gemini';
+  const data = await chrome.storage.local.get(['apiKey', 'geminiKey', 'groqKey', 'aiProvider', 'qualityProvider',
+    'resume', 'pdfBase64', 'baseResumeTex']);
+  const provider = data.qualityProvider || data.aiProvider || 'gemini';
 
   if (provider === 'groq'   && !data.groqKey)   { setStatus('❌ No Groq API key set. Click ⚙️ Settings.', 'error'); return; }
   if (provider === 'gemini' && !data.geminiKey) { setStatus('❌ No Gemini API key set. Click ⚙️ Settings.', 'error'); return; }
@@ -50,7 +20,7 @@ fillBtn.addEventListener('click', async () => {
   const smartApply = smartToggleOn && (savedTailorDesc || '').trim().length > 50;
 
   fillBtn.disabled = true;
-  fillBtn.innerHTML = '<div class="spinner"></div> Scanning page...';
+  fillBtn.innerHTML = '<div class="spinner"></div> Reading the form...';
   setStatus(smartToggleOn && !smartApply
     ? 'ℹ️ Smart Apply skipped — no job description grabbed (✨ Tailor Resume → 📋 Grab from Page). Filling form only...'
     : '🔍 Reading form fields...', smartToggleOn && !smartApply ? 'info' : 'loading');
@@ -67,6 +37,11 @@ fillBtn.addEventListener('click', async () => {
   // Smart Apply runs ENTIRELY in the background worker so it survives the
   // popup closing — kick it off now, in parallel with the form fill
   if (smartApply) {
+    // The same profile the fill used to carry, for tailoring and the cover letter.
+    const fullProfile = await chrome.storage.local.get([...JAF_FILL_PROFILE_KEYS,
+      'apiKey', 'geminiKey', 'groqKey', 'cerebrasKey', 'openrouterKey', 'deepseekKey', 'cerebrasModel', 'openrouterModel',
+      'deepseekModel', 'aiProvider', 'fastProvider', 'qualityProvider', 'resume', 'instructions', 'certNames',
+      'baseResumeTex', 'pdfBase64', 'pdfName', 'references', 'secondaryPhoneType']);
     chrome.storage.local.remove('smartApplyStatus');
     chrome.runtime.sendMessage({
       type: 'SMART_APPLY',
@@ -74,181 +49,33 @@ fillBtn.addEventListener('click', async () => {
       jobDescription: savedTailorDesc.trim(),
       includeResume: document.getElementById('smartResumeChk').checked,
       includeCoverLetter: document.getElementById('smartCLChk').checked,
-      profile: data
+      profile: fullProfile
     }).catch(() => {});
   }
 
-  // ── Collect fields from ALL frames (handles iframes like iCIMS, Workday) ──
-  // Enumerate EVERY frame (iCIMS/Workday embed the form in nested, sometimes
-  // late-loading iframes) and inject per-frame — reaches srcdoc/about:blank
-  // frames that allFrames can miss. Falls back to allFrames if webNavigation
-  // isn't available.
-  const collectEveryFrame = async () => {
-    const ff = [];
-    let frames = null;
-    try { frames = await chrome.webNavigation.getAllFrames({ tabId: tab.id }); } catch (_) {}
-    if (frames && frames.length) {
-      await Promise.all(frames.map(async (fr) => {
-        try {
-          const [res] = await jafExecuteScript({ target: { tabId: tab.id, frameIds: [fr.frameId] }, func: collectFormFields });
-          if (res && res.result && res.result.length) for (const field of res.result) ff.push({ ...field, frameId: fr.frameId });
-        } catch (_) {}
-      }));
-      return { fields: ff, frames: frames.length };
-    }
+  // ── Fill (every frame; forms that finish rendering late get a second look) ──
+  let rep = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await jafExecuteScript({ target: { tabId: tab.id, allFrames: true }, func: collectFormFields });
-      let fc = 0;
-      for (const fr of res) { fc++; if (fr.result && fr.result.length) for (const field of fr.result) ff.push({ ...field, frameId: fr.frameId }); }
-      return { fields: ff, frames: fc };
-    } catch (e) { return { fields: [], frames: 0 }; }
-  };
-
-  // Retry for a couple of seconds while the form finishes rendering.
-  let formFields = [], framesScanned = 0;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const r = await collectEveryFrame();
-    formFields = r.fields; framesScanned = r.frames;
-    if (formFields.length) break;
-    if (attempt < 3) {
-      setStatus(`🔍 Waiting for the form to load… (${framesScanned} frame${framesScanned !== 1 ? 's' : ''} scanned)`, 'loading');
-      await new Promise((res) => setTimeout(res, 800));
-    }
-  }
-
-  if (formFields.length === 0) {
-    setStatus(`⚠️ No fillable fields found after scanning ${framesScanned} frame${framesScanned !== 1 ? 's' : ''}. Make sure you're on the actual application form (not the listing) and the fields are visible, then try again.`, 'info');
-    resetBtn(); return;
-  }
-
-  // ── Accessibility-tree enrichment (best-effort: adds axLabel/axRole) ──
-  let axInfo = { enriched: 0 };
-  try { axInfo = await enrichFieldsWithAX(tab.id, formFields); } catch (_) {}
-
-  // ── Step 1: Auto-fill eligibility questions (no AI needed) ───────────────
-  // Split fields into eligibility (deterministic yes/no) and AI fields
-  const ELIGIBILITY_KEYWORDS = [
-    '18', 'age', 'legal age', 'of age',
-    'transport', 'commut', 'reliable transportation',
-    'background check', 'background screen', 'drug screen', 'drug test',
-    'work authoriz', 'right to work', 'authorized to work', 'legally authorized',
-    'u.s. citizen', 'work in the us', 'work in the united states',
-    'citizen', 'permanent resident',
-    'willing to relocat', 'willing to travel',
-    'lift', 'physical', 'stand for',
-    'equal opportunity', 'handbook', 'policy', 'policies',
-    'overtime', 'weekends', 'flexible hours', 'shift',
-    'social security', 'valid driver', 'driver\'s license'
-  ];
-
-  // Consent/acknowledgment checkboxes — check them client-side, no AI needed
-  const CONSENT_KEYWORDS = [
-    'acknowledge', 'agree', 'certify', 'consent', 'disclosure',
-    'terms', 'authorize', 'i have read', 'confirm'
-  ];
-
-  const eligibilityFields = []; // handled client-side
-  const aiFields = [];           // sent to AI
-
-  for (const field of formFields) {
-    const labelLow = (field.label || '').toLowerCase();
-    const isEligibility = field.type === 'radio' &&
-      field.options?.some(o => /^yes$/i.test(o.trim())) &&
-      ELIGIBILITY_KEYWORDS.some(kw => labelLow.includes(kw));
-    const isConsentCheckbox = field.type === 'checkbox' &&
-      CONSENT_KEYWORDS.some(kw => labelLow.includes(kw));
-    if (isEligibility || isConsentCheckbox) {
-      eligibilityFields.push(field);
-    } else {
-      aiFields.push(field);
-    }
-  }
-
-  // Apply eligibility answers directly (pick the "Yes" option / check the box)
-  let autoFilled = 0;
-  if (eligibilityFields.length > 0) {
-    // Group by frameId
-    const eligFrameMap = {};
-    for (const field of eligibilityFields) {
-      if (!eligFrameMap[field.frameId]) eligFrameMap[field.frameId] = {};
-      const value = field.type === 'checkbox'
-        ? 'true'
-        : (field.options.find(o => /^yes$/i.test(o.trim())) || 'Yes');
-      eligFrameMap[field.frameId][String(field.idx)] = value;
-    }
-    for (const [frameId, fillMap] of Object.entries(eligFrameMap)) {
-      try {
-        const [res] = await jafExecuteScript({
-          target: { tabId: tab.id, frameIds: [parseInt(frameId)] },
-          func: applyFills,
-          args: [fillMap]
-        });
-        autoFilled += res.result || 0;
-      } catch (_) {}
-    }
-  }
-
-  // ── Step 2: Send remaining fields to AI ──────────────────────────────────
-  fillBtn.innerHTML = '<div class="spinner"></div> Asking AI...';
-  setStatus(`🤖 Found ${formFields.length} fields (${autoFilled} auto-answered${axInfo.enriched ? ', ' + axInfo.enriched + ' AX-labeled' : ''}) — asking AI...`, 'loading');
-  setProgress(50);
-
-  // SSN never goes to an AI provider: fill it here from the saved SSN, or
-  // leave it for you (listed under "Still needs you"). profile-builder.js.
-  const ssnFields = aiFields.filter(f => isSsnField(f));
-  const ssnFills = ssnLocalFills(ssnFields, data.ssn);
-  const ssnLeft = ssnFields.filter(f => !(String(f.idx) in ssnFills)).map(f => f.label || 'Social Security number');
-
-  // Strip frameId before sending to AI (not needed in prompt)
-  const fieldsForAI = aiFields.filter(f => !ssnFields.includes(f)).map(({ frameId, ...f }) => f);
-
-  let fills = { data: {} };
-  if (fieldsForAI.length > 0) {
-    try {
-      fills = await chrome.runtime.sendMessage({
-        type: 'FILL_FORM',
-        profile: data,
-        fields: fieldsForAI,
-        jobDescription: savedTailorDesc || ''
+      rep = await jafEngineFill(tab.id, {
+        onStep: (e) => {
+          if (e.type === 'collect') { setProgress(30); setStatus(`🔍 Found ${e.fields} field${e.fields !== 1 ? 's' : ''} in ${e.frames} frame${e.frames !== 1 ? 's' : ''}...`, 'loading'); }
+          if (e.type === 'ai') { setProgress(50); fillBtn.innerHTML = '<div class="spinner"></div> Asking AI...'; setStatus(`🤖 Asking the AI about ${e.fields} question${e.fields !== 1 ? 's' : ''} the profile does not cover...`, 'loading'); }
+          if (e.type === 'filled') { setProgress(75); fillBtn.innerHTML = '<div class="spinner"></div> Filling fields...'; }
+        }
       });
     } catch (e) {
-      setStatus('❌ Error calling AI: ' + e.message, 'error');
-      resetBtn(); return;
+      setStatus('❌ Fill failed: ' + e.message, 'error'); resetBtn(); return;
     }
-
-    if (fills.error) {
-      setStatus('❌ ' + fills.error, 'error');
-      resetBtn(); return;
-    }
+    if (rep.filled.length || rep.needsYou.length || rep.failed.length) break;
+    setStatus('🔍 Waiting for the form to load…', 'loading');
+    await new Promise((res) => setTimeout(res, 900));
   }
-
-  fills.data = Object.assign({}, fills.data, ssnFills);
-
-  setProgress(85);
-  fillBtn.innerHTML = '<div class="spinner"></div> Filling fields...';
-  setStatus('⚡ Filling fields...', 'loading');
-
-  // ── Apply AI fills frame by frame ─────────────────────────────────────────
-  // Group fill indices by frameId
-  const frameMap = {}; // frameId -> { localIdx -> value }
-  aiFields.forEach((field) => {
-    const val = fills.data[String(field.idx)];
-    if (!val || val === '__SKIP__') return;
-    if (!frameMap[field.frameId]) frameMap[field.frameId] = {};
-    frameMap[field.frameId][String(field.idx)] = val;
-  });
-
-  let totalFilled = autoFilled;
-  for (const [frameId, fillMap] of Object.entries(frameMap)) {
-    try {
-      const [res] = await jafExecuteScript({
-        target: { tabId: tab.id, frameIds: [parseInt(frameId)] },
-        func: applyFills,
-        args: [fillMap]
-      });
-      totalFilled += res.result || 0;
-    } catch (_) { /* frame may have navigated away */ }
+  if (!rep.filled.length && !rep.needsYou.length && !rep.failed.length) {
+    setStatus('⚠️ No fillable fields found. Make sure you are on the application form itself (not the listing) and the fields are visible, then try again.', 'info');
+    resetBtn(); return;
   }
+  const totalFilled = rep.filled.length;
 
   // ── Inject stored PDF into file upload inputs ─────────────────────────────
   // (skipped in Smart Apply — the tailored compiled resume is uploaded instead)
@@ -271,28 +98,12 @@ fillBtn.addEventListener('click', async () => {
     } catch (_) {}
   }
 
-  // ── Post-fill check: which required fields are still empty? ───────────────
-  let unfilled = [];
-  try {
-    const reportResults = await jafExecuteScript({
-      target: { tabId: tab.id, allFrames: true },
-      func: reportEmptyRequired
-    });
-    unfilled = [...new Set(reportResults.flatMap(r => r.result || []))];
-  } catch (_) {}
-  unfilled = [...new Set([...ssnLeft, ...unfilled])];
-
   setProgress(100);
   const pdfNote = pdfFilled ? ' + resume PDF uploaded' : '';
-  const warnNote = (fills && fills.warning) ? ` ⚠️ ${fills.warning}` : '';
-  countBadge.textContent = `${totalFilled} field${totalFilled !== 1 ? 's' : ''} filled${pdfNote}`;
-  if (unfilled.length) {
-    const shown = unfilled.slice(0, 6).join(' · ');
-    const more = unfilled.length > 6 ? ` (+${unfilled.length - 6} more)` : '';
-    setStatus(`✅ ${totalFilled} filled${pdfNote}. ⚠️ Still needs you: ${shown}${more}${warnNote}`, 'info');
-  } else {
-    setStatus(`✅ Done! ${totalFilled} field${totalFilled !== 1 ? 's' : ''} filled${pdfNote}. Review before submitting.${warnNote}`, warnNote ? 'info' : 'success');
-  }
+  const needCount = rep.needsYou.length + rep.failed.length;
+  countBadge.textContent = `${totalFilled} filled${needCount ? ` · ${needCount} need you` : ''}${pdfNote}`;
+  const summary = jafFillSummary(rep, pdfNote);
+  setStatus(summary, needCount || rep.aiError ? 'info' : 'success');
 
   // ── Smart Apply: background worker handles tailor/compile/upload; show progress ──
   if (smartApply) {
@@ -305,8 +116,7 @@ fillBtn.addEventListener('click', async () => {
           s.clOff ? '✍️ cover letter off' : (s.clSkipped ? '✍️ no cover-letter field (skipped)' : (s.clUploaded ? '✍️ cover letter uploaded' : '✍️ cover letter NOT uploaded'))
         ];
         const errNote = s.errors && s.errors.length ? ` (${s.errors.join('; ')})` : '';
-        const warn = unfilled.length ? ` ⚠️ Still needs you: ${unfilled.slice(0, 4).join(' · ')}` : '';
-        setStatus(`🚀 Smart Apply done: ${totalFilled} filled · ${notes.join(' · ')}${errNote}.${warn}`,
+        setStatus(`🚀 Smart Apply done · ${notes.join(' · ')}${errNote}. ${summary}`,
           (s.errors && s.errors.length) || !s.resumeUploaded ? 'info' : 'success');
       } else if (s.state === 'error') {
         setStatus('❌ Smart Apply failed: ' + s.error, 'error');

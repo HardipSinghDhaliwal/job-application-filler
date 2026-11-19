@@ -25,7 +25,7 @@ window.__jafProbe = (function () {
     const rects = el.getClientRects();
     if (!rects.length) return false;
     const r = rects[0];
-    if (r.width < 2 || r.height < 2 || r.right < 0 || r.bottom < 0) return false;
+    if (r.width < 2 || r.height < 2 || r.right + scrollX < 0 || r.bottom + scrollY < 0) return false;   // page, not viewport, coordinates
     for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
       const s = getComputedStyle(n);
       if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return false;

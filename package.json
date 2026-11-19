@@ -1,6 +1,6 @@
 {
   "name": "job-application-filler",
-  "version": "1.58.0",
+  "version": "1.59.0",
   "private": true,
   "description": "AI Job Application Filler (Chrome MV3 extension). No build step: the folder loads as is.",
   "scripts": {
@@ -8,7 +8,8 @@
     "check": "node scripts/check.js",
     "lint": "eslint .",
     "verify": "npm run check && npm run lint && npm test",
-    "baseline": "node tests/baseline/run.js"
+    "baseline": "node tests/baseline/run.js",
+    "sync-core": "node scripts/sync-core.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -179,7 +179,7 @@ background.js            Service worker entry: importScripts list, side panel, P
   bg-common.js           resume source per the switch, deAiDashes, enforceLimit, parseJSON, untrusted(), banned vocab
   bg-providers.js        callProvider + OpenAI-compatible / Claude / Groq / Gemini callers
   bg-analyze.js          job-fit scoring (handleAnalyzeJob, also used by job-scan.js)
-  bg-fill.js             form fill prompt + handleFillForm
+  bg-fill.js             relays the fill engine's AI prompt (JAF_AI → handleEngineAI)
   bg-writing.js          cover letter, SOQ, application email, follow-up
   bg-tailor.js           resume tailoring rules + handleTailorResume + splitTailorReport
   bg-latex.js            LaTeX compile (cache/retry/diagnosis) + base resume PDF
@@ -198,12 +198,18 @@ Shared (worker + pages)
 popup.html               Side panel. Scripts, in order: panel-context, latex-guard, resume-check,
                          tailor-instructions(+ -ui), profile-builder, history, resume-source, storage,
                          docgen, page-inject, panel-state, panel-core, panel-docs, panel-tailor-check,
-                         panel-inject-collect, panel-inject-apply, panel-wiring-1..5, theme
+                         vendor/jaf-core (match, facts, rules, plan, ai, fill), panel-fill,
+                         panel-wiring-1..5, theme
+  panel-fill.js          Fill: host for the shared engine (every frame, AI via the worker)
+vendor/jaf-core/         shared fill engine, copied from the jaf-core repo by npm run sync-core
+                         (hash-checked by npm run check; edit jaf-core, never the copy).
+                         page-collect.js + page-apply.js are injected into job pages.
   panel-state.js         top-level element handles + state (all let/const; loads before any function runs)
   panel-*.js             the old popup.js, moved verbatim (functions first, wiring in original order)
 options.html / .js       Settings     tracker.html / .js   tracker     job-search.html / .js   careers scan
 content.js               LinkedIn / Indeed Easy Apply detection
-tests/                   npm test (node:test): *.test.js; tailor-test.html runs in the extension
+tests/                   npm test (node:test): *.test.js; tailor-test.html runs in the extension;
+                         npm run baseline: fill accuracy before (v1.58) and after on tests/fixtures/baseline
 Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobright-apply.js
 ```
 
