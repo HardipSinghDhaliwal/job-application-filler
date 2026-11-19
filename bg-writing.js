@@ -3,13 +3,20 @@
 // Part of the service worker: background.js loads it with importScripts.
 // Moved verbatim from background.js in v1.56.0.
 
-async function handleCoverLetter(profile, jobDescription, style = 'A') {
+async function handleCoverLetter(profile, jobDescription, style = 'A', instructions = '') {
   const provider = profile.qualityProvider || profile.aiProvider || 'gemini';
+  // The candidate's own updates from the Tailor instructions box (a new job,
+  // a certification…): facts, and newer than the resume. Formatting notes in
+  // the box are meant for the resume and are ignored here.
+  const instr = JafInstr.clean(instructions || '');
+  const updates = instr
+    ? `\n\n=== CANDIDATE UPDATES (written by the candidate; true, and newer than the resume) ===\n${instr}\n=== END CANDIDATE UPDATES ===\nUse the facts stated in CANDIDATE UPDATES (for example a new current job: it is the current role, the resume's older role is not). Ignore anything there about resume layout, length or formatting. Add nothing the candidate did not write.`
+    : '';
 
   // Both styles obey one strict hiring-manager rubric; they differ only in how P1 opens.
-  const RUBRIC = `${profileText(profile, 'coverLetter')}
+  const RUBRIC = `${profileText(profile, 'coverLetter')}${updates}
 
-Write ONE cover letter for the job below, using ONLY facts from the candidate profile and resume above. Output the finished letter ONLY — plain text, ready to paste. No headings, no preamble, no notes, no validation report, no commentary of any kind.
+Write ONE cover letter for the job below, using ONLY facts from the candidate profile, resume and candidate updates above. Output the finished letter ONLY — plain text, ready to paste. No headings, no preamble, no notes, no validation report, no commentary of any kind.
 
 STRUCTURE — 4 short paragraphs, 250–350 words total, no paragraph over 90 words:
 - P1 OPENING (hook): name the role and the company and give ONE specific reason this candidate fits, tied to the posting. Never open with "I am excited to apply" or "I am writing to apply". <OPENER>

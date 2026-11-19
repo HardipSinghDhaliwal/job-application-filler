@@ -175,7 +175,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === 'GENERATE_COVER_LETTER') {
-    handleCoverLetter(msg.profile, msg.jobDescription, msg.style || 'A')
+    handleCoverLetter(msg.profile, msg.jobDescription, msg.style || 'A', msg.instructions || '')
       .then(result => sendResponse(result))
       .catch(err   => sendResponse({ error: err.message }));
     return true;
@@ -299,7 +299,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === 'SMART_APPLY') {
-    handleSmartApply(msg.tabId, msg.jobDescription, msg.profile, { includeResume: msg.includeResume, includeCoverLetter: msg.includeCoverLetter })
+    handleSmartApply(msg.tabId, msg.jobDescription, msg.profile, { includeResume: msg.includeResume, includeCoverLetter: msg.includeCoverLetter, instructions: msg.instructions })
       .catch(err => chrome.storage.local.set({
         smartApplyStatus: { state: 'error', error: err.message, ts: Date.now() }
       }));

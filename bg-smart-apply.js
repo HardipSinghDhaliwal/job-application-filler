@@ -51,10 +51,15 @@ async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
   // in parallel with the target scan (resume is basically always wanted).
   const wantResume = opts.includeResume !== false;
   const wantCL = opts.includeCoverLetter !== false;
-  // Ticked instruction presets only: the free-text box is usually written for
-  // one specific job, and Smart Apply may run on another.
-  const { tailorInstructionPresets } = await chrome.storage.local.get('tailorInstructionPresets');
-  const smartInstr = JafInstr.combine('', tailorInstructionPresets || []);
+  // The instructions the side panel sent: the box plus ticked presets, the
+  // same as Tailor (a new job written in the box must reach this resume too).
+  // Without them (an older caller), the ticked presets only.
+  let smartInstr;
+  if (typeof opts.instructions === 'string') smartInstr = JafInstr.clean(opts.instructions);
+  else {
+    const { tailorInstructionPresets } = await chrome.storage.local.get('tailorInstructionPresets');
+    smartInstr = JafInstr.combine('', tailorInstructionPresets || []);
+  }
   const smartRunId = JafHistory.newId();
   const resumeP = wantResume
     ? handleTailorResume(profile, jobDescription, 'latex', null, null, smartInstr).catch(e => ({ error: e.message }))
@@ -64,7 +69,7 @@ async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
   // let the résumé own it and only route the CL there when the résumé is off.
   if (clTarget === 'doc-multi' && wantResume) clTarget = null;
   const clP = clTarget
-    ? handleCoverLetter(profile, jobDescription, clStyle).catch(e => ({ error: e.message }))
+    ? handleCoverLetter(profile, jobDescription, clStyle, smartInstr).catch(e => ({ error: e.message }))
     : Promise.resolve(null);
   const [r, c] = await Promise.all([resumeP, clP]);
 
@@ -118,5 +123,7 @@ async function handleSmartApply(tabId, jobDescription, profile, opts = {}) {
     });
   } catch (_) {}
 
-  await setP('done', { resumeUploaded, clUploaded, clSkipped: wantCL && !clTarget, clTarget, resumeOff: !wantResume, clOff: !wantCL, errors });
+  // What the tailor did with the instructions, for the side panel to show.
+  const instr = smartInstr && r && !r.error ? { used: smartInstr, hash: r.instructionsHash || JafInstr.hash(smartInstr), report: r.instructions || null } : null;
+  await setP('done', { resumeUploaded, clUploaded, clSkipped: wantCL && !clTarget, clTarget, resumeOff: !wantResume, clOff: !wantCL, errors, instr });
 }
