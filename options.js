@@ -481,7 +481,7 @@ document.getElementById('saveBtn').addEventListener('click', () => {
 
   const status = document.getElementById('status');
   const KEYNAME = { claude: 'apiKey', gemini: 'geminiKey', groq: 'groqKey', cerebras: 'cerebrasKey', openrouter: 'openrouterKey', deepseek: 'deepseekKey' };
-  const missing = [...new Set([data.fastProvider, data.qualityProvider])].filter(pv => pv && !data[KEYNAME[pv]]);
+  const missing = [...new Set([data.fastProvider, data.qualityProvider])].filter(pv => pv && KEYNAME[pv] && !data[KEYNAME[pv]]);   // Claude Code needs no key
 
   data.references = getRefs();
 

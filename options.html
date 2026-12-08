@@ -401,12 +401,13 @@
   <!-- AI Provider -->
   <div class="card">
     <h2>AI Provider</h2>
-    <p class="hint">Add an API key for any AI you want, then pick which one does what. Free: Gemini (also reads your résumé PDF), Groq, Cerebras. Claude is paid but the best writer.</p>
+    <p class="hint">Add an API key for any AI you want, then pick which one does what. Free: Gemini (also reads your résumé PDF), Groq, Cerebras. Claude is paid but the best writer. In the JobBrowser app you can pick <b>Claude Code</b> instead: no key at all, it uses your own Claude Pro/Max plan through Claude Code installed and signed in on this computer.</p>
 
     <div class="row">
       <div class="field">
         <label>Fast model — simple fields (name, yes/no, dropdowns)</label>
         <select id="fastProvider">
+          <option value="claudecode">Claude Code (your Claude plan, no key, JobBrowser only)</option>
           <option value="groq">Groq</option>
           <option value="gemini">Gemini</option>
           <option value="cerebras">Cerebras</option>
@@ -418,6 +419,7 @@
       <div class="field">
         <label>Quality model — essays, cover letter, SOQ, résumé</label>
         <select id="qualityProvider">
+          <option value="claudecode">Claude Code (your Claude plan, no key, JobBrowser only)</option>
           <option value="claude">Claude</option>
           <option value="gemini">Gemini</option>
           <option value="groq">Groq</option>

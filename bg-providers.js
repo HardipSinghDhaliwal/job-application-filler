@@ -1,4 +1,4 @@
-// bg-providers.js — AI provider calls: callProvider dispatch, OpenAI-compatible, Claude, Groq, Gemini
+// bg-providers.js — AI provider calls: callProvider dispatch, OpenAI-compatible, Claude, Claude Code (JobBrowser), Groq, Gemini
 //
 // Part of the service worker: background.js loads it with importScripts.
 // Moved verbatim from background.js in v1.56.0.
@@ -51,6 +51,7 @@ async function callProvider(provider, profile, system, user, raw = false, pdf, f
   }
   const meta = { feature, provider: p };
   const need = (k, name) => { if (!profile[k]) throw new Error(`No ${name} API key — set it in ⚙️ Settings.`); };
+  if (p === 'claudecode') return callClaudeCode(system, user, raw, meta);
   if (p === 'claude')     { need('apiKey', 'Claude');       return callClaude(profile.apiKey, system, user, pdfB, raw, meta); }
   if (p === 'groq')       { need('groqKey', 'Groq');        return callGroq(profile.groqKey, system, user, raw, meta); }
   if (p === 'cerebras')   { need('cerebrasKey', 'Cerebras'); return callOpenAICompat('https://api.cerebras.ai/v1/chat/completions', profile.cerebrasKey, profile.cerebrasModel || 'gpt-oss-120b', null, system, user, raw, meta); }
@@ -58,6 +59,18 @@ async function callProvider(provider, profile, system, user, raw = false, pdf, f
   if (p === 'deepseek')   { need('deepseekKey', 'DeepSeek'); return callOpenAICompat('https://api.deepseek.com/chat/completions', profile.deepseekKey, profile.deepseekModel || 'deepseek-chat', null, system, user, raw, meta); }
   need('geminiKey', 'Gemini');
   return callGemini(profile.geminiKey, system, user, pdfB, raw, meta);
+}
+
+// ── Claude Code (the person's Claude plan; JobBrowser only) ──────────────────
+// No API key: JobBrowser runs the person's own signed-in Claude Code and returns
+// its answer (chrome.jobbrowser.claudeCode). In Chrome there is no such bridge.
+async function callClaudeCode(system, user, rawText = false, meta) {
+  const bridge = typeof chrome !== 'undefined' && chrome.jobbrowser && chrome.jobbrowser.claudeCode;
+  if (!bridge) throw new Error('"Claude Code (your Pro plan)" works only inside the JobBrowser app. Pick another AI in ⚙️ Settings.');
+  const text = await chrome.jobbrowser.claudeCode({ system, user });
+  const usage = trackUsage('claudecode', { usage: {} }, 'claude-code', meta);
+  if (rawText) return { text: String(text).trim(), usage };
+  return { data: parseJSON(text), usage };
 }
 
 // ── Claude (Anthropic) ────────────────────────────────────────────────────────
