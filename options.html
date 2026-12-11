@@ -435,25 +435,25 @@
     <p class="hint" style="font-weight:600;color:var(--ink-secondary);margin-bottom: var(--sp-2)">API keys — add the ones you'll use</p>
 
     <label>Claude API Key <span style="font-weight:400;color:var(--ink-secondary);">— paid, best writer, reads your PDF</span></label>
-    <div class="api-row"><input type="password" id="apiKey" placeholder="sk-ant-..." /><button class="btn-secondary" id="toggleKey">Show</button></div>
+    <div class="api-row"><input type="password" id="apiKey" /><button class="btn-secondary" id="toggleKey">Show</button></div>
 
     <label style="display:block;margin-top: var(--sp-3);">Gemini API Key <span style="font-weight:400;color:var(--ink-secondary);">— free, reads your PDF · aistudio.google.com/apikey</span></label>
-    <div class="api-row"><input type="password" id="geminiKey" placeholder="Paste your Gemini API key..." /><button class="btn-secondary" id="toggleGeminiKey">Show</button></div>
+    <div class="api-row"><input type="password" id="geminiKey" /><button class="btn-secondary" id="toggleGeminiKey">Show</button></div>
 
     <label style="display:block;margin-top: var(--sp-3);">Groq API Key <span style="font-weight:400;color:var(--ink-secondary);">— free, fast · console.groq.com/keys</span></label>
-    <div class="api-row"><input type="password" id="groqKey" placeholder="gsk_..." /><button class="btn-secondary" id="toggleGroqKey">Show</button></div>
+    <div class="api-row"><input type="password" id="groqKey" /><button class="btn-secondary" id="toggleGroqKey">Show</button></div>
 
     <label style="display:block;margin-top: var(--sp-3);">Cerebras API Key <span style="font-weight:400;color:var(--ink-secondary);">— free 1M tokens/day · cloud.cerebras.ai</span></label>
-    <div class="api-row"><input type="password" id="cerebrasKey" placeholder="csk-..." /><button class="btn-secondary" id="toggleCerebrasKey">Show</button></div>
-    <input type="text" id="cerebrasModel" placeholder="Cerebras model (default: gpt-oss-120b · or llama3.1-8b)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
+    <div class="api-row"><input type="password" id="cerebrasKey" /><button class="btn-secondary" id="toggleCerebrasKey">Show</button></div>
+    <input type="text" id="cerebrasModel" aria-label="Cerebras model (optional)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
 
     <label style="display:block;margin-top: var(--sp-3);">OpenRouter API Key <span style="font-weight:400;color:var(--ink-secondary);">— one key, many free models</span></label>
-    <div class="api-row"><input type="password" id="openrouterKey" placeholder="sk-or-..." /><button class="btn-secondary" id="toggleOpenrouterKey">Show</button></div>
-    <input type="text" id="openrouterModel" placeholder="OpenRouter model (default: meta-llama/llama-3.3-70b-instruct:free)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
+    <div class="api-row"><input type="password" id="openrouterKey" /><button class="btn-secondary" id="toggleOpenrouterKey">Show</button></div>
+    <input type="text" id="openrouterModel" aria-label="OpenRouter model (optional)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
 
     <label style="display:block;margin-top: var(--sp-3);">DeepSeek API Key <span style="font-weight:400;color:var(--ink-secondary);">— 5M free tokens; China-hosted (kept off SSN/DOB)</span></label>
-    <div class="api-row"><input type="password" id="deepseekKey" placeholder="sk-..." /><button class="btn-secondary" id="toggleDeepseekKey">Show</button></div>
-    <input type="text" id="deepseekModel" placeholder="DeepSeek model (default: deepseek-chat)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
+    <div class="api-row"><input type="password" id="deepseekKey" /><button class="btn-secondary" id="toggleDeepseekKey">Show</button></div>
+    <input type="text" id="deepseekModel" aria-label="DeepSeek model (optional)" style="width:100%;margin-top: var(--sp-1);font-size: var(--text-xs);padding: var(--sp-2) var(--sp-2);" />
   </div>
 
   <!-- Profile -->
@@ -464,71 +464,71 @@
     <div class="row">
       <div class="field">
         <label>Full Name</label>
-        <input type="text" id="fullName" placeholder="Hardeep Singh" />
+        <input type="text" id="fullName" />
       </div>
       <div class="field">
         <label>Email</label>
-        <input type="text" id="email" placeholder="you@email.com" />
+        <input type="text" id="email" />
       </div>
     </div>
 
     <div class="row">
       <div class="field">
         <label>Phone</label>
-        <input type="text" id="phone" placeholder="+1 (555) 000-0000" />
+        <input type="text" id="phone" />
       </div>
       <div class="field">
         <label>LinkedIn URL</label>
-        <input type="text" id="linkedin" placeholder="linkedin.com/in/yourname" />
+        <input type="text" id="linkedin" />
       </div>
     </div>
 
     <div class="field">
       <label>Street Address</label>
-      <input type="text" id="streetAddress" placeholder="123 Main St, Apt 4B" />
+      <input type="text" id="streetAddress" />
     </div>
 
     <div class="row">
       <div class="field">
         <label>City</label>
-        <input type="text" id="city" placeholder="Fresno" />
+        <input type="text" id="city" />
       </div>
       <div class="field">
         <label>State / Province</label>
-        <input type="text" id="state" placeholder="CA" />
+        <input type="text" id="state" />
       </div>
     </div>
 
     <div class="row">
       <div class="field">
         <label>Zip / Postal Code</label>
-        <input type="text" id="zipCode" placeholder="93720" />
+        <input type="text" id="zipCode" />
       </div>
       <div class="field">
         <label>Country</label>
-        <input type="text" id="country" placeholder="United States" />
+        <input type="text" id="country" />
       </div>
     </div>
 
     <div class="row">
       <div class="field">
         <label>Location (short form)</label>
-        <input type="text" id="location" placeholder="Fresno, CA" />
+        <input type="text" id="location" />
       </div>
       <div class="field">
         <label>Desired Job Title</label>
-        <input type="text" id="jobTitle" placeholder="Software Engineer" />
+        <input type="text" id="jobTitle" />
       </div>
     </div>
 
     <div class="row">
       <div class="field">
         <label>Years of Experience</label>
-        <input type="text" id="yearsExp" placeholder="5" />
+        <input type="text" id="yearsExp" />
       </div>
       <div class="field">
         <label>Desired Salary</label>
-        <input type="text" id="salary" placeholder="$100,000" />
+        <input type="text" id="salary" />
       </div>
     </div>
 
@@ -544,7 +544,7 @@
 
     <div class="field">
       <label>Portfolio / Website</label>
-      <input type="text" id="portfolio" placeholder="https://yoursite.com" />
+      <input type="text" id="portfolio" />
     </div>
   </div>
 
@@ -556,37 +556,37 @@
     <div class="row">
       <div class="field">
         <label>Legal First Name</label>
-        <input type="text" id="legalFirstName" placeholder="Hardeep" />
+        <input type="text" id="legalFirstName" />
       </div>
       <div class="field">
         <label>Legal Middle Name</label>
-        <input type="text" id="middleName" placeholder="Leave blank if none" />
+        <input type="text" id="middleName" />
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label>Legal Last Name</label>
-        <input type="text" id="legalLastName" placeholder="Singh" />
+        <input type="text" id="legalLastName" />
       </div>
       <div class="field">
         <label>Suffix</label>
-        <input type="text" id="suffix" placeholder="Jr / Sr / II — leave blank if none" />
+        <input type="text" id="suffix" />
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label>Date of Birth</label>
-        <input type="text" id="dateOfBirth" placeholder="MM/DD/YYYY" />
+        <input type="text" id="dateOfBirth" />
       </div>
       <div class="field">
         <label>Social Security Number <span style="color:var(--ink-secondary);font-weight:400">(optional)</span></label>
-        <input type="password" id="ssn" placeholder="XXX-XX-XXXX" autocomplete="off" />
+        <input type="password" id="ssn" autocomplete="off" />
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label>Secondary Phone</label>
-        <input type="text" id="secondaryPhone" placeholder="+1 (555) 000-0000" />
+        <input type="text" id="secondaryPhone" />
       </div>
       <div class="field">
         <label>Secondary Phone Type</label>
@@ -602,11 +602,11 @@
     <div class="row">
       <div class="field">
         <label>Driver's License Number</label>
-        <input type="text" id="driversLicenseNumber" placeholder="D1234567" />
+        <input type="text" id="driversLicenseNumber" />
       </div>
       <div class="field">
         <label>License Expiry Date</label>
-        <input type="text" id="driversLicenseExpiry" placeholder="MM/DD/YYYY" />
+        <input type="text" id="driversLicenseExpiry" />
       </div>
     </div>
     <div class="row">
@@ -628,17 +628,17 @@
       </div>
       <div class="field">
         <label>Referral Name <span style="color:var(--ink-secondary);font-weight:400">(if applicable)</span></label>
-        <input type="text" id="referralName" placeholder="Person who referred you" />
+        <input type="text" id="referralName" />
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label>Date Available to Start</label>
-        <input type="text" id="availableStartDate" placeholder="Immediately / MM/DD/YYYY" />
+        <input type="text" id="availableStartDate" />
       </div>
       <div class="field">
         <label>County</label>
-        <input type="text" id="county" placeholder="Fresno County" />
+        <input type="text" id="county" />
       </div>
     </div>
   </div>
@@ -663,17 +663,17 @@
       </div>
       <div class="field">
         <label>Institution Name</label>
-        <input type="text" id="institutionName" placeholder="CSU Fresno" />
+        <input type="text" id="institutionName" />
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label>Institution City</label>
-        <input type="text" id="institutionCity" placeholder="Fresno" />
+        <input type="text" id="institutionCity" />
       </div>
       <div class="field">
         <label>Institution State</label>
-        <input type="text" id="institutionState" placeholder="CA" />
+        <input type="text" id="institutionState" />
       </div>
     </div>
     <div class="row">
@@ -693,23 +693,23 @@
       </div>
       <div class="field">
         <label>Graduation Year</label>
-        <input type="text" id="graduationYear" placeholder="2022" />
+        <input type="text" id="graduationYear" />
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label>Major / Field of Study</label>
-        <input type="text" id="major" placeholder="Computer Science" />
+        <input type="text" id="major" />
       </div>
       <div class="field">
         <label>Minor <span style="color:var(--ink-secondary);font-weight:400">(if any)</span></label>
-        <input type="text" id="minor" placeholder="Mathematics" />
+        <input type="text" id="minor" />
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label>GPA <span style="color:var(--ink-secondary);font-weight:400">(if you want to share it)</span></label>
-        <input type="text" id="gpa" placeholder="3.5 / 4.0" />
+        <input type="text" id="gpa" />
       </div>
       <div class="field">
         <label>Graduated?</label>
@@ -825,7 +825,7 @@
     </div>
     <div class="field">
       <label>Felony details <span style="color:var(--ink-secondary);font-weight:400">(only if yes — optional)</span></label>
-      <input type="text" id="felonyDetails" placeholder="Brief description if applicable..." />
+      <input type="text" id="felonyDetails" />
     </div>
     <div class="row">
       <div class="field">
@@ -837,7 +837,7 @@
       </div>
       <div class="field">
         <label>Languages spoken</label>
-        <input type="text" id="languages" placeholder="English, Punjabi" />
+        <input type="text" id="languages" />
       </div>
     </div>
   </div>
@@ -967,19 +967,19 @@
 
     <div style="margin-top: var(--sp-4)">
       <label>Resume Text <span style="color:var(--ink-secondary);font-weight:400">(filled from your LaTeX source; used directly only when no LaTeX source or PDF is saved)</span></label>
-      <textarea id="resume" rows="8" placeholder="Paste your resume text here as a backup, or leave blank if you uploaded a PDF above..."></textarea>
+      <textarea id="resume" rows="8"></textarea>
     </div>
 
     <div style="margin-top: var(--sp-4)">
       <label>Resume LaTeX Source <span style="color:var(--ink-secondary);font-weight:400">(optional — for Overleaf users)</span></label>
-      <textarea id="baseResumeTex" rows="8" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size: var(--text-sm);" placeholder="Paste your Overleaf/LaTeX resume source (.tex) here. When you tailor in LaTeX mode, the AI will edit THIS document's content — keeping your fonts, layout, and style exactly as they are."></textarea>
+      <textarea id="baseResumeTex" rows="8" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size: var(--text-sm);"></textarea>
       <p class="hint" id="baseResumePdfStatus" aria-live="polite"></p>
       <p class="hint">With the switch on LaTeX source, this is your resume everywhere: its PDF is uploaded and attached when you don't use a tailored version, and tailoring edits it in place. With this saved, the uploaded PDF is optional.</p>
     </div>
 
     <div style="margin-top: var(--sp-4)">
       <label>Resume Facts <span style="color:var(--ink-secondary);font-weight:400">(optional)</span></label>
-      <textarea id="resumeFacts" rows="5" placeholder="One real fact per line. For example:&#10;Dispatch loads per day: (your number)&#10;Time my e2open scripts save per shift: (your number)"></textarea>
+      <textarea id="resumeFacts" rows="5"></textarea>
       <p class="hint">Real numbers and details the tailoring AI may use in bullets. It never invents numbers, so anything you add here is the only way a new figure reaches your resume. Answers you save from the Resume check are added here.</p>
     </div>
   </div>
@@ -1005,7 +1005,7 @@
     <p class="hint">Paste your Google OAuth2 Client ID to enable the email sending feature. You can connect multiple Gmail accounts — useful if you apply from different addresses.</p>
 
     <label>Google OAuth2 Client ID</label>
-    <input type="text" id="gmailClientId" placeholder="123456789-abc...apps.googleusercontent.com" style="margin-bottom: var(--sp-4)" />
+    <input type="text" id="gmailClientId" style="margin-bottom: var(--sp-4)" />
 
     <!-- Connected Accounts -->
     <div style="margin-bottom: var(--sp-4);">
@@ -1062,14 +1062,14 @@
   <div class="card">
     <h2>Custom Instructions <span class="badge">Optional</span></h2>
     <p class="hint">Any extra guidance — e.g. "Always say I'm open to relocation" or "Emphasize automation experience."</p>
-    <textarea id="instructions" rows="4" placeholder="e.g. Always express enthusiasm for remote work. Mention my startup experience when relevant."></textarea>
+    <textarea id="instructions" rows="4"></textarea>
   </div>
 
   <!-- Answer bank -->
   <div class="card">
     <h2>Answer Bank <span class="badge">Optional</span></h2>
     <p class="hint">Your own answers to questions forms ask often. Fill uses them word for word, and leaves a question empty rather than make one up. One question and answer per block, blocks separated by a blank line.</p>
-    <textarea id="answerBank" rows="8" placeholder="Q: Why are you looking for a new role?&#10;A: I want to work closer to the product and its users.&#10;&#10;Q: Earliest start date?&#10;A: Two weeks after an offer."></textarea>
+    <textarea id="answerBank" rows="8"></textarea>
   </div>
 
   <!-- Token usage -->
@@ -1197,9 +1197,9 @@
     The anon key is public by design; row-level security is what protects your rows.
     Never paste the <code>service_role</code> key.</p>
     <label for="supabaseUrl">Project URL</label>
-    <input type="text" id="supabaseUrl" placeholder="https://abcdefgh.supabase.co" />
+    <input type="text" id="supabaseUrl" />
     <label for="supabaseAnonKey">Anon key</label>
-    <input type="password" id="supabaseAnonKey" placeholder="eyJhbGciOi..." />
+    <input type="password" id="supabaseAnonKey" />
     <button class="sync-btn primary" id="syncSaveConfigBtn">Save project</button>
   </div>
 
@@ -1284,7 +1284,7 @@
         <input type="password" id="secureUnlockPassphrase" autocomplete="current-password" />
         <button class="sync-btn primary" id="secureUnlockBtn">Unlock</button>
         <label for="secureRecoveryInput">or use your recovery code</label>
-        <input type="text" id="secureRecoveryInput" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" />
+        <input type="text" id="secureRecoveryInput" />
         <button class="sync-btn" id="secureRecoveryBtn">Recover with code</button>
       </div>
 

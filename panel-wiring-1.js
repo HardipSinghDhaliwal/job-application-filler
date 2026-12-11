@@ -337,7 +337,6 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
   statusEl.textContent = 'Generating...';
   statusEl.style.color = 'var(--ink-secondary)';
   previewEl.value = '';
-  previewEl.placeholder = 'Generating your cover letter...';
 
   try {
     const result = await chrome.runtime.sendMessage({
@@ -348,7 +347,6 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
     });
     if (result.error) throw new Error(result.error);
     previewEl.value = result.text || '';
-    previewEl.placeholder = '';
     // Same A/B tracking as the Cover Letter button
     chrome.storage.local.set({ lastCoverLetterStyle: result.style || clStyle });
     statusEl.textContent = 'Ready — edit if needed';
@@ -356,7 +354,6 @@ document.getElementById('popupCLGenBtn').addEventListener('click', async () => {
   } catch (err) {
     statusEl.textContent = 'Failed — check your API key in Settings';
     statusEl.style.color = '#b91c1c';
-    previewEl.placeholder = 'Generation failed. Try again.';
   }
   genBtn.disabled = false;
 });

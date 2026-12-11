@@ -519,7 +519,7 @@
         <div class="cover-label" style="margin-bottom: 0">Job Title &amp; Description</div>
         <button id="grabJobBtnAnalyze" style="padding: var(--sp-1) var(--sp-2);font-size: var(--text-xs);font-weight:600;background:var(--surface-sunk);color:var(--ink);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">Grab from Page</button>
       </div>
-      <textarea id="analyzeJobInput" rows="3" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;" placeholder="Paste a job description or click 'Grab from Page'..."></textarea>
+      <textarea id="analyzeJobInput" rows="3" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;"></textarea>
       <button id="runAnalyzeBtn" style="width:100%;padding: var(--sp-3);margin-top: var(--sp-2);background:var(--accent);color:var(--accent-ink);border:none;border-radius: var(--r-md);font-size: var(--text-sm);font-weight:600;cursor:pointer;">Analyze Fit</button>
 
       <div id="analyzeResult" style="display:none;margin-top: var(--sp-3);">
@@ -564,13 +564,13 @@
         </div>
       </div>
       <div class="cover-label">Recipient Email *</div>
-      <input type="email" id="recipientEmail" placeholder="hiring@company.com" style="margin-bottom: var(--sp-2)" />
+      <input type="email" id="recipientEmail" style="margin-bottom: var(--sp-2)" />
 
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom: var(--sp-1);">
         <div class="cover-label" style="margin-bottom: 0">Job Title & Description</div>
         <button id="grabJobBtnEmail" style="padding: var(--sp-1) var(--sp-2);font-size: var(--text-xs);font-weight:600;background:var(--surface-sunk);color:var(--ink);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">Grab from Page</button>
       </div>
-      <textarea id="emailJobDesc" rows="4" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
+      <textarea id="emailJobDesc" rows="4"></textarea>
 
       <button id="genEmailBtn">Write Email</button>
 
@@ -609,7 +609,6 @@
                 <span id="popupCLStatus" style="font-size: var(--text-xs);color:var(--ink-secondary);"></span>
               </div>
               <textarea id="popupCLPreview" rows="6"
-                placeholder="Click Generate to preview your cover letter..."
                 style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:vertical;line-height:1.5;"></textarea>
             </div>
           </div>
@@ -650,7 +649,7 @@
         <button id="pasteJobBtnTailor" style="padding: var(--sp-1) var(--sp-2);font-size: var(--text-xs);font-weight:600;background:var(--surface-sunk);color:var(--success);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;margin-right: var(--sp-2);">Paste</button>
         <button id="grabJobBtnTailor" style="padding: var(--sp-1) var(--sp-2);font-size: var(--text-xs);font-weight:600;background:var(--surface-sunk);color:var(--ink);border:1px solid var(--hairline);border-radius: var(--r-sm);cursor:pointer;white-space:nowrap;">Grab from Page</button>
       </div>
-      <textarea id="tailorJobDesc" rows="4" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;" placeholder="Paste the job posting, or click 'Grab from Page' to extract it automatically..."></textarea>
+      <textarea id="tailorJobDesc" rows="4" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;"></textarea>
 
       <!-- Per-run instructions: what to change while tailoring. Kept apart from
            the job description everywhere, including in the prompt. -->
@@ -659,7 +658,7 @@
         <button class="btn-sm" id="tailorPresetSave" style="margin-left: auto;flex:none;" title="Save the text in the box as a preset you can tick on and off">+ Save as preset</button>
       </div>
       <div id="tailorPresets" style="display:flex;flex-wrap:wrap;gap: var(--sp-1);margin-bottom: var(--sp-1);"></div>
-      <textarea id="tailorInstructions" rows="3" maxlength="4000" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:vertical;" placeholder="e.g. Add my new role: IT Analyst at Acme, Fresno CA, started Oct 2026. I reset passwords and image laptops.&#10;Keep it to one page.&#10;Lead with my Security+ and help desk experience.&#10;Remove the Face Recognition project for this one."></textarea>
+      <textarea id="tailorInstructions" rows="3" maxlength="4000" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:vertical;"></textarea>
       <div id="tailorInstrStale" style="display:none;font-size: var(--text-xs);color:var(--ink-secondary);font-style:italic;margin-top: var(--sp-1);">Instructions changed since the resume below was made. Tailor again to apply them.</div>
 
       <!-- Output format picker (retired — LaTeX-only per user preference) -->
@@ -716,7 +715,7 @@
           <button class="btn-sm" id="fixGapsBtn" style="width:100%;">Work these into my resume</button>
         </div>
 
-        <textarea id="tailorPreview" rows="10" placeholder="Your ATS-tailored resume will appear here..."></textarea>
+        <textarea id="tailorPreview" aria-label="Tailored resume" rows="10"></textarea>
         <div class="cover-actions" style="margin-top: var(--sp-2)">
           <button class="btn-sm" id="tailorCopyBtn">Copy</button>
           <button class="btn-sm" id="tailorTxtBtn">.txt</button>
@@ -742,7 +741,7 @@
           <span style="font-size: var(--text-xs);font-weight:600;color:var(--ink);">Cover Letter (editable)</span>
           <span id="tailorCLStatus" style="font-size: var(--text-xs);color:var(--ink-secondary);"></span>
         </div>
-        <textarea id="tailorCLPreview" rows="8" placeholder="Your cover letter will appear here..." style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface);box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
+        <textarea id="tailorCLPreview" aria-label="Cover letter" rows="8" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface);box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
         <div class="cover-actions" style="margin-top: var(--sp-2)">
           <button class="btn-sm" id="tailorCLFillBtn">Fill Text</button>
           <button class="btn-sm" id="tailorCLCopyBtn">Copy</button>
@@ -769,13 +768,13 @@
     <div class="soq-section" id="soqSection">
       <hr class="divider" style="margin: var(--sp-3) 0" />
       <div class="cover-label">SOQ Prompt(s) / Criteria</div>
-      <textarea id="soqPromptInput" rows="4" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;" placeholder="Paste the SOQ prompt(s)/criteria from the posting…"></textarea>
+      <textarea id="soqPromptInput" rows="4" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-xs);font-family:inherit;background:var(--surface-sunk);box-sizing:border-box;resize:none;"></textarea>
 
       <button id="genSoqBtn" style="width:100%;padding: var(--sp-3);background:var(--surface-sunk);color:var(--ink);border:1px solid var(--hairline);border-radius: var(--r-md);font-size: var(--text-sm);font-weight:600;cursor:pointer;margin-top: var(--sp-2);">Generate SOQ</button>
       <div id="soqStatus" style="font-size: var(--text-xs);margin-top: var(--sp-2);text-align:center;color:var(--ink-secondary);"></div>
 
       <div id="soqPanel" style="display:none;margin-top: var(--sp-2);">
-        <textarea id="soqPreview" rows="10" placeholder="Your Statement of Qualifications will appear here..." style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface);color:var(--ink);box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
+        <textarea id="soqPreview" aria-label="Statement of Qualifications" rows="10" style="width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-sm);font-size: var(--text-xs);font-family:inherit;background:var(--surface);color:var(--ink);box-sizing:border-box;resize:vertical;line-height:1.45;"></textarea>
         <div id="soqWordCount" style="font-size: var(--text-xs);color:var(--ink-secondary);margin-top: var(--sp-1);">≈0 words (target ≤550)</div>
         <div class="cover-actions" style="margin-top: var(--sp-2)">
           <button class="btn-sm" id="soqCopyBtn">Copy</button>

@@ -175,7 +175,7 @@ function renderResumeCheck(r) {
     line.style.cssText = 'display:flex;gap:4px;margin-top:2px;';
     const input = document.createElement('input');
     input.type = 'text';
-    input.placeholder = 'Your real answer';
+    input.setAttribute('aria-label', 'Your real answer');
     input.style.cssText = 'flex:1;min-width:0;padding:3px 6px;font-size:var(--text-xs);border:1px solid var(--hairline);border-radius:var(--r-sm);background:var(--surface-sunk);color:var(--ink);';
     const save = document.createElement('button');
     save.className = 'btn-sm';

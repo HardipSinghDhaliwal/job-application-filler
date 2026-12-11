@@ -239,7 +239,7 @@
   </div>
 
   <div class="controls">
-    <input type="text" id="searchInput" placeholder="Search role, company, or location..." />
+    <input type="text" id="searchInput" aria-label="Search jobs" />
     <select id="filterStatus">
       <option value="">All statuses</option>
       <option value="Saved">Saved</option>
@@ -259,15 +259,15 @@
     <div class="form-grid">
       <div class="field">
         <label for="fTitle">Role / Title</label>
-        <input type="text" id="fTitle" placeholder="Data Center Technician" />
+        <input type="text" id="fTitle" />
       </div>
       <div class="field">
         <label for="fCompany">Company</label>
-        <input type="text" id="fCompany" placeholder="TEKsystems" />
+        <input type="text" id="fCompany" />
       </div>
       <div class="field">
         <label for="fLocation">Location</label>
-        <input type="text" id="fLocation" placeholder="Red Oak, Texas, USA" />
+        <input type="text" id="fLocation" />
       </div>
       <div class="field">
         <label for="fStatus">Status</label>
@@ -282,7 +282,7 @@
       </div>
       <div class="field wide">
         <label for="fUrl">Job URL</label>
-        <input type="text" id="fUrl" placeholder="https://..." />
+        <input type="text" id="fUrl" />
       </div>
       <div class="field">
         <label for="fSavedAt">Date saved</label>
@@ -294,7 +294,7 @@
       </div>
       <div class="field wide">
         <label for="fNotes">Notes</label>
-        <textarea id="fNotes" placeholder="Recruiter name, salary range, anything worth remembering"></textarea>
+        <textarea id="fNotes"></textarea>
       </div>
     </div>
     <div class="form-actions">

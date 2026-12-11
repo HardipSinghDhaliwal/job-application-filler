@@ -241,10 +241,6 @@ const REF_LABELS = {
   name: 'Full Name', title: 'Job Title', company: 'Company',
   phone: 'Phone', email: 'Email', relationship: 'Your Relationship'
 };
-const REF_PLACEHOLDERS = {
-  name: 'Reference Name', title: 'Associate Professor', company: 'CSU Fresno',
-  phone: '555-010-0100', email: 'reference@example.com', relationship: 'Research Supervisor'
-};
 
 function buildRefCard(index, data = {}) {
   const card = document.createElement('div');
@@ -266,7 +262,6 @@ function buildRefCard(index, data = {}) {
     const inp = document.createElement('input');
     inp.type = 'text';
     inp.id = `ref${index}_${field}`;
-    inp.placeholder = REF_PLACEHOLDERS[field];
     inp.value = data[field] || '';
     inp.style.cssText = 'width:100%;padding: var(--sp-2) var(--sp-3);border:1px solid var(--hairline);border-radius: var(--r-sm);font-size:12px;font-family:inherit;background:var(--surface);box-sizing:border-box;';
     wrap.appendChild(lbl);

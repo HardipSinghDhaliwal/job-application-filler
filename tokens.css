@@ -172,12 +172,6 @@ select {
 
 textarea { resize: vertical; }
 
-input::placeholder,
-textarea::placeholder {
-  color: var(--ink-tertiary);
-  opacity: 1;              /* Firefox dims placeholders by default */
-}
-
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {

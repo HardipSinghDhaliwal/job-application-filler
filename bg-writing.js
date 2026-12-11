@@ -158,7 +158,7 @@ Guidelines for the email body:
 - Do NOT use placeholder text — use the actual candidate details
 
 Return ONLY the JSON object, no markdown, no extra text.
-Example: {"subject": "Application for Software Engineer – Hardip Singh", "body": "Dear Hiring Team,\\n\\n..."}`;
+Example: {"subject": "Application for Software Engineer – Alex Doe", "body": "Dear Hiring Team,\\n\\n..."}`;
 
   const user = jobDescription
     ? `Write a job application email for this role:\n\n${untrusted('JOB POSTING', jobDescription)}`

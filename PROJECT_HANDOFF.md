@@ -1,7 +1,7 @@
 # AI Job Application Filler — Project Handoff
 
 ## What This Is
-A Chrome extension (Manifest V3) that helps Hardip Singh Dhaliwal automate his job applications. It auto-fills forms, generates cover letters, sends application emails via Gmail, tracks all applications, and syncs with Gmail to detect new ones. Built with vanilla JS — no frameworks.
+A Chrome extension (Manifest V3) that helps a job seeker automate their job applications. It auto-fills forms, generates cover letters, sends application emails via Gmail, tracks all applications, and syncs with Gmail to detect new ones. Built with vanilla JS — no frameworks.
 
 **Extension folder:** this is the user's selected workspace folder (`job-application-filler/`). Edit files directly here. After any change, the user reloads the extension at `chrome://extensions` (toggle off → on, or click the refresh icon).
 
@@ -215,21 +215,9 @@ Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobr
 
 ---
 
-## User Profile (Hardip Singh Dhaliwal)
+## User Profile
 
-- **Email**: you@example.com
-- **Phone**: 555-010-0199
-- **Location**: Fresno, CA
-- **Work Auth**: US Citizen
-- **LinkedIn**: LinkedIn.com/in/your-profile
-- **GitHub**: GitHub.com/HardipSinghDhaliwal
-- **AI Provider**: Claude (API key saved in extension storage)
-- **Education**: B.S. Computer Science, CSU Fresno, 2024, GPA (optional)
-- **Current Job**: Dispatcher / Logistics Coordinator, Khalsa Transportation Inc., Jan 2026–Present
-- **Previous**: USDA Research Assistant (Jan–May 2024), Verizon via Alorica (Mar 2019–Dec 2022)
-- **Desired Title**: Software Engineer
-- **Salary**: $85,000
-- **Languages**: English, Punjabi
+The user's profile (name, contact details, education, work history, preferences) lives in extension storage (Settings page) and is never hard-coded.
 
 ---
 
@@ -326,7 +314,7 @@ Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobr
   - **🍃 LaTeX (Overleaf)** — optional; AI outputs a complete compilable single-file .tex (pdfLaTeX, common packages only); exports ⬇️ .tex and **🍃 Copy & Open Overleaf** (copies source, opens overleaf.com/project)
 - **v1.5.0:** all tailored-resume PDF output (⬇️ .pdf, ⬆️ Upload to Page, email attach) uses `resumeToPdf()` in popup.js — a purpose-built formatted PDF generator (base-14 Helvetica/Helvetica-Bold, no libraries): centered bold name, contact line, ruled ALL-CAPS section headers, bold role/date subheadings, hanging-indent bullets, multi-page. It parses the plain-text structure the AI emits (name first line, contact second, ALL-CAPS sections, "- " bullets). `coverToPdf()` remains for cover letters only. This makes Overleaf unnecessary for producing a polished PDF
 - **v1.6.0:** professional filenames + integrated cover letter:
-  - `candidateFileName(suffix)` in popup.js builds filenames from the profile's `fullName` (e.g. `Hardip_Singh_Dhaliwal_Resume.pdf`) — nothing says "tailored" anywhere the recruiter can see. Used by all tailor exports, Upload to Page, email resume attach, and email CL attach (new `coverLetterName` param on `handleSendEmail`; tracker follow-up falls back to `Cover_Letter.txt`)
+  - `candidateFileName(suffix)` in popup.js builds filenames from the profile's `fullName` (e.g. `First_Last_Resume.pdf`) — nothing says "tailored" anywhere the recruiter can see. Used by all tailor exports, Upload to Page, email resume attach, and email CL attach (new `coverLetterName` param on `handleSendEmail`; tracker follow-up falls back to `Cover_Letter.txt`)
   - Cover letter lives in the Tailor section: "Also write cover letter" checkbox (default on) + Style A/B select. The ✨ button fires GENERATE_TAILORED_RESUME and GENERATE_COVER_LETTER **in parallel** (Promise.all); results land in two editable panels. CL panel actions: 📋 Copy / ⬇️ .pdf (`coverToPdf`) / ⬆️ Upload to Page (`injectCoverFile` targets cover-letter file inputs). CL text persists as `lastTailorCL`; style saved to `lastCoverLetterStyle` for A/B tracking
 - **v1.7.0:** ATS scoring, gap-fix loop, resume history:
   - **Before/after ATS score** (plain mode only): generation fires a third parallel ANALYZE_JOB with the BASE resume; after the tailored resume arrives, a second ANALYZE_JOB scores it (profile.resume overridden with tailored text, pdfBase64 nulled so the old PDF isn't read). Score row shows "🎯 ATS Match before → after" with delta color-coding (+<5 flags "⚠️ low gain"). Persisted as `lastTailorScores` {before, after, missing, company, jobTitle}. ANALYZE_JOB JSON now also returns `company` and `job_title`
@@ -337,10 +325,10 @@ Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobr
   - Popup "📜 Certs" section: lists saved certs with checkboxes → "⬆️ Upload Selected to Page" injects them via `injectCertFiles` (all frames): targets file inputs matching cert/license/credential/qualif/transcript/diploma, falls back to generic non-resume inputs; uses one `multiple` input for all files or distributes across inputs
   - Email attachments: "📜 Certifications" checkbox attaches all saved certs; `handleSendEmail` gained `extraAttachments` [{name, base64, mime}] param (works for SEND_FOLLOWUP too if ever passed)
 - **v1.9.0 — Jobright-style tailoring + skip-filled fields:**
-  - Tailoring prompt (`contentRules` in handleTailorResume) rewritten after analyzing a Jobright-tailored resume vs Hardip's own for an MD Anderson IAM job. Now enforces: verbatim keyword lifting from the posting, summary-first strategy (degree + strongest relevant cert + job's domain phrase in sentence one, never lead with unrelated experience), competencies ordered by job relevance, "familiarity with X" framing for adjacent skills, cutting references/irrelevant blocks, CERTIFICATIONS section elevated when posting emphasizes certs. Explicitly HARDENED against Jobright's bad behavior: never alter dates/durations, never invent duties (Jobright stretched a 1-day contract to 2 years — background-check risk)
+  - Tailoring prompt (`contentRules` in handleTailorResume) rewritten after analyzing a Jobright-tailored resume vs the maintainer's own for an MD Anderson IAM job. Now enforces: verbatim keyword lifting from the posting, summary-first strategy (degree + strongest relevant cert + job's domain phrase in sentence one, never lead with unrelated experience), competencies ordered by job relevance, "familiarity with X" framing for adjacent skills, cutting references/irrelevant blocks, CERTIFICATIONS section elevated when posting emphasizes certs. Explicitly HARDENED against Jobright's bad behavior: never alter dates/durations, never invent duties (Jobright stretched a 1-day contract to 2 years — background-check risk)
   - Auto-fill now SKIPS already-filled fields: `collectFormFields` ignores text/textarea with values, selects with a real (non-placeholder) selection, radio groups with a checked option, checked checkboxes. `applyFills` additionally refuses to overwrite non-empty fields it didn't fill itself (`data-ai-filled` marker exempt). Benefits both ✨ Fill and ⚡ Easy Apply
 - **v1.10.0 — Tailor within the user's own LaTeX template:**
-  - New Settings field "Resume LaTeX Source" (`baseResumeTex` in FIELDS/storage) — Hardip pastes his Overleaf .tex there
+  - New Settings field "Resume LaTeX Source" (`baseResumeTex` in FIELDS/storage) — the maintainer pastes his Overleaf .tex there
   - In LaTeX tailor mode, if `baseResumeTex` exists, `handleTailorResume` uses `systemLatexEdit`: edits the EXISTING source's content (posting-vocabulary tailoring per contentRules) while preserving documentclass/preamble/fonts/layout/custom commands — like Jobright edits the user's own template rather than regenerating. Without a saved source, falls back to fresh-LaTeX generation as before
   - `baseResumeTex` added to popup tailor PROFILE_KEYS; appended to the user message as "CANDIDATE'S EXISTING LATEX RESUME SOURCE"
 - **v1.11.0 — In-extension LaTeX compilation (no Overleaf round trip):**
@@ -387,28 +375,28 @@ Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobr
   - NOTE: source folder job-application-filler2 was v1.20; ported surgically into v1.30 (no wholesale file copy, since v1.30 had diverged with the matcher/injector/dark-mode work).
 - **v1.30.0 — resume upload: drag-drop fallback for widget uploaders (PCRecruiter etc.):**
   - `injectPdfIntoFileInput` (BOTH bg-lib.js and popup.js copies) now, if no settable `<input type="file">` works, simulates a drag-drop of the PDF onto the upload container (elements matching upload/attach/drop/jabber/resume). Covers PCRecruiter "AttachmentJabber", plupload, Dropzone.js, jQuery File Upload — widgets that read the drop's dataTransfer instead of a file input. Uses `DragEvent` with `dataTransfer` (falls back to defineProperty).
-  - LIMITATION (told to Hardip): if a site's upload is a button that opens the native OS file dialog with NO underlying file input and NO HTML5 dropzone, no extension can automate it — manual upload only. Needs live confirmation on PCRecruiter (cfstaffing) whether the drop path takes.
+  - LIMITATION (told to the user): if a site's upload is a button that opens the native OS file dialog with NO underlying file input and NO HTML5 dropzone, no extension can automate it — manual upload only. Needs live confirmation on PCRecruiter (cfstaffing) whether the drop path takes.
 - **v1.29.0 — shared robust matcher for ALL dropdown/choice fields (not just Workday):**
   - Extracted the v1.28 scorer into one `pickBest(answer, items, getText)` helper at the top of `applyFills` (punctuation-insensitive, whole-word so male≠female, negation-aware, token-overlap fallback). Now used by: native `<select>` (NEW — previously it just did `el.value = answer`, which silently failed whenever option text ≠ value; now matches by option text then value and dispatches input/change), react-select **comboboxes** (replaced the weak exact-then-includes matcher), **radio groups** (replaced exact+single-candidate-substring), and **Workday wd:** dropdowns. So the male/female and negation fixes apply on every site, every widget type.
   - Offline-verified 9/9 across Male/Female, Yes/No, veteran (terse + long), disability long text, ethnicity, race.
 - **v1.28.0 — dropdown matcher: punctuation-insensitive + token overlap + NEGATION-AWARE:**
-  - Confirmed via Hardip's exported config that his EEO fields ARE all set correctly (gender Male, race Asian, veteran "I am not a protected veteran", disability full CC-305 text). The Workday mis-fills were matching bugs, not data.
+  - Confirmed via the user's exported config that the EEO fields were all set correctly. The Workday mis-fills were matching bugs, not data.
   - `applyFills` wd: option matching now canonicalises punctuation (commas/periods/curly apostrophes) and adds a token-overlap tier, so long EEO option phrasings match. CRITICAL: added negation polarity — a negative answer ("...not a protected veteran") can NEVER match an affirmative option ("Protected Veteran") on the fuzzy tiers (`negOf()` gate), which would otherwise record the opposite of the truth on ATSes with terse options. Verified offline 9/9 (Male/Female, Yes/No, veteran terse+long, disability long, ethnicity, race).
   - v1.27's Gender→Male / Race→Asian profileText defaults are now just harmless fallbacks (his real values are used).
 - **v1.27.0 — Gender default + fix male/female mis-match on dropdowns:**
-  - `profileText` now defaults **Gender to "Male"** when the profile has none (Hardip's value; same pattern as Race → Asian). The wrong "Female" was the AI guessing on an empty profile field.
+  - (Superseded: no gender/race values are ever defaulted; an empty profile field stays empty / decline to answer.) The wrong gender was the AI guessing on an empty profile field.
   - **Fixed the substring trap**: "male" is a substring of "female", so the old Workday option matcher (`includes`) could pick the wrong one. `applyFills` wd: matching is now a scored match — exact (1000) → whole-word `\b` containment (800, so "male" won't hit "female") → prefix (600) → plain substring shorter-preferred (400) → answer-contains-option (300). Verified offline: Male→Male, male→Male, Female→Female, veteran long-text and "Decline to self-identify" all match correctly.
   - Veteran status already defaults to "I am not a protected veteran" in profileText and is covered by rule 30 (always answer EEO); the better matching should make it land in the Workday dropdown now. If it still misses, the field likely wasn't detected on that page — needs a live look.
 - **v1.26.0 — Workday "Select One" dropdown support:**
   - Workday application questions use custom button dropdowns (`aria-haspopup="listbox"`), not `<select>` — so nothing was detecting/filling them (only the textarea filled). `collectFormFields` now collects any visible `[aria-haspopup="listbox"]` control still showing "Select One"/empty as a field `{idx:'wd:<pos>', type:'wdselect'}`, with the label pulled from the enclosing `[data-automation-id^="formField"]` container. These route to the AI (the client-side eligibility path only grabs radio/checkbox).
   - `applyFills` handles `wd:` async: scrollIntoView → pointerdown/mousedown/mouseup/click to open → ArrowDown → poll up to ~2.2s for the listbox options (`[role=option]`, `[data-automation-id*=promptOption]`, `[data-automation-id=menuItem]`, `[class*=__option]`) → click the exact/substring match; Escape if none. Index alignment: both functions query the same selector in the same order.
   - Prompt rule 32: wd: fields = hidden-option dropdowns; answer with the exact short option text (Yes/No/country/etc.), apply eligibility defaults, never true/false.
-  - UNTESTED on live Workday (no Chrome here) — needs Hardip to confirm the open/click sequence matches his Workday tenant's option markup.
+  - UNTESTED on live Workday (no Chrome here) — needs the user to confirm the open/click sequence matches his Workday tenant's option markup.
 - **v1.25.0 — Workday cover-letter fix + resume-checkbox gating (bug fixes):**
   - **Resume checkbox now also gates the plain stored-résumé upload** in the normal fill (popup.js): `injectPdfIntoFileInput` for `pdfBase64` only runs when `smartResumeChk` is checked. Fixes "a résumé was added even though Resume was unchecked" when Smart Apply wasn't engaged.
   - **CL no longer lands in the wrong field**: `injectCoverPdfIntoFileInput` dropped its generic "any non-résumé file input" fallback — it now only targets inputs explicitly labeled cover/letter/motivation/statement (and not résumé). That fallback was dumping the cover letter into an unrelated Workday file input.
   - **Workday "Resume/CV" multi-file support** ('doc-multi'): `scanCoverLetterTarget` now returns 'doc-multi' when the only document target is a `multiple` file dropzone (Workday). `handleSmartApply` routes the CL there via new `injectCoverPdfIntoDocArea` (adds the CL as an extra file; Workday keeps the already-uploaded résumé in its own state). Guarded: if résumé is also being uploaded (`wantResume`), the résumé owns that shared area and the CL is skipped to avoid a clash — so this path is for the "cover letter only" case (Resume unchecked).
-  - UNTESTED on live Workday (no Chrome in the build env) — the append-vs-replace behavior of Workday's dropzone needs Hardip's confirmation.
+  - UNTESTED on live Workday (no Chrome in the build env) — the append-vs-replace behavior of Workday's dropzone needs the maintainer's confirmation.
 - **v1.24.0 — Smart Apply document checkboxes (📄 Resume / ✍️ Cover letter):**
   - Two checkboxes under the Smart Apply toggle in popup.html (`smartResumeChk`, `smartCLChk`, both default ON, persisted as `smartResumeEnabled`/`smartCLEnabled`). "Include: 📄 Resume  ✍️ Cover letter".
   - The `SMART_APPLY` message carries `includeResume`/`includeCoverLetter`; `handleSmartApply(…, opts)` skips resume tailoring/upload when resume is off, and skips the CL scan+generation when cover letter is off. Cover letter, when on, still respects the v1.23 target scan (only made if a CL field exists) — so no wasted tokens.
@@ -416,12 +404,12 @@ Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobr
   - Status reflects choices: "📄 resume off" / "✍️ cover letter off" (unchecked) vs "no cover-letter field (skipped)" (on but no field). `smartApplyStatus` gained `resumeOff`/`clOff`.
 - **v1.23.0 — Smart Apply: cover letter only when the form can take one (no wasted tokens):**
   - `handleSmartApply` now scans the page for a cover-letter target BEFORE generating the CL (`scanForCLTarget` → `scanCoverLetterTarget` in bg-lib.js, all frames): 'file' (a cover-letter file input), 'textarea' (an explicit cover-letter textarea), or null. Resume tailoring runs in parallel with the scan, so no added wall-clock.
-  - If null → the cover letter is NOT generated and NOT compiled (the token/compile waste Hardip flagged). If 'file' → compile to PDF + inject as before. If 'textarea' → type the CL text straight into the box via new `injectCoverTextIntoTextarea` (no compile). CL target detection is conservative (explicit "cover letter" wording) so it won't fight the normal fill's open-ended answers.
+  - If null → the cover letter is NOT generated and NOT compiled (the token/compile waste the user flagged). If 'file' → compile to PDF + inject as before. If 'textarea' → type the CL text straight into the box via new `injectCoverTextIntoTextarea` (no compile). CL target detection is conservative (explicit "cover letter" wording) so it won't fight the normal fill's open-ended answers.
   - Status now reports "✍️ no cover-letter field (skipped)" when there was nowhere to put one (both popup renderSA blocks). `smartApplyStatus` gained `clSkipped`/`clTarget`.
 - **v1.22.0 — URL formatting fix + EEO race always-answered:**
   - `fullUrl(v)` in background.js turns a bare handle/domain into a complete `https://` URL (LinkedIn → `https://www.linkedin.com/…`, GitHub → `https://github.com/…`, others → `https://<domain>`). Applied in `profileText` (so the AI sees full URLs) AND as a post-fill safety net in `handleFillForm` for any field whose type is `url` or whose label/name/htmlContext/axLabel mentions linkedin/github/portfolio/website/url. Fixes ATS validators rejecting bare "LinkedIn.com/in/…".
   - Prompt rule 31: URL/link fields must output a complete https:// URL, never a bare domain.
-  - Race: `profileText` now defaults Race to "Asian" when the profile has none (Hardip's choice). Prompt rule 30: voluntary EEO self-ID (gender, race, ethnicity, Hispanic/Latino, veteran, disability) must ALWAYS be answered from profile values, never skipped; fall back to "Decline to self-identify" only if truly unknown. Fixes the AcuityMD/Greenhouse "Please identify your race" combobox being left blank.
+  - Race: No personal default for Race (an empty profile field is never filled in). Prompt rule 30: voluntary EEO self-ID (gender, race, ethnicity, Hispanic/Latino, veteran, disability) must ALWAYS be answered from profile values, never skipped; fall back to "Decline to self-identify" only if truly unknown. Fixes the AcuityMD/Greenhouse "Please identify your race" combobox being left blank.
 - **v1.21.0 — Accessibility-tree field detection (experimental):**
   - New `enrichFieldsWithAX(tabId, fields)` in popup.js uses the Chrome DevTools Protocol (`chrome.debugger` + `Accessibility.getFullAXTree` + `DOM.getDocument`) to attach the accessible NAME/role/description/required that a screen reader computes for each control. `attachHtmlContext` now tags each field element with a unique `data-jaf-uid`; the AX pass joins AX nodes back to fields by that uid (works across same-process iframes; the uid is stripped before the AI call). Adds `field.axLabel/axRole/axDescription/axRequired`.
   - Wired into BOTH fill flows (main ✨ Fill and the secondary single-frame fill). Fill status shows "N AX-labeled". FILL_FORM prompt gains rule 29: axLabel is the most authoritative field description — prefer it over label/htmlContext; axRequired=true ⇒ required.
@@ -437,7 +425,7 @@ Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobr
   - Dark CSS is GENERATED, not hand-written: `/tmp/darkgen.py` parses each page's `<style>` block (depth-aware; handles `@media`/`@keyframes`) plus inline `style=` attributes, and emits `body.dark ...` overrides using property-aware light->dark maps (BG/TEXT/BORDER). Brand gradients and white button text are left intact. Delimited by `/* === DARK MODE (generated) === */ ... /* === END DARK MODE === */` and the script is idempotent (safe to re-run to regenerate). NOTE: darkgen.py lives in /tmp (sandbox) — if the palette/UI changes, re-derive it or edit the generated block directly
 - **v1.18.0 — salary fill: AI decides fair pay per job (NO fixed floor):**
   - Supersedes v1.17.0's $85k-floor logic. Rule 5 now: determine a smart, fair number for the specific job — ignore any "desired salary" in the profile. If the posting states pay (JOB POSTING section or the field's own label), base the answer on it (upper-middle of a range; match/slightly-above a single "from" figure). If no pay is stated, estimate fair current-market pay from title + seniority + location. Same formatting handling (hourly ÷2080 @ $0.50, annual @ $1,000, separate min/max inputs). The `jobDescription` wiring from v1.17.0 is unchanged and still feeds the posting in
-  - Hardip's decision: no personal salary floor at all — the AI is trusted to price each role
+  - the maintainer's decision: no personal salary floor at all — the AI is trusted to price each role
 - **v1.17.0 — market-aware salary fill (desired salary is now a FLOOR, not the target):**
   - FILL_FORM rule 5 rewritten: salary/expected-pay/compensation fields no longer just echo `profile.salary`. The AI now targets a fair current-market rate for the specific role + the candidate's location + the seniority the posting asks for, using the Desired Salary ($85k) strictly as a floor (never enter below it). If the posting advertises a range: range top >= floor -> market-aligned number in the upper-middle of the advertised band (never above its top); range top < floor -> enter the floor. No range -> best market estimate, floor-clamped. Handles hourly (/2080, round $0.50), annual (round $1,000), and separate min/max inputs (floor->min, market->max)
   - `handleFillForm(profile, fields, jobDescription = \'\')` now takes the grabbed job posting; appended to the user message as a "JOB POSTING" section so the AI can read the advertised range. Wired from both popup FILL_FORM senders and the background dispatcher. NOTE: the range signal only works when a description has been grabbed (Tailor -> Grab from Page) or Smart Apply is used; otherwise falls back to the AI\'s own market knowledge, still floor-clamped
@@ -446,7 +434,7 @@ Unwired (loaded by nothing): autopilot.html, autopilot-ui.js, autopilot.js, jobr
   - `applyFills` is now async (executeScript awaits the returned promise): combobox fills type the option text, wait 700ms for the list to filter, then ArrowDown + Enter to select — the standard react-select/select2 keyboard path
   - Prompt: rule 19 hardened ("true"/"false" only for cb:/cbx: idx) + new rule 22 (combobox = answer with the exact short option text, "I agree" for policy dropdowns)
 - **v1.16.0 — LaTeX-ONLY (user decision — no fallbacks, no plain mode):**
-  - Hardip has NOT saved `baseResumeTex` yet, so fresh-LaTeX generation is the active path; when he pastes his Overleaf source, template-editing takes over automatically
+  - the user has NOT saved `baseResumeTex` yet, so fresh-LaTeX generation is the active path; when he pastes his Overleaf source, template-editing takes over automatically
   - Format toggle hidden (ab-row display:none, listeners dormant); `tailorFormat` hard-set to 'latex'; ATS scoring + fix-gaps now run on the LaTeX source (fix-gaps sends format:'latex')
   - ALL fallbacks removed: Smart Apply, email attachments, CL panel buttons error out with a message if COMPILE_LATEX fails ("try again") instead of silently using resumeToPdf/coverToPdf. Those generators remain in the codebase (bg-lib.js/popup.js) but are only reachable from the legacy Cover Letter section
   - Email: tailored resume requires `lastTailoredLatex`; CL always attached as compiled PDF (never .txt)
@@ -581,8 +569,8 @@ iCloud/Dropbox), so the old sandbox-mount problem that corrupted `.git` does not
 
 - `core.filemode=false`: the bundle stored every file as 755; the mode bits are ignored.
 - Commit per fix; tag each version (`git tag vX.Y.Z`). Commit identity is set in the repo config.
-- Remote: `origin` = https://github.com/HardipSinghDhaliwal/job-application-filler (private). The bundle's
-  `origin/main` pointed at v1.47.0, so GitHub may be behind. Push with `git push origin main --tags`; Hardip
+- Remote: `origin` = the maintainer's GitHub repo. The bundle's
+  `origin/main` pointed at v1.47.0, so GitHub may be behind. Push with `git push origin main --tags`; the user
   supplies auth himself. Never store a token in a file, the repo config or memory.
 - `version-history.bundle` is now only a snapshot (ignored by `.gitignore`). To refresh it:
   `git bundle create version-history.bundle --all`.
@@ -593,11 +581,11 @@ iCloud/Dropbox), so the old sandbox-mount problem that corrupted `.git` does not
 ## Session Learnings (July 2026 — read before editing)
 
 - **Folder-sync lag (critical):** after editing files via the file tools, the sandbox mount shows STALE/TRUNCATED copies for several minutes (size-capped at the pre-edit size; tails cut mid-line). NEVER `git add` from the mount right after edits — verify first (`node --check` all JS + manifest JSON parse + html tails = `</html>`). The proven workflow: apply every edit TWICE — once to the real files via Edit/Write, once to `/tmp/jafrepo` via python string-replacement patches with identical old/new strings — then commit/tag/bundle/push from the repo. Re-clone `/tmp/jafrepo` from `version-history.bundle` if the sandbox restarted.
-- **GitHub:** private repo `HardipSinghDhaliwal/job-application-filler`. Push needs a PAT that Hardip pastes in chat (never persist it). `api.github.com` is blocked in the sandbox; git-over-HTTPS to `github.com` works. Auth via `GIT_ASKPASS=/tmp/ap.sh` script.
-- **texlive.net / latexonline.cc are blocked in the sandbox** — compile features can't be tested here; verify against docs and have Hardip test.
+- **GitHub:** private repo `the maintainer's repo`. Push needs a PAT that the maintainer pastes in chat (never persist it). `api.github.com` is blocked in the sandbox; git-over-HTTPS to `github.com` works. Auth via `GIT_ASKPASS=/tmp/ap.sh` script.
+- **texlive.net / latexonline.cc are blocked in the sandbox** — compile features can't be tested here; verify against docs and have the user test.
 - **No more bg-lib.js duplication (v1.56):** the generators and page injectors live once, in docgen.js and page-inject.js, loaded by both the panel and the worker.
-- **Hardip's decisions:** LaTeX-only output (no plain mode, no fallbacks — v1.16.0); professional filenames from fullName; truthful tailoring only (no Jobright-style date fabrication).
-- **Hardip's pending to-dos:** paste his Overleaf .tex into ⚙️ Settings → "Resume LaTeX Source" (until then fresh-LaTeX generation runs); set Referral Source in Settings; combobox fix (v1.16.1) awaiting his re-test on the SPINS Greenhouse application; Smart Apply background flow (v1.14.0) tested once — resume uploaded, CL upload was the open question.
+- **the maintainer's decisions:** LaTeX-only output (no plain mode, no fallbacks — v1.16.0); professional filenames from fullName; truthful tailoring only (no Jobright-style date fabrication).
+- **the maintainer's pending to-dos:** paste his Overleaf .tex into ⚙️ Settings → "Resume LaTeX Source" (until then fresh-LaTeX generation runs); set Referral Source in Settings; combobox fix (v1.16.1) awaiting his re-test on the SPINS Greenhouse application; Smart Apply background flow (v1.14.0) tested once — resume uploaded, CL upload was the open question.
 - **Debug loop that works:** he reports a broken site + field names → the post-fill "⚠️ Still needs you:" status line identifies what the extension couldn't fill → fix per ATS (site-specific fixes so far: iCIMS iframes, Paycom events/rich-text/consent, Greenhouse comboboxes).
 
 ---

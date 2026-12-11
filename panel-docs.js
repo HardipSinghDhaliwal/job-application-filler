@@ -259,9 +259,6 @@ function refreshTailorFormatUI() {
     : 'Tailored Resume (editable)';
   // Score UI only applies to plain-text mode
   renderTailorScores(isLatex ? null : tailorScores);
-  document.getElementById('tailorPreview').placeholder = isLatex
-    ? 'Your tailored LaTeX resume will appear here — paste it into Overleaf and compile...'
-    : 'Your ATS-tailored resume will appear here...';
   // Show stored content for the active format
   chrome.storage.local.get(tailorStorageKey(), (d) => {
     document.getElementById('tailorPreview').value = d[tailorStorageKey()] || '';
