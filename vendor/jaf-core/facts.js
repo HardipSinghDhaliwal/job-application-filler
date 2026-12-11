@@ -69,7 +69,7 @@
       street: str(p.streetAddress), city, state, stateFull, zip: str(p.zipCode), county: str(p.county),
       country: str(p.country) || (usState ? 'United States' : ''),
       inUS: usState || /^(united states|usa|us|u\.s\.)$/i.test(str(p.country)) ? 'Yes' : (str(p.country) ? 'No' : ''),
-      location: str(p.location) || (city && state ? `${city}, ${state}` : city),
+      location: str(p.location).replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ') || (city && state ? `${city}, ${state}` : city),
       linkedin: fullUrl(p.linkedin), portfolio, github, website: portfolio,
       currentCompany: str(p.currentCompany), currentTitle: str(p.currentTitle),
       desiredTitle: str(p.jobTitle), yearsExp: str(p.yearsExp), salary: str(p.salary),

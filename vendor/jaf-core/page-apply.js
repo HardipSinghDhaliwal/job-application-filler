@@ -7,6 +7,7 @@
 //   JafPage.locate(id, option?)     → viewport rect, for hosts with real input
 //   JafPage.focusForTyping(id) / JafPage.commit(id)   (host types between them)
 //   JafPage.options(id)             → open list's options [{ text, rect }]
+//   JafPage.trustedPlan(id) / openChoice(id, variants, ms) / closeList(id)   (host clicks between them)
 //   JafPage.clickButton(btnId)
 //
 // How each kind is set:
@@ -24,13 +25,13 @@
 // Nothing is retried blindly: when the read-back differs, the result says so.
 
 (function () {
-  const VERSION = 2;
+  const VERSION = 4;
   const G = globalThis;
   if (!G.JafPage || !G.JafPage._u) throw new Error('page-collect.js must load first');
   if (G.JafPage.applyVersion === VERSION) return;
   const P = G.JafPage;
   P.applyVersion = VERSION;
-  const { clean, deepAll, shown, optionLabel, kindOf, readValue } = P._u;
+  const { clean, deepAll, shown, optionLabel, kindOf, readValue, segValue } = P._u;
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
   // ── pickOption: same rules as match.js (kept in step by tests) ──────────
@@ -69,6 +70,7 @@
   function kindFor(id, els) {
     const tail = id.slice(id.lastIndexOf('|') + 1);
     if (tail === 'yesno') return 'yesno';
+    if (tail === 'datesegs') return 'datesegs';
     if (tail.startsWith('radio:')) return 'radio';
     if (tail.startsWith('multi:')) return 'multi';
     return kindOf(els[0]);
@@ -83,12 +85,16 @@
   const fire = (el, type, Ctor = Event, init = {}) => el.dispatchEvent(new Ctor(type, { bubbles: true, cancelable: true, composed: true, ...init }));
   function pointerClick(el) {
     const r = el.getBoundingClientRect();
-    const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, buttons: 1, view: G };
+    const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, view: G };
     const PE = G.PointerEvent || MouseEvent;
-    fire(el, 'pointerdown', PE, { ...at, pointerId: 1, isPrimary: true });
-    fire(el, 'mousedown', MouseEvent, at);
+    const pe = { pointerId: 1, isPrimary: true, pointerType: 'mouse' };
+    fire(el, 'pointerover', PE, { ...at, ...pe });
+    fire(el, 'pointerenter', PE, { ...at, ...pe, bubbles: false });
+    fire(el, 'mouseover', MouseEvent, at);
+    fire(el, 'pointerdown', PE, { ...at, ...pe, buttons: 1 });
+    fire(el, 'mousedown', MouseEvent, { ...at, buttons: 1 });
     if (typeof el.focus === 'function') el.focus({ preventScroll: true });
-    fire(el, 'pointerup', PE, { ...at, buttons: 0, pointerId: 1, isPrimary: true });
+    fire(el, 'pointerup', PE, { ...at, ...pe, buttons: 0 });
     fire(el, 'mouseup', MouseEvent, { ...at, buttons: 0 });
     el.click();
   }
@@ -161,11 +167,127 @@
     return '';
   }
 
+  // ── referral source ("How did you hear about us?") ─────────────────────
+  // A list of "Name not checked" options: LinkedIn itself, else the category
+  // that holds it, else the company's own site. Choices that lead to a
+  // person-specific follow-up are never taken.
+  const SRC_STATE = /\s+(not checked|checked)\s*$/i;
+  const SRC_CATEGORY = /job board|job site|career website|social|online|internet|website/i;
+  const SRC_COMPANY = /company career site|corporate website|career page|company website/i;
+  const SRC_PERSONAL = /personal|feed|referr|know someone|friend|employee|recruiter|agency|event|fair|^ads?$|advert/i;
+  // Categories are tried in this order; the first pattern a name matches ranks it.
+  const SRC_ORDER = [/job site/i, /job board/i, /career website/i, /online/i, /internet/i, /social media|social/i, /website/i];
+  const srcRank = (t) => { const i = SRC_ORDER.findIndex(re => re.test(t)); return i < 0 ? SRC_ORDER.length : i; };
+  const BACK_LABEL = /^(back|go back|previous|<|‹|←|‹ back|< back)$/i;
+  // The back arrow Workday shows inside a sub-list, next to the options.
+  function promptBack(optionEl) {
+    let box = optionEl;
+    for (let i = 0; i < 6 && box.parentElement; i++) {
+      box = box.parentElement;
+      const b = [...box.querySelectorAll('button,[role=button]')].find(x => shown(x)
+        && (BACK_LABEL.test(clean(x.getAttribute('aria-label') || x.textContent)) || /back/i.test(x.getAttribute('data-automation-id') || '')));
+      if (b) return b;
+    }
+    return null;
+  }
+  async function pickSource(el, variants, before, preopened) {
+    const already = preopened && preSet ? preSet : new Set(visibleOptions());
+    let pre = !!preopened;
+    const choices = () => listOptions(el, already).map(o => ({ o, t: clean(o.textContent).replace(SRC_STATE, '') })).filter(c => c.t && !/press delete/i.test(c.t));
+    const open = async () => { if (!pre) pointerClick(el); pre = false; await sleep(150); await waitOptions(el, already, 1200); return choices(); };
+    const safe = (c) => !SRC_PERSONAL.test(c.t);
+    const best = (list) => {
+      const vn = variants.map(norm);
+      const exact = list.find(c => vn.includes(norm(c.t)));
+      if (exact) return exact;
+      const ok = list.filter(safe);
+      const i = pickOption(ok.map(c => c.t), variants);   // a prefix such as "LinkedIn corporate page"
+      return i >= 0 ? ok[i] : null;
+    };
+    const sig = (l) => l.map(c => c.t).join('|');
+    let list = await open();
+    if (!list.length) return null;            // a list that appears only when typed into: the usual path
+    const top = list;
+    let hit = best(list);
+    // Every plausible category in turn: open it, look for LinkedIn, then go back (the prompt's
+    // back arrow, else close and reopen the list) before the next one.
+    const cats = top.filter(c => safe(c) && SRC_CATEGORY.test(c.t)).sort((a, b) => srcRank(a.t) - srcRank(b.t));
+    // `list` is the top level whenever a category is picked: re-found by name, since a reopened list is new elements.
+    const toTop = async () => {
+      if (sig(list) === sig(top)) return;
+      key(el, 'Escape'); await sleep(120); list = await open();
+    };
+    for (const cat of cats) {
+      if (hit) break;
+      const here = list.find(c => c.t === cat.t);
+      if (!here) continue;
+      const was = sig(list);
+      pointerClick(here.o);
+      for (let i = 0; i < 10; i++) {          // the list is replaced by the category's own
+        await sleep(120);
+        list = choices();
+        if (list.length && sig(list) !== was) break;
+      }
+      hit = best(list);
+      if (hit) break;
+      const back = list.length && sig(list) !== was ? promptBack(list[0].o) : null;
+      if (back) { pointerClick(back); await sleep(250); await waitOptions(el, already, 800); list = choices(); }
+      await toTop();
+    }
+    if (!hit) {
+      await toTop();
+      hit = list.find(c => safe(c) && SRC_COMPANY.test(c.t)) || null;
+    }
+    if (!hit) {
+      key(el, 'Escape'); leave(el);
+      return { ok: false, before, note: `no "${variants[0].slice(0, 40)}" or company career site choice: left for you` };
+    }
+    pointerClick(hit.o);
+    await sleep(250);
+    key(el, 'Escape');
+    await sleep(150);
+    const after = comboValue(el);
+    return { ok: !!after && norm(after).includes(norm(hit.t)), before, value: after, note: after ? undefined : 'the choice did not show' };
+  }
+
+  // MM / DD / YYYY boxes: typed in; a picker's Today button when the page
+  // refuses typed digits and the date wanted is today.
+  async function applyDateSegs(id, els, value, before) {
+    const x = String(value).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) || String(value).match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    if (!x) return { ok: false, before, note: 'not a date' };
+    const iso = x[1].length === 4;
+    const [y, m, d] = iso ? [x[1], x[2], x[3]] : [x[3], x[1], x[2]];
+    const pad = (n) => String(n).padStart(2, '0');
+    const want = `${pad(m)}/${pad(d)}/${y}`;
+    const seg = (re) => els.find(s => re.test(clean(s.getAttribute('aria-label') || s.getAttribute('placeholder'))));
+    for (const [re, v] of [[/^(month|mm)$/i, pad(m)], [/^(day|dd)$/i, pad(d)], [/^(year|yyyy)$/i, y]]) {
+      const s = seg(re);
+      if (!s) continue;
+      typeInto(s, v); fire(s, 'change'); leave(s);
+    }
+    await sleep(80);
+    let after = read(id);
+    const now = new Date();
+    if (!same(after, want) && want === `${pad(now.getMonth() + 1)}/${pad(now.getDate())}/${now.getFullYear()}`) {
+      let box = els[0].parentElement, cal = null;
+      for (let i = 0; i < 4 && box && !cal; i++, box = box.parentElement) cal = [...box.querySelectorAll('button,[role=button]')].find(b => /calendar/i.test(b.getAttribute('aria-label') || b.textContent));
+      if (cal) {
+        pointerClick(cal);
+        await sleep(300);
+        const td = deepAll(document, 'button,[role=button]').find(b => shown(b) && /\btoday\b/i.test(clean(b.getAttribute('aria-label') || b.textContent)));
+        if (td) { pointerClick(td); await sleep(200); }
+      }
+      after = read(id);
+    }
+    return { ok: same(after, want), before, value: after };
+  }
+
   function read(id) {
     const els = members(id);
     if (!els.length) return undefined;
     const kind = kindFor(id, els);
     if (kind === 'combobox') return comboValue(els[0]);
+    if (kind === 'datesegs') return segValue(els);
     if (kind === 'yesno') {
       let box = els[0].parentElement, cb = null;
       for (let i = 0; i < 4 && box && !cb; i++) { cb = box.querySelector('input[type=checkbox]'); box = box.parentElement; }
@@ -190,6 +312,8 @@
     const before = read(id);
     const variants = (opts.variants && opts.variants.length ? opts.variants : [value]).map(String);
     el.scrollIntoView({ block: 'center', inline: 'nearest' });
+
+    if (kind === 'datesegs') return applyDateSegs(id, els, value, before);
 
     if (kind === 'radio' || kind === 'multi' || kind === 'yesno') {
       const labels = kind === 'yesno' ? els.map(b => clean(b.textContent)) : els.map(optionLabel);
@@ -241,13 +365,22 @@
     }
 
     if (kind === 'combobox') {
+      if (opts.fact === 'referralSource') { const r = await pickSource(el, variants, before, opts.preopened); if (r) return r; }
       const isInput = el.tagName === 'INPUT';
-      const already = new Set(visibleOptions());
-      pointerClick(el);
-      await sleep(150);
+      const already = opts.preopened && preSet ? preSet : new Set(visibleOptions());
+      if (!opts.preopened) { pointerClick(el); await sleep(150); }
       if (isInput) { typeInto(el, String(value)); key(el, 'ArrowDown'); }
-      const opts = await waitOptions(el, already);
-      if (!opts.length) {
+      let listed = await waitOptions(el, already, opts.preopened ? 600 : 1500);
+      // A button that ignored the synthetic click: keyboard, as a person would.
+      if (!listed.length && !isInput && !opts.preopened) {
+        el.focus({ preventScroll: true });
+        for (const k of ['Enter', ' ', 'ArrowDown']) {
+          key(el, k);
+          listed = await waitOptions(el, already, 500);
+          if (listed.length) break;
+        }
+      }
+      if (!listed.length) {
         if (!isInput) { key(el, 'Escape'); return { ok: false, before, note: 'the list did not open' }; }
         fire(el, 'change'); leave(el);
         await sleep(150);
@@ -256,14 +389,14 @@
         if (!kept) return { ok: false, before, note: `the dropdown has no choice matching "${String(value).slice(0, 40)}"` };
         return { ok: true, before, value: kept, unconfirmed: true, note: 'typed; no list appeared to confirm it' };
       }
-      const texts = opts.map(o => clean(o.textContent));
+      const texts = listed.map(o => clean(o.textContent));
       const i = pickOption(texts, variants);
       if (i < 0) {
         if (isInput) { typeInto(el, ''); }
         key(el, 'Escape'); leave(el);
         return { ok: false, before, note: `no option matches "${String(value).slice(0, 40)}"` };
       }
-      pointerClick(opts[i]);
+      pointerClick(listed[i]);
       await sleep(200);
       const after = read(id);
       // Some dropdowns show a short form of the choice ("+1" for "United States +1").
@@ -323,6 +456,61 @@
     const i = pickOption(labels, [String(option)]);
     return i < 0 ? null : rectOf(els[i]);
   }
+  // ── trusted-click support ────────────────────────────────────────────────
+  // Workday's dropdown buttons ignore script-made clicks. A host with real
+  // input (JobBrowser) asks trustedPlan for the button's rect, clicks it for
+  // real, then asks openChoice for the rect of the wanted option and clicks
+  // that too. All three are plain reads; nothing here clicks.
+  let preSet = null;
+  function trustedPlan(id) {
+    const el = members(id)[0];
+    if (!el || (el.tagName !== 'BUTTON' && el.tagName !== 'INPUT') || kindOf(el) !== 'combobox') return null;
+    preSet = new Set(visibleOptions());
+    return { rect: rectOf(el), before: read(id), input: el.tagName === 'INPUT' };
+  }
+  async function openChoice(id, variants, wait) {
+    const el = members(id)[0];
+    if (!el) return { state: 'none' };
+    const listed = await waitOptions(el, preSet, wait || 1500);
+    if (!listed.length) return { state: 'none' };
+    const texts = listed.map(o => clean(o.textContent));
+    const i = pickOption(texts, (variants || []).map(String));
+    if (i < 0) return { state: 'nomatch', texts };
+    return { state: 'found', text: texts[i], rect: rectOf(listed[i]) };
+  }
+  async function closeList(id) {
+    const el = members(id)[0];
+    if (el) { key(el, 'Escape'); leave(el); }
+    await sleep(80);
+    return true;
+  }
+
+  // Segmented date (Workday MM / DD / YYYY): the Calendar button's rect, and a
+  // segment to focus for typing. Reads only; the host clicks and types.
+  const segOf = (els, re) => els.find(x => re.test(clean(x.getAttribute('aria-label') || x.getAttribute('placeholder'))));
+  function datePlan(id) {
+    const els = members(id);
+    if (!els.length || kindFor(id, els) !== 'datesegs') return null;
+    let box = els[0].parentElement, cal = null;
+    for (let i = 0; i < 4 && box && !cal; i++, box = box.parentElement) cal = [...box.querySelectorAll('button,[role=button]')].find(b => /calendar/i.test(b.getAttribute('aria-label') || b.textContent));
+    return { before: read(id), calendar: cal ? rectOf(cal) : null, month: rectOf(segOf(els, /^(month|mm)$/i) || els[0]) };
+  }
+  async function todayChoice(wait) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < (wait || 1500)) {
+      const td = deepAll(document, 'button,[role=button]').find(b => shown(b) && /\btoday\b/i.test(clean(b.getAttribute('aria-label') || b.textContent)));
+      if (td) return rectOf(td);
+      await sleep(120);
+    }
+    return null;
+  }
+  function focusSegment(id, which) {
+    const s = segOf(members(id), which === 'month' ? /^(month|mm)$/i : which === 'day' ? /^(day|dd)$/i : /^(year|yyyy)$/i);
+    if (!s) return false;
+    s.focus(); if (s.select) s.select();
+    return true;
+  }
+
   function focusForTyping(id) {
     const el = members(id)[0];
     if (!el) return false;
@@ -353,7 +541,7 @@
     pointerClick(el);
     if (el.tagName === 'INPUT') key(el, 'ArrowDown');
     const opts = await waitOptions(el, already, 1200);
-    const texts = [...new Set(opts.map(o => clean(o.textContent)).filter(t => t && !/^(no options|loading|type to search)/i.test(t)))].slice(0, 300);
+    const texts = [...new Set(opts.map(o => clean(o.textContent).replace(SRC_STATE, '')).filter(t => t && !/^(no options|loading|type to search)|press delete/i.test(t)))].slice(0, 300);
     key(el, 'Escape');
     leave(el);
     await sleep(80);
@@ -397,5 +585,5 @@
     return b ? rectOf(b) : null;
   }
 
-  Object.assign(P, { apply, read, restore, locate, focusForTyping, commit, options, peekOptions, unlockAgreements, clickButton, buttonRect });
+  Object.assign(P, { datePlan, todayChoice, focusSegment, trustedPlan, openChoice, closeList, apply, read, restore, locate, focusForTyping, commit, options, peekOptions, unlockAgreements, clickButton, buttonRect });
 })();

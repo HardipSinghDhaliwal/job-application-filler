@@ -10,6 +10,10 @@
 //   host.ai(system, user)          → reply text   (optional; no AI without it)
 //   host.peek(field)               → a dropdown's choices, read by opening it (optional)
 //   host.unlock()                  → scroll disclosures that lock agreements (optional; Agree & sign)
+//   host.page(field, method, ...args) → JafPage[method](id, ...args) in the field's frame   } both optional: a host with
+//   host.trustedClick(field, rect) → true when a real mouse click was made at rect          } real input (JobBrowser) opens
+//                                    Workday-style dropdown buttons, which ignore script clicks
+//   host.trustedType(field, text) → true when the text was typed key by key as real input (typeahead lists)
 //   host.log(event)                               (optional)
 //   host.control()                 → 'run' | 'pause' | 'stop' (optional)
 //
@@ -23,6 +27,16 @@
 //   filled[i].agreed: an acknowledgement ticked or a signature typed (opts.autoAgree).
 //   undo: [{ field, before }] to put the page back as it was.
 // Values of sensitive fields never appear in log events or the report.
+//
+// When a page refuses Next and says why, the same engine repairs it:
+//   JafFill.repair(host, profile, opts)   read the page's errors (host.errors()),
+//       map each to a field, and re-fill only those: required-empty from the
+//       profile, then the AI (the error text goes with the field as context);
+//       invalid-format values corrected (LinkedIn URL, phone, date, number).
+//       Passwords, SSNs, bank details, signatures and CAPTCHAs are never touched.
+//   JafFill.advance(host, profile, opts)  repair, then opts.clickNext(), at most
+//       opts.maxRounds (2) times; reports what is still failing, verbatim.
+//   host.errors() → { lines: [text] }     the page's visible error messages
 
 (function (root, factory) {
   const api = factory(root);
@@ -43,6 +57,83 @@
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const isEmpty = (v) => v == null || v === '' || v === false || (Array.isArray(v) && !v.length);
 
+
+  // Dropdown buttons that ignore script-made clicks (Workday's Select One):
+  // open the list and click the choice with real input, when the host has it.
+  // null means "not applicable or did not work": the caller uses host.apply.
+  async function trustedCombo(host, field, value, hint) {
+    if (!host.trustedClick || !host.page || field.kind !== 'combobox') return null;
+    const variants = (hint && hint.variants && hint.variants.length ? hint.variants : [value]).map(String);
+    try {
+      const plan = await host.page(field, 'trustedPlan');
+      if (!plan || !plan.rect || plan.rect.width < 1) return null;
+      await sleep(120);
+      if (!(await host.trustedClick(field, plan.rect))) return null;
+      await sleep(250);
+      if (hint && hint.fact === 'referralSource') return await host.apply(field, value, { ...hint, preopened: true });
+      let wait = 1500;
+      if (plan.input) {
+        // A typeahead: the list answers only to real keystrokes. Type the city
+        // part ("Fremont" of "Fremont, CA"); the option with the state is chosen.
+        if (!host.trustedType) return null;
+        await host.page(field, 'focusForTyping');      // focus, selection = old text
+        const term = String(value).split(',')[0].trim() || String(value);
+        if (!(await host.trustedType(field, term))) return null;
+        wait = 3000;
+      }
+      const ch = await host.page(field, 'openChoice', variants, wait);
+      if (!ch || ch.state === 'none') return null;
+      if (ch.state === 'nomatch') {
+        await host.page(field, 'closeList');
+        if (plan.input) return null;       // the usual path clears the typed text and reports
+        return { ok: false, before: plan.before, note: `no option matches "${String(value).slice(0, 40)}"` };
+      }
+      if (!(await host.trustedClick(field, ch.rect))) return null;
+      await sleep(250);
+      const after = await host.page(field, 'read');
+      const n = (x) => JafMatch.norm(x);
+      if (after && (n(after).includes(n(ch.text)) || n(ch.text).includes(n(after)))) return { ok: true, before: plan.before, value: after, trusted: true };
+      return null;
+    } catch (_) { return null; }
+  }
+
+  // Workday's segmented date ignores script input. With real input: today's date by
+  // Calendar then Today (the CC-305 "Self Identify" date); any other date by typing
+  // MM, DD, YYYY into the focused segments (Workday moves on by itself). null means
+  // "not applicable or did not work": the caller uses host.apply.
+  async function trustedDate(host, field, value) {
+    if (!host.trustedClick || !host.page || field.kind !== 'date' || !/\|datesegs$/.test(String(field.id))) return null;
+    const x = String(value).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) || String(value).trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    if (!x) return null;
+    const iso = x[1].length === 4, p2 = (n) => String(n).padStart(2, '0');
+    const [y, m, d] = iso ? [x[1], x[2], x[3]] : [x[3], x[1], x[2]];
+    const want = `${p2(m)}/${p2(d)}/${y}`, now = new Date();
+    const isToday = want === `${p2(now.getMonth() + 1)}/${p2(now.getDate())}/${now.getFullYear()}`;
+    const done = async (before) => {
+      const after = await host.page(field, 'read');
+      return after && String(after).replace(/\D/g, '') === want.replace(/\D/g, '') ? { ok: true, before, value: after, trusted: true } : null;
+    };
+    try {
+      const plan = await host.page(field, 'datePlan');
+      if (!plan) return null;
+      if (isToday && plan.calendar && plan.calendar.width >= 1 && await host.trustedClick(field, plan.calendar)) {
+        await sleep(250);
+        const td = await host.page(field, 'todayChoice', 1500);
+        if (td && await host.trustedClick(field, td)) { await sleep(250); const r = await done(plan.before); if (r) return r; }
+      }
+      if (!host.trustedType || !plan.month || plan.month.width < 1) return null;
+      await host.page(field, 'focusSegment', 'month');
+      await sleep(80);
+      for (const part of [p2(m), p2(d), y]) {
+        if (!(await host.trustedType(field, part))) return null;
+        await sleep(120);
+      }
+      await host.page(field, 'commit');
+      await sleep(250);
+      return await done(plan.before);
+    } catch (_) { return null; }
+  }
+
   function brief(field) { return { id: field.id, label: field.label || '(no label)', kind: field.kind, required: !!field.required }; }
 
   async function waitForTurn(host) {
@@ -59,6 +150,8 @@
     const log = (e) => { try { host.log && host.log(e); } catch (_) {} };
     const filled = new Map(), needs = new Map(), failed = new Map(), undo = [];
     const seen = new Set(), fieldOf = new Map();
+    const only = opts.only ? new Set(opts.only) : null;
+    const retry = opts.retry || {};       // field id → the error the page showed for it
     let aiError = null, rounds, stopped = false;
 
     for (rounds = 1; rounds <= MAX_ROUNDS && !stopped; rounds++) {
@@ -67,9 +160,10 @@
       const frames = await host.collect();
       const all = [];
       for (const fr of frames) for (const f of fr.fields || []) all.push({ ...f, frame: fr.frame, url: fr.url });
-      const fresh = all.filter(f => !seen.has(f.id));
+      const fresh = all.filter(f => !seen.has(f.id) && (!only || only.has(f.id)));
       fresh.forEach(f => seen.add(f.id));
-      const todo = fresh.filter(f => isEmpty(f.value));
+      fresh.forEach(f => { if (retry[f.id]) f.pageError = retry[f.id]; });
+      const todo = fresh.filter(f => isEmpty(f.value) || retry[f.id]);
       log({ type: 'collect', round: rounds, frames: frames.length, fields: all.length, fresh: todo.length });
       if (!todo.length) break;
 
@@ -87,7 +181,14 @@
           await sleep(pace);
         }
       }
-      const p = JafPlan.plan(todo, facts, { url, autoAgree: !!opts.autoAgree });
+      // A field the page marked invalid keeps the person's own value, corrected.
+      const fixes = [];
+      for (const f of todo) {
+        if (!retry[f.id] || isEmpty(f.value) || typeof f.value !== 'string') continue;
+        const v = JafMatch.fixFormat(f, f.value, retry[f.id]);
+        if (v !== f.value) fixes.push({ field: f, value: v, source: 'format fixed', confidence: 1, fixed: true });
+      }
+      const p = JafPlan.plan(todo.filter(f => !fixes.some(x => x.field.id === f.id)), facts, { url, autoAgree: !!opts.autoAgree });
       p.needs.forEach(n => needs.set(n.field.id, { ...brief(n.field), reason: n.reason }));
       let fills = p.fills;
 
@@ -126,19 +227,28 @@
       }
 
       for (const fill of fills) {
+        const err = retry[fill.field.id];
+        if (err && !fill.fixed && !fill.sensitive && typeof fill.value === 'string') {
+          const v = JafMatch.fixFormat(fill.field, fill.value, err);
+          if (v !== fill.value) { fill.value = v; fill.fixed = true; }
+        }
+      }
+      fills = [...fixes, ...fills];
+
+      for (const fill of fills) {
         const c = await waitForTurn(host);
         if (c === 'stop') { stopped = true; break; }
         const { field, value } = fill;
-        const hint = { variants: typeof value === 'string' ? JafMatch.variants(value) : null };
+        const hint = { variants: typeof value === 'string' ? JafMatch.variants(value) : null, fact: fill.fact };
         let res;
-        try { res = await host.apply(field, value, hint); } catch (e) { res = { ok: false, note: String((e && e.message) || e).slice(0, 120) }; }
+        try { res = (await trustedCombo(host, field, value, hint)) || (await trustedDate(host, field, value)) || await host.apply(field, value, hint); } catch (e) { res = { ok: false, note: String((e && e.message) || e).slice(0, 120) }; }
         const shown = fill.sensitive ? '(private)' : value;
         if (res && res.ok) {
           undo.push({ field, before: res.before === undefined ? '' : res.before });
           fieldOf.set(field.id, field);
-          filled.set(field.id, { ...brief(field), value: shown, source: fill.source, confidence: fill.confidence, unconfirmed: !!res.unconfirmed, written: !!fill.written, agreed: !!fill.agreed });
+          filled.set(field.id, { ...brief(field), value: shown, source: fill.source, confidence: fill.confidence, unconfirmed: !!res.unconfirmed, written: !!fill.written, agreed: !!fill.agreed, fixed: !!fill.fixed });
           needs.delete(field.id);
-          log({ type: 'filled', field: field.label, value: shown, source: fill.source, unconfirmed: !!res.unconfirmed, written: !!fill.written, agreed: !!fill.agreed });
+          log({ type: 'filled', field: field.label, value: shown, source: fill.source, unconfirmed: !!res.unconfirmed, written: !!fill.written, agreed: !!fill.agreed, fixed: !!fill.fixed });
         } else {
           failed.set(field.id, { ...brief(field), reason: (res && res.note) || 'could not set the value' });
           log({ type: 'failed', field: field.label, reason: (res && res.note) || '' });
@@ -171,5 +281,57 @@
     };
   }
 
-  return { JafFill: { run, PACE_MS } };
+  const shortText = (s, n = 90) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const plainAnswer = (v) => (typeof v === 'string' && /^(yes|no)$/i.test(v) ? v : null);
+
+  // One repair round on the page as it stands. Never throws on a missing
+  // host.errors: that is a page with nothing to read.
+  async function repair(host, profile, opts = {}) {
+    const raw = host.errors ? await host.errors() : { lines: [] };
+    const errors = JafMatch.parseErrors((raw && raw.lines) || []);
+    const fields = [];
+    for (const fr of await host.collect()) for (const f of fr.fields || []) fields.push({ ...f, frame: fr.frame });
+    const map = JafMatch.mapErrors(errors, fields);
+    const retry = {};
+    for (const t of map.targets) retry[t.field.id] = t.errors.map(e => e.text).join(' ');
+    let rep = null;
+    if (map.targets.length && !opts.readOnly) rep = await run(host, profile, { ...opts, only: Object.keys(retry), retry });
+    return { errors, targets: map.targets, unmapped: map.unmapped, never: map.never, rep };
+  }
+
+  // Next was refused. Repair and press it again, at most opts.maxRounds times.
+  //   opts.clickNext() → true when the page moved on
+  //   opts.step(text, level)   the run's step log
+  // → { advanced, rounds, errors: [text], needsYou: [{ label, reason }], noErrors }
+  async function advance(host, profile, opts = {}) {
+    const step = opts.step || (() => {});
+    const max = opts.maxRounds == null ? 2 : opts.maxRounds;
+    const out = { advanced: false, rounds: 0, errors: [], needsYou: [], noErrors: false, stopped: false };
+    for (let round = 1; round <= max + 1; round++) {
+      const last = round > max;           // the closing look: read, never fill
+      const r = await repair(host, profile, { ...opts, readOnly: last });
+      if (r.rep && r.rep.stopped) { out.stopped = true; return out; }
+      const all = [...r.errors, ...r.targets.flatMap(t => t.errors), ...r.never].map(e => e.text);
+      out.errors = [...new Set(all)];
+      out.needsYou = [];
+      if (!out.errors.length) { out.noErrors = round === 1; return out; }
+      if (!last) step(`Page reported ${out.errors.length} error${out.errors.length === 1 ? '' : 's'}: ${out.errors.slice(0, 3).map(t => shortText(t)).join(' · ')}${out.errors.length > 3 ? ' · …' : ''}`, 'warn');
+      for (const n of r.never) { out.needsYou.push({ label: n.label || n.text, reason: 'yours to enter (never filled for you)' }); step(`Needs you: ${n.label || n.text}: passwords, SSN, bank details, signatures and CAPTCHAs are yours`, 'warn'); }
+      for (const f of (r.rep ? r.rep.filled : [])) {
+        const a = plainAnswer(f.value);
+        step(`Fixed: ${f.label}${f.fixed ? ' (format corrected)' : ''}${a ? ' → ' + a : ' ← ' + f.source}`, 'good');
+      }
+      const left = r.rep ? [...r.rep.failed, ...r.rep.needsYou] : [];
+      if (last) for (const t of r.targets) left.push({ label: t.field.label, reason: shortText(t.errors.map(e => e.text).join(' ')) });
+      for (const n of left) { out.needsYou.push({ label: n.label, reason: n.reason }); step(`Still failing: ${n.label}: ${n.reason}`, 'warn'); }
+      for (const u of r.unmapped) step(`Still failing: ${shortText(u.text)} (no field on the page matches it)`, 'warn');
+      const fixed = r.rep ? r.rep.filled.length : 0;
+      if (!fixed || last) return out;
+      out.rounds = round;
+      if (await opts.clickNext()) { out.advanced = true; return out; }
+    }
+    return out;
+  }
+
+  return { JafFill: { run, repair, advance, trustedCombo, trustedDate, PACE_MS } };
 });

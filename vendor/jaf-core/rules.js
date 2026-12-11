@@ -96,6 +96,8 @@
   // Tested in order against the question text (lowercased). `not` excludes,
   // `kinds` limits to field kinds, `choice` marks yes/no facts.
   const TEXT = ['text', 'email', 'tel', 'url', 'number', 'combobox', 'textarea', 'select', 'date'];
+  // "Will you require / need sponsorship" asks about the need; "authorized ... without the need for sponsorship" asks about authorization.
+  const NEEDS_SPONSOR = /\b(require|need)s? (visa |employment |immigration )?sponsor|\bwill you\b[^?]*\bsponsor/;
   const RULES = [
     { re: /^(legal )?first name|^given name|^first$/, fact: 'firstName', kinds: TEXT },
     { re: /^(legal )?last name|^surname|^family name|^last$/, fact: 'lastName', kinds: TEXT },
@@ -121,7 +123,7 @@
     { re: /^(major|discipline|field of study|area of study)$/, fact: 'major', kinds: TEXT },
     { re: /graduation (year|date)|year (of graduation|graduated)/, fact: 'gradYear', kinds: TEXT },
     { re: /^gpa\b|grade point/, fact: 'gpa', kinds: TEXT },
-    { re: /(legally )?(authori[sz]ed|eligible|permitted) to work|right to work/, fact: 'authorizedUS', choice: true, usOnly: true },
+    { re: /(authori[sz]ed|eligible|permitted)\b[^?]{0,40}\bwork|legally (able )?to work|right to work/, not: NEEDS_SPONSOR, fact: 'authorizedUS', choice: true, usOnly: true },
     { re: /sponsor/, fact: 'needsSponsorship', choice: true, usOnly: true },
     { re: /\b(18|eighteen)\b.*(years|older|age)|of legal (working )?age|at least 18/, fact: 'over18', choice: true },
     { re: /are you an? (u\.?s\.?|united states) citizen|citizen of the (u\.?s|united states)/, fact: 'usCitizen', choice: true },
@@ -152,7 +154,14 @@
   // the candidate's U.S. answers irrelevant (Palantir asks about Singapore).
   const OTHER_COUNTRY = /\b(singapore|canada|canadian|united kingdom|\buk\b|britain|british|australia|india|germany|france|ireland|japan|mexico|brazil|netherlands|israel|china|europe|eu\b|switzerland|sweden|denmark|spain|poland|korea|philippines|new zealand)\b/;
 
+  // Workday's self-identify page asks under a paragraph, not a question: the
+  // choices ("Yes, I have a disability …") are what name it.
+  function isDisabilityGroup(field) {
+    return (field.kind === 'multi' || field.kind === 'radio') && (field.options || []).some(o => /\bdisabilit/i.test(typeof o === 'string' ? o : o.label));
+  }
+
   function ruleFact(field) {
+    if (isDisabilityGroup(field)) return { fact: 'disabilityStatus', choice: false };
     const q = String(field.label || '').toLowerCase().trim();
     if (!q) return null;
     for (const r of RULES) {
@@ -201,9 +210,10 @@
     const h = field.hint || {};
     if (field.kind === 'search') return true;
     if (/^(search|filter|type to search|search\.{3})$/.test(q)) return true;
+    if (/^employee id\b/.test(q)) return true;       // "if applicable": left blank
     if (/(^|[-_])iti[-_]|intl-tel|country-?code-?search/i.test(h.elId || '')) return true;
     return false;
   }
 
-  return { JafRules: { ADAPTERS, RULES, atsFor, adapterFact, ruleFact, holdReason, holdKind, isAuxiliary } };
+  return { JafRules: { ADAPTERS, RULES, atsFor, adapterFact, ruleFact, isDisabilityGroup, holdReason, holdKind, isAuxiliary } };
 });

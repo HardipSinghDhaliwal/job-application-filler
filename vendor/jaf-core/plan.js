@@ -77,8 +77,10 @@
   function plan(fields, facts, ctx = {}) {
     const fills = [], forAI = [], needs = [];
     let afterAttestation = false;
+    const selfId = fields.some(JafRules.isDisabilityGroup);   // Workday's Self Identify page
     for (const field of fields) {
-      const holdNow = JafRules.holdReason(field, facts);
+      // The paragraph above the disability boxes can read like a consent; the boxes are the question.
+      const holdNow = JafRules.isDisabilityGroup(field) ? null : JafRules.holdReason(field, facts);
       if (holdNow && /attestation|signature/.test(holdNow)) afterAttestation = true;
       const label = String(field.label || '').trim();
       if (afterAttestation && !holdNow && (SIGN_NAME.test(label) || /^(signature )?date|^today/i.test(label))
@@ -100,7 +102,14 @@
         }
       }
       if (SKIP_KINDS.has(field.kind) || JafRules.isAuxiliary(field)) continue;
-      const hold = JafRules.holdReason(field, facts);
+      // The date beside the disability choices is when the form is filled in: today, but only
+      // together with the candidate's own answer.
+      if (selfId && field.kind === 'date' && /^date$/i.test(label)) {
+        if (facts.disabilityStatus) fills.push({ field, value: today(), source: 'today', fact: 'today', confidence: 1 });
+        else needs.push({ field, reason: 'goes with the disability answer, which is not in your profile' });
+        continue;
+      }
+      const hold = JafRules.isDisabilityGroup(field) ? null : JafRules.holdReason(field, facts);
       if (hold) { needs.push({ field, reason: hold }); continue; }
 
       let factName = JafRules.adapterFact(field, ctx.url);
@@ -120,6 +129,8 @@
         let s = shape(field, raw, factName);
         // A "location" list of countries or states: the candidate's own
         // country or state is the same answer at a coarser grain.
+        // Referral sources are picked by the page step, which walks the real list (categories included).
+        if (s.error && factName === 'referralSource' && field.kind === 'combobox') s = { value: String(raw) };
         if (s.error && factName === 'location' && optionLabels(field).length) {
           for (const alt of [facts.country, facts.stateFull]) { if (!alt) continue; const t = shape(field, alt, factName); if (!t.error) { s = t; break; } }
         }

@@ -24,7 +24,7 @@
 // inserts fields above it.
 
 (function () {
-  const VERSION = 2;
+  const VERSION = 3;
   const G = globalThis;
   if (G.JafPage && G.JafPage.collectVersion === VERSION) return;
   const P = G.JafPage = Object.assign(G.JafPage || {}, { collectVersion: VERSION });
@@ -122,6 +122,9 @@
   // A label that only names the action ("Attach", "Upload a file") is not the
   // question; the question is the group heading (Greenhouse: "Resume/CV").
   const ACTION_ONLY = /^(attach|upload|browse|choose|select|add|drop)( an?| your)?( files?| documents?| here| or drag and drop here)?$/i;
+  // A name that is only the empty value (Workday: "Select One Required") names no question.
+  const PLACEHOLDER = /^(select one|please select|select|choose( one)?|select an option|none selected|-+)( required)?$/i;
+  const named = (t) => t && !PLACEHOLDER.test(tidy(t));
   function groupLabel(el) {
     const g = el.closest('[role=group][aria-labelledby],[role=group][aria-label],fieldset');
     if (!g) return '';
@@ -141,8 +144,8 @@
     const wrap = el.closest('label');
     if (wrap) { const t = textOf(wrap); if (t && !ACTION_ONLY.test(t)) return [t, 'label-wrap']; }
     if (actionOnly || el.type === 'file') { const g = groupLabel(el); if (g) return [g, 'group']; }
-    if (el.getAttribute('aria-labelledby')) { const t = labelledBy(el); if (t) return [t, 'aria-labelledby']; }
-    if (el.getAttribute('aria-label')) { const t = clean(el.getAttribute('aria-label')); if (t) return [t, 'aria-label']; }
+    if (el.getAttribute('aria-labelledby')) { const t = labelledBy(el); if (named(t)) return [t, 'aria-labelledby']; }
+    if (el.getAttribute('aria-label')) { const t = clean(el.getAttribute('aria-label')); if (named(t)) return [t, 'aria-label']; }
     const fs = el.closest('fieldset');
     if (fs) { const lg = fs.querySelector(':scope > legend'); const t = lg && textOf(lg); if (t) return [t, 'legend']; }
     const t = precedingText(el, members);
@@ -231,6 +234,7 @@
     if (t === 'radio' || t === 'checkbox' || t === 'file' || t === 'password') return t;
     if (t === 'search') return 'search';
     if (role === 'combobox' || /^(list|both)$/.test(el.getAttribute('aria-autocomplete') || '') || /select__input|autocomplete/i.test(el.className || '')) return 'combobox';
+    if (el.closest('[data-automation-id="multiSelectContainer"]')) return 'combobox';     // Workday's "prompt": a list, not free text
     if (['email', 'tel', 'url', 'number', 'date', 'month'].includes(t)) return t === 'month' ? 'date' : t;
     return 'text';
   }
@@ -249,6 +253,15 @@
       out.push({ box, buttons: pair });
     }
     return out;
+  }
+
+  // MM / DD / YYYY typed in three boxes (Workday) is one date: "MM/DD/YYYY" once all are filled.
+  const DATE_SEG = /^(month|day|year|mm|dd|yyyy)$/i;
+  const isDateSeg = (e) => e.tagName === 'INPUT' && e.getAttribute('role') === 'spinbutton' && DATE_SEG.test(clean(e.getAttribute('aria-label') || e.getAttribute('placeholder')));
+  function segValue(segs) {
+    const part = (re) => { const s = segs.find(x => re.test(clean(x.getAttribute('aria-label') || x.getAttribute('placeholder')))); return s ? clean(s.value) : ''; };
+    const [m, d, y] = [part(/^(month|mm)$/i), part(/^(day|dd)$/i), part(/^(year|yyyy)$/i)];
+    return m && d && y ? `${m}/${d}/${y}` : '';
   }
 
   function readValue(kind, el, members) {
@@ -323,6 +336,25 @@
     return (G.innerWidth || 0) < 2 || (G.innerHeight || 0) < 2;
   }
 
+  // What the page says about a field: aria-invalid, and the error text it
+  // points at (aria-errormessage / aria-describedby) or shows beside it. The
+  // search climbs only while the block holds no other control.
+  const ERR_SEL = '[role=alert],[data-automation-id*=error i],[class*=error i],[class*=invalid i],[class*=feedback i],[id*=error i]';
+  function invalidInfo(els) {
+    const bad = els.find(e => e.getAttribute('aria-invalid') === 'true');
+    const lead = bad || els[0];
+    const ref = (lead.getAttribute('aria-errormessage') || (bad ? lead.getAttribute('aria-describedby') : '') || '').split(/\s+/).filter(Boolean);
+    let text = ref.map(i => clean((byId(lead, i) || {}).textContent)).filter(Boolean).join(' ');
+    for (let n = lead, d = 0; !text && n && n.parentElement && d < 3; d++) {
+      n = n.parentElement;
+      if (deepAll(n, CONTROL).some(c => !els.includes(c) && shown(c))) break;
+      const e = deepAll(n, ERR_SEL).find(x => shown(x) && !x.contains(lead) && !x.querySelector(CONTROL) && clean(x.textContent));
+      if (e) text = clean(e.textContent);
+    }
+    if (!bad && !text) return null;
+    return { invalid: !!bad, text: text.slice(0, 160) };
+  }
+
   function collect() {
     if (frameHidden()) return { url: location.href, title: document.title, fields: [] };
     const els = deepAll(activeRoot(), CONTROL)
@@ -334,6 +366,8 @@
     const add = (f, stampEls) => {
       let id = f.id; ids[id] = (ids[id] || 0) + 1; if (ids[id] > 1) id += '~' + ids[id];
       f.id = id;
+      const bad = invalidInfo(stampEls);
+      if (bad) { if (bad.invalid) f.invalid = true; if (bad.text) f.errorText = bad.text; }
       stampEls.forEach((e, i) => { e.setAttribute('data-jaf-id', id); e.setAttribute('data-jaf-opt', String(i)); });
       fields.push(f);
     };
@@ -351,6 +385,21 @@
       add({ id: domPath(container) + '|yesno', kind: 'yesno', label: tidy(labelRaw), labelFrom: from, section: section(container),
         options: ['Yes', 'No'], required: !!(cb && isRequired(cb, labelRaw)) || /[*✱]\s*$/.test(labelRaw), value: readValue('yesno', cb, buttons),
         hint: hint(cb || buttons[0]) }, buttons);
+    }
+
+    const segs = els.filter(isDateSeg);
+    for (const s of segs) {
+      if (used.has(s)) continue;
+      let box = s.parentElement;
+      while (box && box !== document.body && segs.filter(x => box.contains(x)).length < 3) box = box.parentElement;
+      const group = box ? segs.filter(x => box.contains(x)) : [];
+      if (group.length !== 3 || group.some(x => used.has(x))) continue;
+      group.forEach(x => used.add(x));
+      if (!group.every(shown)) continue;
+      let [q, from] = groupQuestion(group, box);
+      if (!q && box.parentElement) [q, from] = groupQuestion(group, box.parentElement);
+      add({ id: domPath(box) + '|datesegs', kind: 'date', label: tidy(q), labelFrom: from, section: section(box),
+        required: /[*✱]\s*$/.test(q || '') || group.some(x => isRequired(x)), value: segValue(group), hint: hint(group[0]) }, group);
     }
 
     for (const el of els) {
@@ -451,5 +500,5 @@
   P.collect = collect;
   P.scan = scan;
   P.activeRoot = activeRoot;
-  P._u = { clean, deepAll, shown, shownOrLabel, optionLabel, kindOf, readValue, textOf };
+  P._u = { clean, deepAll, shown, shownOrLabel, optionLabel, kindOf, readValue, textOf, segValue };
 })();

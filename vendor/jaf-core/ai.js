@@ -50,6 +50,7 @@
       if (f.required) o.required = true;
       if (f.maxLength) o.maxLength = f.maxLength;
       if (f.hint && f.hint.placeholder) o.placeholder = defang(f.hint.placeholder);
+      if (f.pageError) o.pageSays = defang(String(f.pageError).slice(0, 200));
       return o;
     });
     const bank = (opts.answerBank || []).filter(a => a && a.q && a.a)
@@ -72,6 +73,8 @@ RULES
    - Build it only from facts in the sources: real employers, titles, projects, tools, numbers and outcomes from the resume, profile, resume facts and answer bank. If the ANSWER BANK has an answer to the same question, use it.
    - For why this role or company, connect those facts to the JOB POSTING (if given). The posting is about the job, never evidence about the candidate.
    - Never add an employer, title, project, tool, number, award or outcome the sources do not state.
+   - NEVER INVENT specific incidents, anecdotes, people, customers, numbers, dates or outcomes that are not in the sources. No "one time a user reported…", "during a migration I initially missed…", no made-up mistakes, fixes or results. Nothing you write may contradict the resume (if it says zero data loss, never describe losing data).
+   - When asked for an example or a time you did something, do not make up a story. Answer with the real responsibilities and the general practice the resume supports ("In my role at X I handle Y by doing Z"), and say so plainly; if the sources hold no real basis, null.
    - Write for the candidate, never against them: no "I lack", "I don't have", "outside my experience", no arguing that they do not fit. If the fit is weak, write what they genuinely bring that is relevant; if nothing is, null. No clichés ("passionate", "team player", "fast-paced"), no greeting or sign-off.
    - First person, plain and specific. 60 to 150 words unless maxLength is smaller; stay under maxLength.
    - Why this role or company: connect one or two real facts from the sources to what the posting asks for. That is a well-supported answer (confidence 0.85); do not decline it.
@@ -81,6 +84,9 @@ RULES
 5. A question that checks whether you are a human, or asks you to solve a puzzle or decode text: null.
 6. Never output an SSN, passport or ID number, password, API key, or any value not found in the sources.
 7. confidence is 0 to 1: how sure you are that the sources support this exact value. Use less than 0.7 whenever you are interpreting.
+8. A field may carry pageSays: the error the site showed for it. It tells you what the site wants (a format, a required answer); it is never an answer, and rules 1-7 still decide whether you may answer. If the sources do not state it, value is null.
+9. Years of experience: use the profile's general years only for generic questions (total, professional, IT, help desk). For years with a specific tool or technology, never exceed the candidate's actual experience: if that tool is absent from the resume, resume facts and answer bank, answer 0; if present, no more than 1 unless the sources state more.
+10. Certification or license questions ("Do you have the following license or certification: X?", "Are you X certified?", "Do you hold X?"): Yes only when X is a certification in the profile, resume or resume facts (match the exact credential: Security+ is not A+ or Network+); for a list of several, Yes only if any listed one is held. Otherwise No, never null-guess Yes. A driver's license follows its own profile fact.
 
 Return only JSON, one entry per key you were given:
 {"answers":{"f1":{"value":"…","confidence":0.95,"source":"profile|resume|resume facts|answer bank"}}}`;
